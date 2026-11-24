@@ -166,7 +166,9 @@ export function MsaSequencesDialog({
               <Button
                 variant="ghost"
                 size="icon"
-                className={referenceRowId === row.id ? 'size-8 text-teal-600' : 'size-8'}
+                className={
+                  referenceRowId === row.id ? 'size-8 text-teal-600 dark:text-teal-400' : 'size-8'
+                }
                 title={referenceRowId === row.id ? t('Clear reference') : t('Set as reference')}
                 onClick={() => onSetReference(referenceRowId === row.id ? null : row.id)}
               >

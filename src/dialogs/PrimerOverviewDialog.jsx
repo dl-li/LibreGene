@@ -5,7 +5,7 @@ import { writePlainClipboard } from '../clipboardAnnotations';
 import { isDefaultTmParams } from '../tmParams';
 import { T, useTranslation } from '@/i18n';
 
-const DIR_COLORS = { fwd: '#166534', rev: '#4A148C' };
+const DIR_COLORS = { fwd: 'var(--primer-forward)', rev: 'var(--primer-reverse)' };
 const MAX_SEQ_DISPLAY = 30;
 
 function truncateSeq(seq) {
@@ -184,7 +184,7 @@ export default function PrimerOverviewDialog({
                     </td>
                     <td className="py-2.5 pr-3">
                       <span
-                        className="inline-flex items-center justify-center size-5 rounded text-[10px] font-bold text-white"
+                        className="inline-flex items-center justify-center size-5 rounded text-[10px] font-bold text-[var(--editor-background)]"
                         style={{ backgroundColor: dirColor }}
                       >
                         {p.type === 'fwd' ? 'F' : 'R'}
@@ -201,7 +201,7 @@ export default function PrimerOverviewDialog({
                             return (
                               <span
                                 key={i}
-                                className="inline-flex items-center gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] text-amber-800"
+                                className="inline-flex items-center gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-300"
                               >
                                 {dir} {formatSite(alt)}
                               </span>

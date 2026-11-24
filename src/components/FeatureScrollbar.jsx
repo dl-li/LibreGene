@@ -1,4 +1,6 @@
 import { useRef, useEffect, useState } from 'react';
+import { useDarkMode } from '../theme';
+import { editorCanvasHex, ensureReadableColor } from '../editor/colors';
 
 const W = 16;
 // Approx offset from document top to first sequence row (baseSeqY ≈ 100 minus rowAbove spacing)
@@ -12,6 +14,7 @@ export default function FeatureScrollbar({
   sequenceLength,
   highlightPositions,
 }) {
+  const darkMode = useDarkMode();
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const thumbRef = useRef(null);
@@ -72,7 +75,10 @@ export default function FeatureScrollbar({
     for (const f of features || []) {
       const segs = f.segments && f.segments.length ? f.segments : [{ start: f.start, end: f.end }];
       for (const s of segs) {
-        const c = s.color || f.color || '#60A5FA';
+        const rawColor = s.color || f.color || '#60A5FA';
+        const c = rawColor.startsWith('var(')
+          ? getComputedStyle(cvs).getPropertyValue(rawColor.slice(4, -1)).trim()
+          : ensureReadableColor(rawColor, editorCanvasHex(darkMode));
         const p1 = (Math.max(0, s.start) / sequenceLength) * barLen;
         const p2 = (Math.min(sequenceLength, s.end + 1) / sequenceLength) * barLen;
         ctx.globalAlpha = 0.35;
@@ -82,7 +88,8 @@ export default function FeatureScrollbar({
     }
     ctx.globalAlpha = 1;
     if (highlightPositions?.length) {
-      ctx.strokeStyle = '#2563EB';
+      ctx.strokeStyle =
+        getComputedStyle(cvs).getPropertyValue('--enzyme-hover').trim() || '#2563EB';
       ctx.lineWidth = 1.5;
       for (const pos of highlightPositions) {
         const p = (pos / sequenceLength) * barLen;
@@ -92,7 +99,7 @@ export default function FeatureScrollbar({
         ctx.stroke();
       }
     }
-  }, [features, sequenceLength, barLen, highlightPositions]);
+  }, [features, sequenceLength, barLen, highlightPositions, darkMode]);
 
   const { pos: scrollPos, vp: viewportLen, sz: scrollLen } = metrics;
   const adjPos = Math.max(0, scrollPos - CONTENT_OFFSET);
@@ -175,7 +182,7 @@ export default function FeatureScrollbar({
         style={{
           height: thumbLen,
           top: thumbPos,
-          background: isDragging ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.2)',
+          background: isDragging ? 'var(--scrollbar-shade-active)' : 'var(--scrollbar-shade)',
           backdropFilter: 'blur(2px)',
           WebkitBackdropFilter: 'blur(2px)',
           transition: isDragging ? 'none' : 'background 0.15s',

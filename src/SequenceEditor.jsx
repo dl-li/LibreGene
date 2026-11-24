@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react';
 import { useTranslation } from '@/i18n';
+import { useDarkMode } from './theme';
 import {
   cw,
   startX,
@@ -99,7 +100,7 @@ const NO_TEXT_COLORS = [];
 const textColorSwatch = (color) => {
   const Swatch = () => (
     <svg viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="2" width="12" height="12" rx="3" fill={color} stroke="rgba(0,0,0,0.25)" />
+      <rect x="2" y="2" width="12" height="12" rx="3" fill={color} stroke="var(--border)" />
     </svg>
   );
   return Swatch;
@@ -253,6 +254,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   leftViewportInset = 0,
 }) {
   const { t } = useTranslation();
+  const darkMode = useDarkMode();
   const { notice: navStateNotice, showNotice: showNavStateNotice } = useNavStateNotice();
   const isDna = moleculeType === 'dna';
   const continuous = viewMode === 'continuous';
@@ -816,6 +818,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     visibleCols,
     absFromStream,
     dsShift,
+    darkMode,
   });
   const {
     getSeqY,
@@ -2341,6 +2344,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const renderedFeatures = useMemo(
     () =>
       renderFeatures({
+        darkMode,
         visibleFeatures,
         hoveredFeature,
         alwaysExpandFeatures,
@@ -2374,6 +2378,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         startTranslationSelection,
       }),
     [
+      darkMode,
       visibleFeatures,
       hoveredFeature,
       featureRowTracks,
@@ -2423,6 +2428,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const renderedFeatureLabels = useMemo(
     () =>
       renderFeatureLabels({
+        darkMode,
         visibleFeatures,
         hoveredFeature,
         featureLabelsBelow: featureLabelsBelow || continuous,
@@ -2446,6 +2452,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         setFeatureInfoFeature,
       }),
     [
+      darkMode,
       visibleFeatures,
       hoveredFeature,
       featureRowTracks,
@@ -2471,6 +2478,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     () =>
       renderTrackLanes(
         {
+          darkMode,
           visibleRows,
           rowBuf: ROW_BUF,
           numRows,
@@ -2492,6 +2500,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     // trackPlugins is a module constant, so spreading trackLanes keeps the
     // deps length fixed while keying on each lane's memoized identity.
     [
+      darkMode,
       visibleRows,
       numRows,
       rowStarts,
@@ -3017,6 +3026,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 occlude low-lying enzyme labels instead of interleaving. */}
             {isDna && renderedPrimers}
             <SeqBgLayer
+              darkMode={darkMode}
               visibleRows={visibleRows}
               rowBuf={ROW_BUF}
               numRows={numRows}
@@ -3046,6 +3056,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
             )}
             {dsOn && (
               <ComplementLayer
+                darkMode={darkMode}
                 visibleRows={visibleRows}
                 rowBuf={ROW_BUF}
                 numRows={numRows}

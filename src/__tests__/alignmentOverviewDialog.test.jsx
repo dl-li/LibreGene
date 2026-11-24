@@ -57,10 +57,10 @@ describe('Alignment Overview arrow', () => {
       <AlignmentArrow alignment={alignment} sequence="AACCGG" width={600} y={9} hovered />,
     );
 
-    expect(normal).toContain('fill="#c81e1e"');
+    expect(normal).toContain('fill="var(--msa-mismatch)"');
     expect(normal).toContain('fill="var(--card)"');
-    expect(normal).toContain('stroke="#c81e1e"');
-    expect(hovered).toContain('fill="#2684e8"');
-    expect(hovered).toContain('stroke="#2684e8"');
+    expect(normal).toContain('stroke="var(--msa-mismatch)"');
+    expect(hovered).toContain('fill="var(--enzyme-hover)"');
+    expect(hovered).toContain('stroke="var(--enzyme-hover)"');
   });
 });

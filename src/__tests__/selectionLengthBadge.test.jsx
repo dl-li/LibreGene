@@ -21,10 +21,10 @@ describe('SelectionLengthBadge', () => {
     expect(html).toContain('font-bold');
     expect(html).toContain('selection-presence-notice');
     expect(html).toContain('selection-coverage');
-    expect(html).toContain('background-color:#3E2723');
+    expect(html).toContain('background-color:var(--editor-selection)');
     expect(html).toContain('background-image:none');
-    expect(html).toContain('color:#fdfbf7');
-    expect(html).toContain('box-shadow:0 0 3px 3px #fdfbf7');
+    expect(html).toContain('color:var(--editor-background)');
+    expect(html).toContain('box-shadow:0 0 3px 3px var(--editor-background)');
     expect(html).not.toContain('outline:');
     expect(html).toContain('data-leaving="false"');
     expect(html).toContain('fixed bottom-[4.375rem] left-1/2');
@@ -39,8 +39,8 @@ describe('SelectionLengthBadge', () => {
   });
 
   it.each([
-    [true, '#166534'],
-    [false, '#4A148C'],
+    [true, 'var(--primer-forward)'],
+    [false, 'var(--primer-reverse)'],
   ])('keeps the primer color rule for isFwd=%s', (isFwd, color) => {
     const html = renderToString(
       <SelectionLengthBadge

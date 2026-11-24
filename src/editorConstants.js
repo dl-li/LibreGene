@@ -2,11 +2,12 @@ export const cw = 12;
 export const startX = 220;
 export const baseSeqY = 100;
 export const titleBarH = 40;
-export const bgColor = '#fdfbf7';
+export const bgColor = 'var(--editor-background)';
 export const selBgColor = '#fef3c7';
 export const enzymeSelColor = '#e0f2fe';
-export const enzymeActiveBlue = '#1E40AF';
-export const amplimerGreen = '#166534';
+export const enzymeActiveBlue = 'var(--enzyme-active)';
+export const amplimerGreen = 'var(--amplimer)';
+export const selectionColor = 'var(--editor-selection)';
 export const charHeight = cw;
 export const monoFont =
   '"Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';

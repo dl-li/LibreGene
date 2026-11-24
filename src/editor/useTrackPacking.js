@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { baseSeqY, cw, enzLabelW, getX, primerLabelW } from '../editorConstants';
-import { ensureReadableColor, shiftAbutLightness } from './colors';
+import { editorCanvasHex, ensureReadableColor, shiftAbutLightness } from './colors';
 import { MAX_ENZ_LABEL_COLS } from './enzymeGeometry';
 import { buildSegmentRowIndex, entitiesInRowRange, visibleRowRange } from './rowIndex';
 
@@ -34,14 +34,16 @@ export default function useTrackPacking({
   // Extra below-baseline space reserved for the double-strand + ruler block
   // (0 when the view toggle is off).
   dsShift = 0,
+  darkMode = false,
 }) {
+  const canvasBg = editorCanvasHex(darkMode);
   // --- collision avoidance: features + primers ---
   // Normalize features and pre-compute colors once
   const normFeatures = useMemo(
     () =>
       (features || []).map((f) => {
         const isRepeat = /repeat/i.test(f.ftype || '');
-        const fixColor = (c) => (c && !isRepeat && !f.orf ? ensureReadableColor(c) : c);
+        const fixColor = (c) => (c && !isRepeat && !f.orf ? ensureReadableColor(c, canvasBg) : c);
         const fixedColor = fixColor(f.color);
         const segments = (
           f.segments && f.segments.length ? f.segments : [{ start: f.start, end: f.end }]
@@ -65,7 +67,7 @@ export default function useTrackPacking({
         }
         return { ...f, color: fixedColor, segments, dominantColor };
       }),
-    [features],
+    [features, canvasBg],
   );
 
   // Lightness-nudge for abutting (touching, non-overlapping) same-colored bars
@@ -84,9 +86,10 @@ export default function useTrackPacking({
       for (const f of ordered) {
         const start = Math.min(...f.segments.map((s) => s.start));
         const end = Math.max(...f.segments.map((s) => s.end));
-        const color = f.color || ensureReadableColor('#60A5FA');
+        const color = f.color || ensureReadableColor('#60A5FA', canvasBg);
         const abutters = shownByEnd.get(start - 1);
-        const shown = abutters && abutters.includes(color) ? shiftAbutLightness(color) : color;
+        const shown =
+          abutters && abutters.includes(color) ? shiftAbutLightness(color, darkMode) : color;
         if (shown !== color) feat[f.id] = shown;
         if (!shownByEnd.has(end)) shownByEnd.set(end, []);
         shownByEnd.get(end).push(shown);
@@ -101,17 +104,17 @@ export default function useTrackPacking({
       let prevDi = -1;
       for (const di of order) {
         const s = f.segments[di];
-        const base = s.color || feat[f.id] || f.color || ensureReadableColor('#60A5FA');
+        const base = s.color || feat[f.id] || f.color || ensureReadableColor('#60A5FA', canvasBg);
         cols[di] =
           prevDi >= 0 && s.start === f.segments[prevDi].end + 1 && base === cols[prevDi]
-            ? shiftAbutLightness(base)
+            ? shiftAbutLightness(base, darkMode)
             : base;
         prevDi = di;
       }
       seg[f.id] = cols;
     }
     return { seg, feat };
-  }, [normFeatures, featureLabelsBelow]);
+  }, [normFeatures, featureLabelsBelow, canvasBg, darkMode]);
 
   const { processedFeatures, primerTracks, featureRowTracks, revPrimerFeatOffsets } =
     useMemo(() => {

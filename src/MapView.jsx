@@ -7,6 +7,8 @@ import {
   createCircularDrag,
 } from './circularSelection';
 import { T, useTranslation } from '@/i18n';
+import { useDarkMode } from './theme';
+import { editorCanvasHex, ensureReadableColor } from './editor/colors';
 
 // Keep both ends of a long name, replace the middle with an ellipsis so the
 // text never exceeds maxWidth.
@@ -108,7 +110,21 @@ function featureSegments(f) {
   return f.segments?.length ? f.segments : [{ start: f.start, end: f.end }];
 }
 
-const SEL_BROWN = '#3E2723';
+const SEL_BROWN = 'var(--editor-selection)';
+
+export function useThemedFeatures(features) {
+  const darkMode = useDarkMode();
+  return useMemo(
+    () =>
+      features.map((feature) => ({
+        ...feature,
+        color: feature.color?.startsWith('var(')
+          ? feature.color
+          : ensureReadableColor(feature.color || '#9e9e9e', editorCanvasHex(darkMode)),
+      })),
+    [features, darkMode],
+  );
+}
 
 // Selection pieces in sequence coords: a selection with start > end wraps the
 // origin of a circular sequence.
@@ -243,7 +259,7 @@ export function layoutCircularLabels(features, length, R, half) {
 
 export function CircularMap({
   length,
-  features,
+  features: rawFeatures,
   name,
   selection,
   onSelect,
@@ -252,6 +268,7 @@ export function CircularMap({
   bg = bgColor,
   hideLabels = false,
 }) {
+  const features = useThemedFeatures(rawFeatures);
   const R = 150;
   const half = 9;
   const svgRef = useRef(null);
@@ -340,7 +357,7 @@ export function CircularMap({
         onClear?.();
       }}
     >
-      <circle cx={cx} cy={cy} r={R} fill="none" stroke="#8a8577" strokeWidth="1.5" />
+      <circle cx={cx} cy={cy} r={R} fill="none" stroke="var(--map-backbone)" strokeWidth="1.5" />
       {selTh && (
         <path
           d={arcPath(cx, cy, R, selTh[0], selTh[1])}
@@ -390,7 +407,7 @@ export function CircularMap({
                 d={runPath(r, i)}
                 fill={f.color || '#9e9e9e'}
                 fillOpacity={hovered ? 1 : 0.85}
-                stroke="#333"
+                stroke="var(--map-feature-stroke)"
                 strokeWidth={hovered ? 1.8 : 1.2}
               />
             ))}
@@ -444,7 +461,7 @@ export function CircularMap({
             key={`lead-${f.id}`}
             points={`${pol(cx, cy, R + half + 2, th)[0]},${pol(cx, cy, R + half + 2, th)[1]} ${ex},${ey} ${lx + side * 3},${ly}`}
             fill="none"
-            stroke="#bbb"
+            stroke="var(--map-leader)"
             strokeWidth="0.7"
             pointerEvents="none"
           />
@@ -481,7 +498,7 @@ export function CircularMap({
               fontSize="12"
               fontWeight={hovered || fSel ? '700' : '600'}
               fontFamily="TeX Gyre Heros"
-              fill={fSel ? SEL_BROWN : hovered ? '#000' : '#333'}
+              fill={fSel ? SEL_BROWN : 'var(--map-label)'}
               stroke={bgColor}
               strokeWidth="3"
               strokeLinejoin="round"
@@ -500,7 +517,7 @@ export function CircularMap({
         fontSize="17"
         fontWeight="bold"
         fontFamily="TeX Gyre Heros"
-        fill="#222"
+        fill="var(--editor-foreground)"
         pointerEvents="none"
       >
         {middleEllipsize(name, 2 * (R - half) - 50, 'bold 17px TeX Gyre Heros')}
@@ -512,7 +529,7 @@ export function CircularMap({
         dominantBaseline="central"
         fontSize="12"
         fontFamily="TeX Gyre Heros"
-        fill="#555"
+        fill="var(--editor-secondary)"
         pointerEvents="none"
       >
         {length} <T>{'bp'}</T>
@@ -523,7 +540,7 @@ export function CircularMap({
 
 export function LinearMap({
   length,
-  features,
+  features: rawFeatures,
   selection,
   onSelect,
   onClear,
@@ -532,6 +549,7 @@ export function LinearMap({
   hideLabels = false,
   name,
 }) {
+  const features = useThemedFeatures(rawFeatures);
   const W = 640;
   const x0 = 24;
   const x1 = W - 24;
@@ -624,7 +642,7 @@ export function LinearMap({
         onClear?.();
       }}
     >
-      <line x1={x0} y1={lineY} x2={x1} y2={lineY} stroke="#8a8577" strokeWidth="1.5" />
+      <line x1={x0} y1={lineY} x2={x1} y2={lineY} stroke="var(--map-backbone)" strokeWidth="1.5" />
       {selPieces(sel, length).map(([ps, pe]) => (
         <rect
           key={`sel-${ps}`}
@@ -692,7 +710,7 @@ export function LinearMap({
                 points={piecePts(p, i)}
                 fill={f.color || '#9e9e9e'}
                 fillOpacity={hovered ? 1 : 0.85}
-                stroke="#333"
+                stroke="var(--map-feature-stroke)"
                 strokeWidth={hovered ? 1.8 : 1.2}
               />
             ))}
@@ -734,7 +752,7 @@ export function LinearMap({
           y1={lineY - 10}
           x2={cxp}
           y2={lineY - 26 - lvl * 16}
-          stroke="#aaa"
+          stroke="var(--map-leader)"
           strokeWidth="0.7"
           pointerEvents="none"
         />
@@ -769,7 +787,7 @@ export function LinearMap({
               fontSize="11"
               fontWeight={hovered || fSel ? '700' : '400'}
               fontFamily="TeX Gyre Heros"
-              fill={fSel ? SEL_BROWN : hovered ? '#000' : '#333'}
+              fill={fSel ? SEL_BROWN : 'var(--map-label)'}
               stroke={bgColor}
               strokeWidth="3"
               strokeLinejoin="round"
@@ -789,7 +807,7 @@ export function LinearMap({
           fontSize="13"
           fontWeight="bold"
           fontFamily="TeX Gyre Heros"
-          fill="#222"
+          fill="var(--editor-foreground)"
           pointerEvents="none"
         >
           {middleEllipsize(`${name} · ${length} bp`, x1 - x0 - 20, 'bold 13px TeX Gyre Heros')}

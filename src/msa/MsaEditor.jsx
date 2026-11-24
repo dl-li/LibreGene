@@ -9,30 +9,30 @@ const LABEL_W = 176;
 const RULER_H = 24;
 
 const DNA_COLORS = {
-  A: '#15803d',
-  C: '#2563eb',
-  G: '#b45309',
-  T: '#dc2626',
-  U: '#dc2626',
+  A: 'var(--msa-a)',
+  C: 'var(--msa-c)',
+  G: 'var(--msa-g)',
+  T: 'var(--msa-t)',
+  U: 'var(--msa-t)',
 };
 
 const PROTEIN_GROUPS = [
-  ['#2563eb', 'KRH'],
-  ['#15803d', 'STNQ'],
-  ['#7c3aed', 'DE'],
-  ['#b45309', 'AVLIM'],
-  ['#db2777', 'FWY'],
-  ['#0891b2', 'G'],
-  ['#ea580c', 'P'],
-  ['#65a30d', 'C'],
+  ['var(--msa-protein-positive)', 'KRH'],
+  ['var(--msa-protein-polar)', 'STNQ'],
+  ['var(--msa-protein-acidic)', 'DE'],
+  ['var(--msa-protein-hydrophobic)', 'AVLIM'],
+  ['var(--msa-protein-aromatic)', 'FWY'],
+  ['var(--msa-protein-glycine)', 'G'],
+  ['var(--msa-protein-proline)', 'P'],
+  ['var(--msa-protein-cysteine)', 'C'],
 ];
 
 function baseColor(c, moleculeType) {
   const symbol = c.toUpperCase();
   if (moleculeType === 'protein') {
-    return PROTEIN_GROUPS.find(([, group]) => group.includes(symbol))?.[0] || '#64748b';
+    return PROTEIN_GROUPS.find(([, group]) => group.includes(symbol))?.[0] || 'var(--msa-unknown)';
   }
-  return DNA_COLORS[symbol] || '#64748b';
+  return DNA_COLORS[symbol] || 'var(--msa-unknown)';
 }
 
 function buildRuns(sequence, startCol, endCol, getStyle) {
@@ -107,14 +107,14 @@ const SequenceLine = React.memo(function SequenceLine({
         }`}
         style={{
           width: labelWidth,
-          backgroundColor: hoverRow >= 0 && hoverRow === rowIndex ? '#f1f5f9' : undefined,
+          backgroundColor: hoverRow >= 0 && hoverRow === rowIndex ? 'var(--msa-hover)' : undefined,
         }}
         title={label}
         onDoubleClick={onOpenSequences}
       >
         <span className="truncate font-medium text-foreground/80">{label}</span>
         {reference && (
-          <span className="shrink-0 rounded bg-teal-50 px-1 text-[9px] font-semibold text-teal-700">
+          <span className="shrink-0 rounded bg-teal-50 px-1 text-[9px] font-semibold text-teal-700 dark:bg-teal-950 dark:text-teal-300">
             <T>{'REF'}</T>
           </span>
         )}
@@ -139,7 +139,14 @@ const SequenceLine = React.memo(function SequenceLine({
         onMouseLeave={() => onHover?.(-1, -1)}
       >
         {hoverRow >= 0 && hoverRow === rowIndex && (
-          <rect x={0} y={0} width={width} height={ROW_H} fill="#f1f5f9" pointerEvents="none" />
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={ROW_H}
+            fill="var(--msa-hover)"
+            pointerEvents="none"
+          />
         )}
         {hoverCol >= startCol && hoverCol <= endCol && (
           <rect
@@ -147,7 +154,7 @@ const SequenceLine = React.memo(function SequenceLine({
             y={0}
             width={CW}
             height={ROW_H}
-            fill="#e2e8f0"
+            fill="var(--msa-column-hover)"
             pointerEvents="none"
           />
         )}
@@ -180,9 +187,9 @@ const SequenceLine = React.memo(function SequenceLine({
             y={1}
             width={(selectionEnd - selectionStart + 1) * CW}
             height={21}
-            fill="#3b82f6"
+            fill="var(--msa-selection)"
             fillOpacity={0.22}
-            stroke="#2563eb"
+            stroke="var(--msa-selection)"
             strokeOpacity={0.45}
             pointerEvents="none"
           />
@@ -301,7 +308,7 @@ function ConservationLine({
             width={Math.max(2, CW - 4)}
             height={Math.max(1, value * 16)}
             rx={1}
-            fill="#0f766e"
+            fill="var(--msa-consensus)"
             fillOpacity={0.25 + value * 0.65}
           />
         ))}
@@ -384,12 +391,12 @@ export default function MsaEditor({
 
   const styleFor = useCallback(
     (c, col) => {
-      if (colorMode === 'black') return { color: '#111827', background: null };
+      if (colorMode === 'black') return { color: 'var(--editor-foreground)', background: null };
       if (comparisonTarget && c !== '-') {
         const matches = comparisonTarget[col] === c;
         return {
-          color: matches ? baseColor(c, moleculeType) : '#b91c1c',
-          background: matches ? null : '#fee2e2',
+          color: matches ? baseColor(c, moleculeType) : 'var(--msa-mismatch)',
+          background: matches ? null : 'var(--msa-mismatch-background)',
         };
       }
       return { color: baseColor(c, moleculeType), background: null };
@@ -399,8 +406,8 @@ export default function MsaEditor({
 
   const consensusStyle = useCallback(
     (c, col) => ({
-      color: colorMode === 'black' ? '#111827' : baseColor(c, moleculeType),
-      background: `rgba(15, 118, 110, ${Math.min(0.2, (consensus.conservation[col] || 0) * 0.2)})`,
+      color: colorMode === 'black' ? 'var(--editor-foreground)' : baseColor(c, moleculeType),
+      background: `color-mix(in srgb, var(--msa-consensus) ${Math.min(20, (consensus.conservation[col] || 0) * 20)}%, transparent)`,
     }),
     [moleculeType, consensus.conservation, colorMode],
   );

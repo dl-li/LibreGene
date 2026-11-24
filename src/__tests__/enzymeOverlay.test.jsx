@@ -75,8 +75,8 @@ describe('renderEnzymeOverlay per-site methylation state', () => {
     const html = renderOverlay('XxxI_50_0_p0');
     expect(html).toContain('[Dam Blocked]');
     // Each site's cut line takes its own methylation state.
-    expect(html).toContain('stroke="#9CA3AF"');
-    expect(html).toContain('stroke="#2563EB"');
+    expect(html).toContain('stroke="var(--editor-faint)"');
+    expect(html).toContain('stroke="var(--enzyme-hover)"');
   });
 
   it('shows no blocked reason when hovering the clean site', () => {

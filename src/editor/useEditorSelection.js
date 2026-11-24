@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { enzymeActiveBlue } from '../editorConstants';
+import { enzymeActiveBlue, selectionColor } from '../editorConstants';
 
 export default function useEditorSelection({ restoreState, onSelectionChange, topology }) {
   const [cursorIndex, setCursorIndex] = useState(null);
@@ -176,7 +176,11 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     (selectionMode === 'text' || isEnzymeSelection);
   const selWraps = hasSelection && selStart > selEnd;
   const hasTranslationSelection = selectionMode === 'translation' && translationSel !== null;
-  const currentSelColor = designPick ? '#0f766e' : isEnzymeSelection ? enzymeActiveBlue : '#3E2723';
+  const currentSelColor = designPick
+    ? 'var(--primary)'
+    : isEnzymeSelection
+      ? enzymeActiveBlue
+      : selectionColor;
 
   const translationBaseRange = useCallback(() => {
     if (!translationSel) return null;

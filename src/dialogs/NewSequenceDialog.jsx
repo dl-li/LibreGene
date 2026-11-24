@@ -362,7 +362,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                       className={
                         msaRecords.length === 1
                           ? 'text-muted-foreground'
-                          : 'font-medium text-red-600'
+                          : 'font-medium text-red-600 dark:text-red-400'
                       }
                     >
                       {t('{count} sequence(s)', { count: msaRecords.length })}
@@ -377,7 +377,9 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                   <>
                     <span
                       className={
-                        validation.valid ? 'text-muted-foreground' : 'font-medium text-red-600'
+                        validation.valid
+                          ? 'text-muted-foreground'
+                          : 'font-medium text-red-600 dark:text-red-400'
                       }
                     >
                       {validation.valid
@@ -442,7 +444,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                       <T>{'Folding'}</T> {effectiveSeq.length} <T>{'nt…'}</T>
                     </div>
                   ) : fold.error ? (
-                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-red-600">
+                    <div className="flex items-center justify-center gap-2 py-12 text-sm text-red-600 dark:text-red-400">
                       <AlertTriangle className="size-4" />
                       <span>{fold.error}</span>
                     </div>
@@ -488,7 +490,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                     <T>{'Detecting common features…'}</T>
                   </div>
                 ) : error ? (
-                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-red-600">
+                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-red-600 dark:text-red-400">
                     <AlertTriangle className="size-4" />
                     <span>{error}</span>
                   </div>
@@ -560,12 +562,12 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                           </td>
                           <td className="py-2 pr-3 whitespace-nowrap">
                             <span
-                              className="mr-2 inline-block size-3 shrink-0 rounded-sm align-middle ring-1 ring-inset ring-black/10"
+                              className="mr-2 inline-block size-3 shrink-0 rounded-sm align-middle ring-1 ring-inset ring-black/10 dark:ring-white/15"
                               style={{ backgroundColor: hit.color }}
                             />
                             <span className="font-medium">{hit.name}</span>
                             {hit.fragment && (
-                              <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[10px] text-amber-800">
+                              <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[10px] text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                                 <T>{'fragment'}</T>
                               </span>
                             )}
@@ -575,7 +577,9 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                             <span
                               className={cn(
                                 'font-mono text-xs font-bold',
-                                hit.strand === '-' ? 'text-purple-700' : 'text-emerald-700',
+                                hit.strand === '-'
+                                  ? 'text-purple-700 dark:text-purple-400'
+                                  : 'text-emerald-700 dark:text-emerald-400',
                               )}
                             >
                               {hit.strand === '-' ? '−' : '+'}

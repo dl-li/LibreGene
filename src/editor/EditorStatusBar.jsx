@@ -13,10 +13,10 @@ export default function EditorStatusBar({
   if (!designPick && !agentLocked) return null;
   return (
     <div className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2">
-      <div className="nav-bar-enter flex min-w-max items-center gap-3 rounded-full border-2 border-teal-700 bg-background/80 px-4 py-2 text-sm text-foreground shadow-[0_10px_30px_rgba(0,0,0,0.15)] backdrop-blur-md dark:shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
+      <div className="nav-bar-enter flex min-w-max items-center gap-3 rounded-full border-2 border-teal-700 dark:border-teal-400 bg-background/80 px-4 py-2 text-sm text-foreground shadow-[0_10px_30px_rgba(0,0,0,0.15)] backdrop-blur-md dark:shadow-[0_10px_30px_rgba(0,0,0,0.6)]">
         {designPick ? (
           <>
-            <span className="font-semibold text-teal-800">
+            <span className="font-semibold text-teal-800 dark:text-teal-300">
               <T>{DESIGN_MODES[designPick.mode].prompts[designPick.segments.length]}</T>
             </span>
             {designPickError && (
@@ -34,8 +34,8 @@ export default function EditorStatusBar({
           </>
         ) : (
           <>
-            <Bot className="size-4 shrink-0 text-teal-600" />
-            <span className="font-semibold text-teal-800">
+            <Bot className="size-4 shrink-0 text-teal-600 dark:text-teal-400" />
+            <span className="font-semibold text-teal-800 dark:text-teal-300">
               <T>{'Controlled by an MCP agent'}</T>
             </span>
             <span className="text-xs text-muted-foreground">

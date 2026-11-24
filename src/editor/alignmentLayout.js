@@ -31,7 +31,7 @@ export function alignmentGapSegments(al, tlen) {
 /** Highlight plate behind a read base that needs attention: a mismatch, a
  *  read gap, or a base sitting in an insertion cell (its template row shows
  *  '-'). One colour for all three. */
-export const BASE_HILITE_BG = '#fecaca';
+export const BASE_HILITE_BG = 'var(--alignment-highlight)';
 
 /** Anchor template columns of an alignment's "notable sites" for prev/next
  *  navigation: one anchor per run of consecutive attention-plated columns

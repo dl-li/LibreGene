@@ -18,6 +18,10 @@ const SCOPED_CSS = `
 .forna-view text.node-label { font-size: 10.5px; font-weight: bold; font-family: 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; color: rgb(100,100,100); dominant-baseline: central; transform: translateY(-2.5px); }
 .forna-view .transparent { fill: transparent; stroke-width: 0; stroke-opacity: 0; opacity: 0; visibility: hidden; }
 .forna-view :focus { outline: none; }
+.dark .forna-view circle.node { stroke: #78716c; }
+.dark .forna-view circle.node.label { fill: #2c2b27; }
+.dark .forna-view line.link { stroke: #a8a29e; }
+.dark .forna-view text.node-label { color: #e7e5e4; }
 `;
 
 let viewCounter = 0;
@@ -96,8 +100,8 @@ export default function FornaView({
   settleMs,
   interactive = true,
   selectionRanges = null, // [[start, end], ...] 0-based inclusive
-  selectionFill = '#5d4037',
-  selectionTextColor = '#fdfbf7',
+  selectionFill = 'var(--editor-selection)',
+  selectionTextColor = 'var(--editor-background)',
 }) {
   const hostRef = useRef(null);
   const selRef = useRef(null);

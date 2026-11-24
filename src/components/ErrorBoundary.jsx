@@ -17,7 +17,7 @@ export default class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background p-6 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500">
+          <div className="flex size-12 items-center justify-center rounded-full bg-red-50 text-red-500 dark:bg-red-950/45 dark:text-red-400">
             <CircleAlert className="size-6" />
           </div>
           <div className="space-y-1.5">
@@ -28,7 +28,7 @@ export default class ErrorBoundary extends React.Component {
               <T>{'The editor hit an unexpected error. Your files on disk are not affected.'}</T>
             </p>
           </div>
-          <pre className="max-w-lg whitespace-pre-wrap break-all rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left font-mono text-xs text-red-700">
+          <pre className="max-w-lg whitespace-pre-wrap break-all rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-left font-mono text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300">
             {this.state.error?.message}
           </pre>
           <div className="flex items-center gap-2">

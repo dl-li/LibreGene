@@ -78,12 +78,12 @@ export default function ProjectSidebar({
                 cy="12"
                 r="9"
                 fill="none"
-                stroke="white"
+                stroke="currentColor"
                 strokeOpacity="0.3"
                 strokeWidth="2"
               />
             </svg>
-            <LoaderCircle className="relative size-5 text-white" />
+            <LoaderCircle className="relative size-5" />
           </div>
         </div>
         <div className="flex min-w-0 flex-col whitespace-nowrap group-data-[state=collapsed]:hidden">

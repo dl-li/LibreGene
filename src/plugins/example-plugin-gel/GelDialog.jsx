@@ -60,7 +60,7 @@ function Section({ title, children }) {
 }
 
 const selectClass =
-  'w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-800/40';
+  'w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-800/40 dark:focus:ring-blue-400/40';
 
 // Enzyme name styled like the editor's enzyme labels: monospace, italic
 // prefix, bold for unique cutters, type-specific colors (gray = methylation,
@@ -71,15 +71,16 @@ function EnzymeName({ g, plain }) {
   const color = plain
     ? undefined
     : g.gray
-      ? '#9CA3AF'
+      ? 'text-gray-400 dark:text-gray-500'
       : g.cutType === 'blunt'
-        ? '#6B3A2A'
+        ? 'text-[#6B3A2A] dark:text-[#d6a48f]'
         : g.iis
-          ? '#0D6B6B'
+          ? 'text-[#0D6B6B] dark:text-[#5ec8c8]'
           : undefined;
   return (
     <span
-      style={{ fontFamily: ENZYME_MONO_FONT, fontWeight: g.pairCount === 1 ? 700 : 350, color }}
+      className={color}
+      style={{ fontFamily: ENZYME_MONO_FONT, fontWeight: g.pairCount === 1 ? 700 : 350 }}
     >
       {s.normal ? (
         <>
@@ -104,10 +105,10 @@ function EnzymeBadge({ g, active, disabled, onClick }) {
       title={`${g.recSeq} — ${t('{count} cut(s)', { count: g.pairCount })}${g.blocked ? t(' (methylation blocked)') : ''}`}
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
         active
-          ? 'border-blue-800 bg-blue-800 text-white'
+          ? 'border-blue-800 bg-blue-800 text-white dark:border-blue-300 dark:bg-blue-300 dark:text-blue-950'
           : disabled
             ? 'cursor-not-allowed border-border/50 text-muted-foreground/40'
-            : 'border-border bg-card text-foreground/80 hover:bg-blue-800/10 hover:text-foreground'
+            : 'border-border bg-card text-foreground/80 hover:bg-blue-800/10 dark:hover:bg-blue-400/15 hover:text-foreground'
       }`}
     >
       <EnzymeName g={g} plain={active || disabled} />
@@ -121,7 +122,7 @@ function EnzymeCategory({ title, open, onToggle, list, selected, onToggleEnzyme 
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-xs font-medium text-foreground/80 transition-colors hover:bg-blue-800/10 hover:text-foreground"
+        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-xs font-medium text-foreground/80 transition-colors hover:bg-blue-800/10 dark:hover:bg-blue-400/15 hover:text-foreground"
       >
         <span
           className={`inline-block transition-transform ${open ? 'rotate-90' : ''}`}
@@ -354,7 +355,7 @@ export default function GelDialog({
                 <div
                   className={`min-h-9 rounded-lg border p-1.5 ${
                     selected.length
-                      ? 'flex flex-wrap gap-1 border-blue-800/40 bg-blue-800/5'
+                      ? 'flex flex-wrap gap-1 border-blue-800/40 bg-blue-800/5 dark:border-blue-400/40 dark:bg-blue-400/10'
                       : 'flex items-center border-dashed border-border px-2 text-xs text-muted-foreground'
                   }`}
                 >
@@ -371,7 +372,7 @@ export default function GelDialog({
                               ? tr('{site} — click to remove', { site: g.recSeq })
                               : tr('Click to remove')
                           }
-                          className="inline-flex items-center gap-1 rounded-full bg-blue-800 px-2 py-0.5 text-xs text-white transition-colors hover:bg-blue-800/80"
+                          className="inline-flex items-center gap-1 rounded-full bg-blue-800 px-2 py-0.5 text-xs text-white transition-colors hover:bg-blue-800/80 dark:bg-blue-300 dark:text-blue-950 dark:hover:bg-blue-300/80"
                         >
                           {g ? <EnzymeName g={g} plain /> : name}
                           <span aria-hidden="true">×</span>
@@ -420,7 +421,7 @@ export default function GelDialog({
                     step={1}
                     value={efficiency}
                     onChange={(e) => setEfficiency(Number(e.target.value))}
-                    className="w-full accent-blue-800"
+                    className="w-full accent-blue-800 dark:accent-blue-400"
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
@@ -444,7 +445,7 @@ export default function GelDialog({
                         setLadderId(p.id);
                         setLadderText(p.text);
                       }}
-                      style={{ accentColor: '#1e40af' }}
+                      style={{ accentColor: 'var(--enzyme-active)' }}
                     />
                     {p.label}
                   </label>
@@ -457,7 +458,7 @@ export default function GelDialog({
                   }}
                   rows={3}
                   spellCheck={false}
-                  className="mt-1 w-full resize-y rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-blue-800/40"
+                  className="mt-1 w-full resize-y rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs outline-none focus:ring-2 focus:ring-blue-800/40 dark:focus:ring-blue-400/40"
                   placeholder="100, 250, 500, *1000*, 2000"
                 />
                 {ladder.error && <InlineNotice tone="error">{ladder.error}</InlineNotice>}
@@ -501,7 +502,7 @@ export default function GelDialog({
                       step={0.1}
                       value={agaroseConc}
                       onChange={(e) => setAgaroseConc(Number(e.target.value))}
-                      className="w-full accent-blue-800"
+                      className="w-full accent-blue-800 dark:accent-blue-400"
                     />
                   ) : (
                     <input
@@ -511,7 +512,7 @@ export default function GelDialog({
                       step={0.5}
                       value={pageConc}
                       onChange={(e) => setPageConc(Number(e.target.value))}
-                      className="w-full accent-blue-800"
+                      className="w-full accent-blue-800 dark:accent-blue-400"
                     />
                   )}
                 </div>
@@ -524,7 +525,7 @@ export default function GelDialog({
                     step={0.05}
                     value={timeScale}
                     onChange={(e) => setTimeScale(Number(e.target.value))}
-                    className="w-full accent-blue-800"
+                    className="w-full accent-blue-800 dark:accent-blue-400"
                   />
                 </div>
               </div>

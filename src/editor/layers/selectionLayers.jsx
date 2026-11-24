@@ -60,7 +60,7 @@ export const DesignPickedLayer = React.memo(function DesignPickedLayer({
               y={getSeqY(seg.row) - 19}
               width={len * cw}
               height={28}
-              fill="#0f766e"
+              fill="var(--primary)"
               fillOpacity={0.25}
               rx="1"
             />
@@ -438,7 +438,7 @@ export const HoverIndexLayer = React.memo(function HoverIndexLayer({
         fontFamily={monoFont}
         fontSize="9px"
         fontWeight="600"
-        fill="#A8A29E"
+        fill="var(--editor-faint)"
         stroke={bgColor}
         strokeWidth="2"
         strokeLinejoin="round"

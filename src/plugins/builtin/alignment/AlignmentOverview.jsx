@@ -5,8 +5,8 @@ import { alignmentGapSegments } from '@/editor/alignmentLayout';
 const ROW_H = 18;
 const MAP_H = 40;
 const PAD_X = 14;
-const ARROW_COLOR = '#c81e1e';
-const HOVER_COLOR = '#2684e8';
+const ARROW_COLOR = 'var(--msa-mismatch)';
+const HOVER_COLOR = 'var(--enzyme-hover)';
 
 export function alignmentMatchRuns(alignment, sequence) {
   const sequenceLength = sequence?.length || 0;

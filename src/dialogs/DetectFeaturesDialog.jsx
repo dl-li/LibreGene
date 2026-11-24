@@ -173,7 +173,7 @@ export default function DetectFeaturesDialog({
             </div>
           ) : error ? (
             <div className="flex flex-col items-center gap-3 py-10">
-              <div className="flex items-center gap-2 text-sm text-red-600">
+              <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
                 <AlertTriangle className="size-4" />
                 <span>{error}</span>
               </div>
@@ -236,7 +236,7 @@ export default function DetectFeaturesDialog({
                     </td>
                     <td className="py-2 pr-3">
                       <span
-                        className="inline-block size-3 shrink-0 rounded-sm ring-1 ring-inset ring-black/10"
+                        className="inline-block size-3 shrink-0 rounded-sm ring-1 ring-inset ring-black/10 dark:ring-white/15"
                         style={{ backgroundColor: hit.color }}
                       />
                     </td>
@@ -248,7 +248,7 @@ export default function DetectFeaturesDialog({
                         </span>
                       )}
                       {!exists && hit.fragment && (
-                        <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[10px] text-amber-800">
+                        <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[10px] text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                           <T>{'fragment'}</T>
                         </span>
                       )}
@@ -258,7 +258,9 @@ export default function DetectFeaturesDialog({
                       <span
                         className={cn(
                           'font-mono text-xs font-bold',
-                          hit.strand === '-' ? 'text-purple-700' : 'text-emerald-700',
+                          hit.strand === '-'
+                            ? 'text-purple-700 dark:text-purple-400'
+                            : 'text-emerald-700 dark:text-emerald-400',
                         )}
                       >
                         {hit.strand === '-' ? '−' : '+'}

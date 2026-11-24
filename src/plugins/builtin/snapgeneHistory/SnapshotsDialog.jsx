@@ -14,7 +14,7 @@ import { T } from '@/i18n';
 
 // Operation accent colors, following GenePad's history panel grouping.
 const OPERATION_TONES = {
-  invalid: 'bg-gray-400',
+  invalid: 'bg-gray-400 dark:bg-gray-600',
   insert: 'bg-blue-500',
   insertFragment: 'bg-blue-500',
   insertFragments: 'bg-blue-500',
@@ -44,7 +44,7 @@ const OPERATION_TONES = {
 };
 
 function operationTone(operation) {
-  return OPERATION_TONES[operation] ?? 'bg-gray-400';
+  return OPERATION_TONES[operation] ?? 'bg-gray-400 dark:bg-gray-600';
 }
 
 /** How the parent edit consumed this input (InputSummary edge label). */

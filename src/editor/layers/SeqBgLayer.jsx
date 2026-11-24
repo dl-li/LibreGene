@@ -1,10 +1,11 @@
 import React from 'react';
 import { cw, monoFont, getX } from '../../editorConstants';
-import { DEFAULT_TEXT_FILL, splitByTextColor } from '../textColors';
+import { DEFAULT_TEXT_FILL, resolveTextColor, splitByTextColor } from '../textColors';
 import MonoRun from './MonoRun';
 
 // Stable background: all sequence text in dark color — doesn't depend on selection
 const SeqBgLayer = React.memo(function SeqBgLayer({
+  darkMode = false,
   visibleRows,
   rowBuf,
   numRows,
@@ -79,7 +80,7 @@ const SeqBgLayer = React.memo(function SeqBgLayer({
                 key={visStart + off + piece.off}
                 visStart={visStart + off + piece.off}
                 text={text}
-                fill={piece.color || DEFAULT_TEXT_FILL}
+                fill={resolveTextColor(piece.color, darkMode)}
               />,
             );
           }
@@ -113,7 +114,7 @@ const SeqBgLayer = React.memo(function SeqBgLayer({
             className="ins-dash"
             x={getX(vis) + cw / 2}
             textAnchor="middle"
-            fill="#9CA3AF"
+            fill="var(--editor-faint)"
             fillOpacity={0.7}
           >
             -

@@ -47,7 +47,9 @@ describe('SearchHighlightLayer', () => {
       { dsBottomY: 28 },
     );
 
-    expect(html.match(new RegExp(`fill="${SEARCH_HIGHLIGHT_COLOR}"`, 'g'))).toHaveLength(3);
+    expect(
+      html.match(new RegExp(`fill="${SEARCH_HIGHLIGHT_COLOR.replace(/[()]/g, '\\$&')}"`, 'g')),
+    ).toHaveLength(3);
     expect(html).toContain('height="56.2"');
     expect(html).not.toContain('y="121"');
   });

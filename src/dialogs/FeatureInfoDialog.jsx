@@ -182,7 +182,7 @@ const STRAND_OPTIONS = ['both', '+', '-'];
 const STRAND_LABEL = { both: 'both', '+': '+', '-': '-' };
 
 /* ---------- Shared bits ---------- */
-const HIGHLIGHT = '#1E40AF';
+const HIGHLIGHT = 'var(--enzyme-active)';
 
 const LABEL_CLS =
   'w-[76px] shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground';
@@ -191,7 +191,7 @@ function ColorSwatch({ color, onChange }) {
   return (
     <span className="relative inline-block size-6 shrink-0">
       <span
-        className="absolute inset-0 rounded-md shadow-sm ring-1 ring-inset ring-black/10"
+        className="absolute inset-0 rounded-md shadow-sm ring-1 ring-inset ring-black/10 dark:ring-white/15"
         style={{ backgroundColor: color }}
       />
       <input
@@ -499,7 +499,9 @@ export default function FeatureInfoDialog({
                 )}
               />
               {createLocError && (
-                <div className="mt-1 font-mono text-[11px] text-red-600">{createLocError}</div>
+                <div className="mt-1 font-mono text-[11px] text-red-600 dark:text-red-400">
+                  {createLocError}
+                </div>
               )}
             </div>
 
@@ -691,7 +693,9 @@ export default function FeatureInfoDialog({
               </button>
             )}
             {locError && editingLoc && (
-              <div className="mt-1 font-mono text-[11px] text-red-600">{locError}</div>
+              <div className="mt-1 font-mono text-[11px] text-red-600 dark:text-red-400">
+                {locError}
+              </div>
             )}
           </div>
 

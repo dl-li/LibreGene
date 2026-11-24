@@ -24,7 +24,7 @@ function EnzymeName({ name, className = '' }) {
   const s = splitEnzymeName(name);
   return (
     <span
-      className={`text-blue-700 ${className}`}
+      className={`text-blue-700 dark:text-blue-400 ${className}`}
       style={{ fontFamily: monoFont, fontWeight: 700 }}
     >
       {s.normal ? (
@@ -42,7 +42,7 @@ function EnzymeName({ name, className = '' }) {
 function MonoChip({ children }) {
   return (
     <span
-      className="inline-block rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-800 ring-1 ring-inset ring-blue-600/20"
+      className="inline-block rounded bg-blue-50 dark:bg-blue-950/50 px-1.5 py-0.5 text-xs text-blue-800 dark:text-blue-300 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-400/25"
       style={{ fontFamily: monoFont }}
     >
       {children}
@@ -63,7 +63,7 @@ function NameList({ items }) {
       {collapsible && (
         <button
           type="button"
-          className="shrink-0 text-xs text-blue-700 hover:underline"
+          className="shrink-0 text-xs text-blue-700 dark:text-blue-400 hover:underline"
           onClick={() => setOpen((v) => !v)}
         >
           {open ? <T>{'less'}</T> : t('show all {count}', { count: items.length })}
@@ -192,15 +192,15 @@ export default function EnzymeDetailDialog({
             return (
               <div
                 key={key}
-                className={`rounded-md border ${isOpen ? 'border-blue-600/30 bg-blue-50/40' : 'border-border/60'}`}
+                className={`rounded-md border ${isOpen ? 'border-blue-600/30 bg-blue-50/40 dark:border-blue-400/30 dark:bg-blue-950/40' : 'border-border/60'}`}
               >
                 <button
                   type="button"
-                  className={`flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold hover:bg-muted/50 ${isOpen ? 'text-blue-700' : ''}`}
+                  className={`flex w-full items-center gap-1.5 rounded-md px-3 py-2 text-sm font-semibold hover:bg-muted/50 ${isOpen ? 'text-blue-700 dark:text-blue-400' : ''}`}
                   onClick={() => setExpanded((cur) => ({ ...cur, [key]: !cur[key] }))}
                 >
                   <ChevronRight
-                    className={`size-4 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-blue-600' : 'text-muted-foreground'}`}
+                    className={`size-4 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}`}
                   />
                   {PROVIDER_LABEL[key] || key}
                 </button>
@@ -215,7 +215,7 @@ export default function EnzymeDetailDialog({
                             className={`rounded-full px-2 py-0.5 text-xs ring-1 ring-inset transition-colors ${
                               i === selIdx
                                 ? 'bg-blue-600 text-white ring-blue-600'
-                                : 'bg-transparent text-blue-700 ring-blue-600/30 hover:bg-blue-50'
+                                : 'bg-transparent text-blue-700 dark:text-blue-400 ring-blue-600/30 hover:bg-blue-50 dark:ring-blue-400/35 dark:hover:bg-blue-950/50'
                             }`}
                             style={{ fontFamily: monoFont }}
                             onClick={() => setVariantSel((cur) => ({ ...cur, [key]: i }))}

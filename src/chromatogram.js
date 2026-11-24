@@ -6,10 +6,10 @@
 // provided by the GenePad team / https://github.com/Masterchiefm.
 
 export const TRACE_CHANNELS = [
-  ['A', 'traceA', '#5cb87a'],
-  ['C', 'traceC', '#4e7fff'],
-  ['G', 'traceG', '#808080'],
-  ['T', 'traceT', '#e85d75'],
+  ['A', 'traceA', 'var(--msa-a)'],
+  ['C', 'traceC', 'var(--msa-c)'],
+  ['G', 'traceG', 'var(--editor-secondary)'],
+  ['T', 'traceT', 'var(--msa-t)'],
 ];
 
 const reverse = (arr) => {

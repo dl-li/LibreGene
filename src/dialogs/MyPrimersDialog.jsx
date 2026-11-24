@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Trash2, Plus, LoaderCircle, ArrowRight, Check, ArrowRightLeft } from 'lucide-react';
 import { T, useTranslation } from '@/i18n';
 
-const DIR_COLORS = { fwd: '#166534', rev: '#4A148C' };
+const DIR_COLORS = { fwd: 'var(--primer-forward)', rev: 'var(--primer-reverse)' };
 
 function truncateSeq(seq, max = 28) {
   if (!seq) return '';
@@ -142,14 +142,14 @@ export default function MyPrimersDialog({
                               )}
                               <span className="text-sm font-medium">{n}</span>
                               {isDupName(n) && (
-                                <span className="ml-1 rounded bg-amber-100 px-1 py-px text-[10px] leading-tight text-amber-700">
+                                <span className="ml-1 rounded bg-amber-100 px-1 py-px text-[10px] leading-tight text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
                                   <T>{'Dup'}</T>
                                 </span>
                               )}
                             </span>
                           ))}
                           <span
-                            className="inline-flex items-center justify-center size-5 rounded text-[10px] font-bold text-white"
+                            className="inline-flex items-center justify-center size-5 rounded text-[10px] font-bold text-[var(--editor-background)]"
                             style={{ backgroundColor: DIR_COLORS[p.type] || '#666' }}
                           >
                             {p.type === 'fwd' ? 'F' : 'R'}
@@ -168,7 +168,7 @@ export default function MyPrimersDialog({
                             <T>{'Checking…'}</T>
                           </span>
                         ) : p.inFile ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                             <Check className="size-3.5" /> <T>{'In file'}</T>
                           </span>
                         ) : p.binds && p.site ? (
@@ -192,7 +192,7 @@ export default function MyPrimersDialog({
                           <button
                             type="button"
                             onClick={() => handleAddOne(p)}
-                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-emerald-700"
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600"
                           >
                             <Plus className="size-3" /> <T>{'Add'}</T>
                           </button>

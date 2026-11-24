@@ -7,11 +7,12 @@ import {
   getX,
   featureSelRange,
 } from '../../editorConstants';
-import { ensureReadableColor } from '../colors';
+import { editorCanvasHex, ensureReadableColor } from '../colors';
 import { truncatedLabel } from '../seqUtils';
 import { isTranslatable } from '../translation';
 
 export function renderFeatures({
+  darkMode = false,
   visibleFeatures,
   hoveredFeature,
   alwaysExpandFeatures,
@@ -45,6 +46,7 @@ export function renderFeatures({
   startTranslationSelection,
 }) {
   if (!visibleFeatures.length) return null;
+  const canvasBg = editorCanvasHex(darkMode);
   // Non-ORF feature line widths; the View-menu "Thick Feature Lines" toggle
   // scales the colored line (and its halo/hit strip) by 1.5.
   const featLineW = thickFeatureLines ? 7.5 : 5;
@@ -71,7 +73,7 @@ export function renderFeatures({
               colStart: vs.colStart,
               colEnd: vs.colEnd,
               showLabel: showL,
-              color: abutColors.feat[f.id] || f.color || ensureReadableColor('#60A5FA'),
+              color: abutColors.feat[f.id] || f.color || ensureReadableColor('#60A5FA', canvasBg),
             });
           }
         }
@@ -83,7 +85,7 @@ export function renderFeatures({
           abutColors.seg[f.id]?.[di] ||
           dataSegs[di].color ||
           f.color ||
-          ensureReadableColor('#60A5FA');
+          ensureReadableColor('#60A5FA', canvasBg);
         visuals.push({
           type: 'solid',
           row: vs.row,
@@ -378,6 +380,7 @@ export function renderFeatures({
 }
 
 export function renderFeatureLabels({
+  darkMode = false,
   visibleFeatures,
   hoveredFeature,
   featureLabelsBelow,
@@ -403,6 +406,7 @@ export function renderFeatureLabels({
   setFeatureInfoFeature,
 }) {
   if (!visibleFeatures.length) return null;
+  const canvasBg = editorCanvasHex(darkMode);
   const seen = new Set();
   const labelsFor = (f) => {
     const isRev = f.strand === '-';
@@ -436,7 +440,7 @@ export function renderFeatureLabels({
               seenRows.add(vs.row);
               rowLabels[vs.row] = {
                 ...vs,
-                color: abutColors.feat[f.id] || f.color || ensureReadableColor('#60A5FA'),
+                color: abutColors.feat[f.id] || f.color || ensureReadableColor('#60A5FA', canvasBg),
               };
             }
           }
@@ -450,7 +454,10 @@ export function renderFeatureLabels({
           rowLabels[vs.row] = {
             ...vs,
             color:
-              abutColors.seg[f.id]?.[di] || ds.color || f.color || ensureReadableColor('#60A5FA'),
+              abutColors.seg[f.id]?.[di] ||
+              ds.color ||
+              f.color ||
+              ensureReadableColor('#60A5FA', canvasBg),
           };
         }
       }

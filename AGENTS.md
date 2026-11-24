@@ -109,7 +109,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 
 未适配（每项一句话记原因）：
 
-- ROI、视图/布局设置（layoutParams、show* 开关含 showDoubleStrand（双链+标尺）、alwaysExpand* 展开开关、酶切过滤器、特征标签位置、特征线宽 thickFeatureLines、highContrastTextColors）：UI 视图状态
+- ROI、外观主题（跟随系统/浅色/深色）与视图/布局设置（layoutParams、show* 开关含 showDoubleStrand（双链+标尺）、alwaysExpand* 展开开关、酶切过滤器、特征标签位置、特征线宽 thickFeatureLines、highContrastTextColors）：UI 视图状态
 - 引物隐藏/取消隐藏（`Primer.hidden`，右键菜单与 Primer Overview）：桌面显示状态，Agent 场景意义不大
 - GC 含量轨道（`src/plugins/builtin/gcContent/`）：纯渲染
 - 蛋白理化性质轨道（`src/plugins/builtin/proteinProperties/`，疏水/电荷/极性/体积/二级结构倾向 5 条）：纯渲染

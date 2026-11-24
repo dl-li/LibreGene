@@ -1,7 +1,7 @@
 import React from 'react';
 import { cw, getX } from '../../editorConstants';
 
-export const SEARCH_HIGHLIGHT_COLOR = '#FFF200';
+export const SEARCH_HIGHLIGHT_COLOR = 'var(--editor-search)';
 
 const SearchHighlightLayer = React.memo(function SearchHighlightLayer({
   matches,

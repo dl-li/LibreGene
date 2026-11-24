@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils';
 
 const TONES = {
   error: {
-    cls: 'border-red-200 bg-red-50 text-red-800',
+    cls: 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300',
     Icon: CircleAlert,
   },
   warning: {
-    cls: 'border-amber-200 bg-amber-50 text-amber-800',
+    cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-300',
     Icon: AlertTriangle,
   },
   info: {

@@ -3,9 +3,9 @@ import { buildMatchSegs } from './alignmentLayout';
 import { complementStr } from './seqUtils';
 import { computePrimerAlignment } from '../tauriApi';
 
-const FWD_COLOR = '#166534';
-const REV_COLOR = '#4A148C';
-const MULTI_SITE_COLOR = '#C2410C';
+const FWD_COLOR = 'var(--primer-forward)';
+const REV_COLOR = 'var(--primer-reverse)';
+const MULTI_SITE_COLOR = 'var(--primer-multi-site)';
 
 export function enrichPrimers(primers, cleanSeq) {
   return (primers || [])

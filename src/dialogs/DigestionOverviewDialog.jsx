@@ -23,11 +23,11 @@ import { T, useTranslation } from '@/i18n';
 function EnzymeName({ enzyme }) {
   const split = splitEnzName(enzyme.name);
   const color = enzyme.gray
-    ? '#9CA3AF'
+    ? 'var(--editor-faint)'
     : enzyme.cutType === 'blunt'
-      ? '#6B3A2A'
+      ? 'var(--enzyme-blunt)'
       : enzyme.iis
-        ? '#0D6B6B'
+        ? 'var(--enzyme-iis)'
         : undefined;
   return (
     <span
@@ -218,7 +218,7 @@ export default function DigestionOverviewDialog({
                                     if (event.detail <= 1) onCutSelect?.(cut);
                                   }}
                                   onDoubleClick={() => onCutSelect?.(cut, { close: true })}
-                                  className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs text-blue-800 ring-1 ring-blue-600/20 transition-colors outline-none ring-inset hover:bg-blue-100 focus-visible:ring-2"
+                                  className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs text-blue-800 ring-1 ring-blue-600/20 transition-colors outline-none ring-inset hover:bg-blue-100 focus-visible:ring-2 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25 dark:hover:bg-blue-950"
                                 >
                                   {position}
                                 </button>

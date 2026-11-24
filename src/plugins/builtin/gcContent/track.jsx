@@ -9,17 +9,16 @@ const GC_GAP = 4;
 // GC-content track color: 0% → blue, 50% → white, 100% → red. Mildly
 // non-linear cubic keeps the 40–60% range flat and near-white, while GC
 // below 30% / above 70% shifts color faster.
-export const gcContentColor = (frac) => {
+export const gcContentColor = (frac, darkMode = false) => {
   const f = Math.min(1, Math.max(0, frac));
   const x = f - 0.5;
   const t = Math.min(1, Math.max(0, 0.5 + 0.636 * x + 1.458 * x * x * x));
   const lerp = (a, b, u) => Math.round(a + (b - a) * u);
-  if (t <= 0.5) {
-    const u = t * 2;
-    return `rgb(${lerp(37, 255, u)},${lerp(99, 255, u)},${lerp(235, 255, u)})`;
-  }
-  const u = (t - 0.5) * 2;
-  return `rgb(${lerp(255, 220, u)},${lerp(255, 38, u)},${lerp(255, 38, u)})`;
+  const low = darkMode ? [96, 165, 250] : [37, 99, 235];
+  const mid = darkMode ? [87, 83, 78] : [255, 255, 255];
+  const high = darkMode ? [248, 113, 113] : [220, 38, 38];
+  const [from, to, u] = t <= 0.5 ? [low, mid, t * 2] : [mid, high, (t - 0.5) * 2];
+  return `rgb(${lerp(from[0], to[0], u)},${lerp(from[1], to[1], u)},${lerp(from[2], to[2], u)})`;
 };
 
 // Per-base local GC fractions for the GC-content track. Window = the base
@@ -83,6 +82,7 @@ export function renderGcTrack(ctx, lane) {
     colFromVis,
     visibleCols,
     trackYOffset = 0,
+    darkMode = false,
   } = ctx;
   const vs = Math.max(0, visibleRows.start - rowBuf);
   const ve = Math.min(numRows - 1, visibleRows.end + rowBuf);
@@ -118,7 +118,7 @@ export function renderGcTrack(ctx, lane) {
         <stop
           key={i}
           offset={(colVis(i, r) + 0.5 - bvs) / (bve - bvs)}
-          stopColor={gcContentColor(fracs[rowStart + i])}
+          stopColor={gcContentColor(fracs[rowStart + i], darkMode)}
         />
       ));
       rows.push(
@@ -154,7 +154,7 @@ export function renderGcTrack(ctx, lane) {
             width={len * cw}
             height={GC_TRACK_H}
             fill="none"
-            stroke="#000000"
+            stroke="var(--track-border)"
             strokeWidth="1"
           />
         ))}

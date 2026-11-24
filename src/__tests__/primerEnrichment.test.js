@@ -29,7 +29,7 @@ describe('enrichPrimers', () => {
     ]);
     expect(new Set(result.map((p) => p.renderKey)).size).toBe(3);
     expect(result.every((p) => p.id === 'primer-1')).toBe(true);
-    expect(result.every((p) => p.color === '#C2410C')).toBe(true);
+    expect(result.every((p) => p.color === 'var(--primer-multi-site)')).toBe(true);
   });
 
   it('keeps direction colors for single-site primers', () => {
@@ -41,8 +41,8 @@ describe('enrichPrimers', () => {
       'AAAACCCCGGGGTTTT',
     );
 
-    expect(fwd.color).toBe('#166534');
-    expect(rev.color).toBe('#4A148C');
+    expect(fwd.color).toBe('var(--primer-forward)');
+    expect(rev.color).toBe('var(--primer-reverse)');
     expect(fwd.renderKey).toBe('fwd:site-0');
   });
 
@@ -64,7 +64,7 @@ describe('enrichPrimers', () => {
       [3, 'match'],
     ]);
     expect(result[1].renderCols.map((col) => col.templateCol)).toEqual([8, 9, 10, 11]);
-    expect(result.every((p) => p.color === '#C2410C')).toBe(true);
+    expect(result.every((p) => p.color === 'var(--primer-multi-site)')).toBe(true);
   });
 
   it('omits hidden primers without removing their data', () => {
@@ -86,6 +86,6 @@ describe('enrichPrimers', () => {
     );
 
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ renderKey: 'legacy', color: '#4A148C' });
+    expect(result[0]).toMatchObject({ renderKey: 'legacy', color: 'var(--primer-reverse)' });
   });
 });

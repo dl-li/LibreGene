@@ -10,7 +10,7 @@ export function renderEnzymeLines({ enzymeLayout, enzymeLinesPath, lp }) {
       <path
         d={enzymeLinesPath}
         fill="none"
-        stroke="#333"
+        stroke="var(--editor-foreground)"
         strokeWidth="1"
         shapeRendering="crispEdges"
         style={{ pointerEvents: 'none' }}
@@ -24,7 +24,7 @@ export function renderEnzymeLines({ enzymeLayout, enzymeLinesPath, lp }) {
             x2={l.cutX}
             y1={l.yTop}
             y2={l.sy - lp.enzLineGap}
-            stroke="#333"
+            stroke="var(--editor-foreground)"
             strokeWidth="1"
             shapeRendering="crispEdges"
             style={{ pointerEvents: 'none' }}
@@ -71,12 +71,12 @@ export function renderEnzymeLabels({
     const showTwo = totalNameCounts.get(l.name) === 2;
 
     // Color: selected (dark blue) > hovered (blue) > type-specific > default
-    let labelColor = '#333';
-    if (isGray) labelColor = '#9CA3AF';
+    let labelColor = 'var(--editor-foreground)';
+    if (isGray) labelColor = 'var(--editor-faint)';
     else if (isSelected) labelColor = enzymeActiveBlue;
-    else if (isHoveredGroup) labelColor = '#2563EB';
-    else if (isBlunt) labelColor = '#6B3A2A';
-    else if (isIIS) labelColor = '#0D6B6B';
+    else if (isHoveredGroup) labelColor = 'var(--enzyme-hover)';
+    else if (isBlunt) labelColor = 'var(--enzyme-blunt)';
+    else if (isIIS) labelColor = 'var(--enzyme-iis)';
 
     return (
       <g
@@ -318,7 +318,11 @@ export function renderEnzymeOverlay({
         const isGray =
           e.methylationBlocked || (e.methylationRequired && e.methylRequiredSources?.length);
         const isSelOv = selectedEnzymeIds.includes(hoveredEntry.id);
-        const ovColor = isGray ? '#9CA3AF' : isSelOv ? enzymeActiveBlue : '#2563EB';
+        const ovColor = isGray
+          ? 'var(--editor-faint)'
+          : isSelOv
+            ? enzymeActiveBlue
+            : 'var(--enzyme-hover)';
         const showTwoOv = totalNameCounts.get(hoveredEntry.name) === 2;
         const ovNameContent = (() => {
           const s = splitEnzName(e.name);
@@ -370,7 +374,11 @@ export function renderEnzymeOverlay({
           const isGray =
             e.methylationBlocked || (e.methylationRequired && e.methylRequiredSources?.length);
           const isSel = selectedEnzymeIds.includes(l.id);
-          const lineColor = isGray ? '#9CA3AF' : isSel ? enzymeActiveBlue : '#2563EB';
+          const lineColor = isGray
+            ? 'var(--editor-faint)'
+            : isSel
+              ? enzymeActiveBlue
+              : 'var(--enzyme-hover)';
           return (
             <React.Fragment key={`ov-${l.id}`}>
               <line
@@ -447,7 +455,11 @@ export function renderTooltips({
   const e = enzymes.find((x) => x.id === hoveredEntry.groupId);
   if (!e || e.displayStart === undefined) return null;
   const isGray = e.methylationBlocked || (e.methylationRequired && e.methylRequiredSources?.length);
-  const ttColor = isGray ? '#9CA3AF' : isEnzymeDragging ? enzymeActiveBlue : '#2563EB';
+  const ttColor = isGray
+    ? 'var(--editor-faint)'
+    : isEnzymeDragging
+      ? enzymeActiveBlue
+      : 'var(--enzyme-hover)';
 
   const tlen = cleanSeq.length;
   const dispLen = e.displayEnd - e.displayStart + 1;
@@ -549,7 +561,15 @@ export function renderTooltips({
 
         return (
           <g key={`tt-${entry.id}`}>
-            <rect x={leftX} y={ttY} width={ttW} height={ttH} rx={8} fill="#FFFFFF" stroke="none" />
+            <rect
+              x={leftX}
+              y={ttY}
+              width={ttW}
+              height={ttH}
+              rx={8}
+              fill="var(--editor-tooltip)"
+              stroke="none"
+            />
             <path
               d={borderD}
               fill="none"
@@ -563,7 +583,7 @@ export function renderTooltips({
                 polylines so their horizontal run (on the ruler line) paints
                 over it. */}
             {dsBottomY > 0 && (
-              <g stroke="#4b5563" strokeWidth="1.5" fill="none">
+              <g stroke="var(--editor-line)" strokeWidth="1.5" fill="none">
                 <line x1={leftX} x2={leftX + ttW} y1={sy + DS_RULER_Y} y2={sy + DS_RULER_Y} />
                 <path
                   d={Array.from({ length: dispLen }, (_, i) => {
@@ -578,7 +598,7 @@ export function renderTooltips({
                 key={`case-${i}`}
                 d={pe.casingPath}
                 fill="none"
-                stroke="#FFFFFF"
+                stroke="var(--editor-tooltip)"
                 strokeWidth={pe.caseW}
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -605,7 +625,7 @@ export function renderTooltips({
                     x={baseX + i * cw + cw / 2}
                     textAnchor="middle"
                     fontWeight={bold ? '700' : '200'}
-                    fill={bold ? '#1f2937' : '#BFBFBF'}
+                    fill={bold ? 'var(--editor-foreground)' : 'var(--editor-faint)'}
                   >
                     {c}
                   </tspan>
@@ -621,7 +641,7 @@ export function renderTooltips({
                     x={baseX + i * cw + cw / 2}
                     textAnchor="middle"
                     fontWeight={bold ? '700' : '200'}
-                    fill={bold ? '#1f2937' : '#BFBFBF'}
+                    fill={bold ? 'var(--editor-foreground)' : 'var(--editor-faint)'}
                   >
                     {c}
                   </tspan>

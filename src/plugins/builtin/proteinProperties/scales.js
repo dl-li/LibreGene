@@ -128,4 +128,26 @@ export const SECONDARY_STRUCTURE_COLORS = {
   S: '#9E9E9E',
 };
 
-export const aaColor = (scale, ch) => scale[ch.toUpperCase()] || AA_UNKNOWN_COLOR;
+const DARK_TRACK_COLORS = {
+  '#E8833A': '#F59E0B',
+  '#E8E8E8': '#57534E',
+  '#3A7BD5': '#60A5FA',
+  '#3B6FD4': '#60A5FA',
+  '#D43B3B': '#F87171',
+  '#3FA34D': '#4ADE80',
+  '#C9B458': '#FACC15',
+  '#DCD0F0': '#DDD6FE',
+  '#B39DDB': '#C4B5FD',
+  '#7E57C2': '#A78BFA',
+  '#4A2F8F': '#8B5CF6',
+  '#D43B6E': '#F472B6',
+  '#E8C53A': '#FDE047',
+  '#9E9E9E': '#A8A29E',
+  '#F0F0F0': '#57534E',
+};
+
+export const trackColor = (color, darkMode = false) =>
+  darkMode ? DARK_TRACK_COLORS[color] || color : color;
+
+export const aaColor = (scale, ch, darkMode = false) =>
+  trackColor(scale[ch.toUpperCase()] || AA_UNKNOWN_COLOR, darkMode);

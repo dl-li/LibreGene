@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { plugins } from '../plugins';
 import { ENZYME_PROVIDER_VALUES } from '../enzymeProviders';
 import { isTauri, setMcpConfig, getMcpConfig } from '../tauriApi';
+import { applyColorTheme, COLOR_THEME_VALUES, readColorTheme } from '../theme';
 import {
   readStoredPrimerTmMode,
   readStoredTmParams,
@@ -73,6 +74,24 @@ const CASE_DISPLAY_DEFAULTS = { dna: 'asis', rna: 'asis', protein: 'upper' };
 const CASE_DISPLAY_VALUES = new Set(['asis', 'upper', 'lower']);
 
 export default function useSettings() {
+  const [colorTheme, setColorTheme] = useState(readColorTheme);
+  useEffect(() => {
+    applyColorTheme(colorTheme);
+    if (colorTheme !== 'system' || !window.matchMedia) return undefined;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = () => applyColorTheme('system');
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [colorTheme]);
+  const onColorThemeChange = useCallback((next) => {
+    if (!COLOR_THEME_VALUES.has(next)) return;
+    setColorTheme(next);
+    try {
+      localStorage.setItem('colorTheme', next);
+    } catch {
+      // storage may be unavailable; selection still applies in-memory
+    }
+  }, []);
   const [disabledPlugins, setDisabledPlugins] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('disabledPlugins')) || [];
@@ -491,6 +510,8 @@ export default function useSettings() {
   );
 
   return {
+    colorTheme,
+    onColorThemeChange,
     disabledPlugins,
     handleTogglePlugin,
     autoAddPrimers,

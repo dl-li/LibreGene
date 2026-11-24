@@ -100,6 +100,12 @@ const CASE_DISPLAY_OPTIONS = [
   { value: 'lower', label: 'Lowercase' },
 ];
 
+const COLOR_THEME_OPTIONS = [
+  { value: 'system', label: 'Follow system' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
 const CASE_DISPLAY_TYPES = [
   { key: 'dna', label: 'DNA', hint: 'e.g. .gbk, .dna, .fasta' },
   { key: 'rna', label: 'RNA', hint: 'e.g. .rna' },
@@ -112,6 +118,8 @@ export default function SettingsPage({
   // Per-plugin settings-field state, keyed by plugin id:
   // { [pluginId]: { value, onChange } } for plugins declaring settingsField.
   pluginSettings = {},
+  colorTheme = 'system',
+  onColorThemeChange,
   methylationSystems,
   setMethylationSystems,
   methylationOverlap,
@@ -201,7 +209,7 @@ export default function SettingsPage({
       id: 'general',
       label: 'General',
       icon: Cog,
-      description: 'Language, file associations and settings backup',
+      description: 'Language, appearance, file associations and settings backup',
     },
     {
       id: 'sequence',
@@ -331,6 +339,23 @@ export default function SettingsPage({
                     <SelectContent>
                       <SelectItem value="zh">中文</SelectItem>
                       <SelectItem value="en">English</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+                <SettingRow label="Appearance" hint="Choose light, dark, or system-matched colors">
+                  <Select value={colorTheme} onValueChange={onColorThemeChange}>
+                    <SelectTrigger
+                      className="h-8 w-36 px-2 py-0 text-sm"
+                      aria-label={t('Appearance')}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COLOR_THEME_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          <T>{option.label}</T>
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </SettingRow>

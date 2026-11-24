@@ -113,7 +113,7 @@ export function DialogContent({ className, children }) {
         role="dialog"
         aria-modal="true"
         className={cx(
-          'fixed left-[50%] top-[50%] z-50 flex w-full max-w-lg translate-x-[-50%] translate-y-[-50%] flex-col gap-4 rounded-xl border border-border/60 bg-card p-6 shadow-2xl ring-1 ring-black/[0.04] outline-none',
+          'fixed left-[50%] top-[50%] z-50 flex w-full max-w-lg translate-x-[-50%] translate-y-[-50%] flex-col gap-4 rounded-xl border border-border/60 bg-card p-6 shadow-2xl ring-1 ring-black/[0.04] outline-none dark:ring-white/[0.08]',
           className,
         )}
       >
@@ -160,8 +160,10 @@ export function Label({ className, ...props }) {
 }
 
 const NOTICE_TONES = {
-  error: 'border-red-200 bg-red-50 text-red-800',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
+  error:
+    'border-red-200 bg-red-50 text-red-800 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300',
+  warning:
+    'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-300',
   info: 'border-border bg-muted/60 text-muted-foreground',
 };
 

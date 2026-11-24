@@ -40,7 +40,11 @@ import SequenceShortcutInput, {
   useSequenceShortcuts,
 } from '@/components/SequenceShortcutInput';
 import { findInvalidSequenceCharacters } from '../sequenceShortcuts';
-const COLORS = { bg: '#faf9f7', fwd: '#166534', rev: '#4A148C' };
+const COLORS = {
+  bg: 'var(--editor-background)',
+  fwd: 'var(--primer-forward)',
+  rev: 'var(--primer-reverse)',
+};
 
 /* Reverse complement (preserves case, supports IUPAC degenerate bases) */
 const COMP_MAP = {
@@ -113,7 +117,7 @@ export function AlignmentView({ data, primerColor: primerColorOverride }) {
         let color;
         if (i === 2) {
           // Match line: gray
-          color = '#888';
+          color = 'var(--editor-secondary)';
         } else if (isRev ? i >= 3 : i <= 1) {
           // Primer lines: top two in forward mode, bottom two in reverse
           color = primerColor;
@@ -148,8 +152,10 @@ function OtherBindingSite({ alt, tmMode }) {
   const tm = primerTmForMode(alt, tmMode);
   return (
     <div
-      className={`rounded-lg border bg-card transition-colors ${
-        expanded ? 'border-orange-300 shadow-sm' : 'border-orange-200/70 hover:border-orange-300'
+      className={`rounded-lg border bg-card transition-colors dark:bg-orange-950/20 ${
+        expanded
+          ? 'border-orange-300 shadow-sm dark:border-orange-800'
+          : 'border-orange-200/70 hover:border-orange-300 dark:border-orange-900/60 dark:hover:border-orange-800'
       }`}
     >
       <button
@@ -158,10 +164,10 @@ function OtherBindingSite({ alt, tmMode }) {
         onClick={() => setExpanded((value) => !value)}
         className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left"
       >
-        <span className="flex size-5 shrink-0 items-center justify-center rounded bg-orange-100 text-orange-700">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300">
           {expanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         </span>
-        <span className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-orange-700">
+        <span className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-orange-700 dark:bg-orange-950/70 dark:text-orange-300">
           {dir}
         </span>
         <span className="font-mono text-xs font-medium tabular-nums text-foreground/80">
@@ -169,15 +175,16 @@ function OtherBindingSite({ alt, tmMode }) {
         </span>
         {tm != null && (
           <span className="ml-auto pr-1 text-[11px] tabular-nums text-muted-foreground">
-            <T>{'Tm'}</T> <span className="font-medium text-orange-700">{tm}°C</span>
+            <T>{'Tm'}</T>{' '}
+            <span className="font-medium text-orange-700 dark:text-orange-400">{tm}°C</span>
           </span>
         )}
       </button>
       {expanded && (
-        <div className="mx-2 mb-2 overflow-auto rounded-md border border-orange-100 bg-muted/30 px-3 py-2 text-foreground">
+        <div className="mx-2 mb-2 overflow-auto rounded-md border border-orange-100 bg-muted/30 px-3 py-2 text-foreground dark:border-orange-900/50">
           {alt.alignment ? (
             <div className="flex justify-center">
-              <AlignmentView data={alt} primerColor="#C2410C" />
+              <AlignmentView data={alt} primerColor="var(--primer-multi-site)" />
             </div>
           ) : (
             <div className="text-xs text-muted-foreground">
@@ -192,12 +199,12 @@ function OtherBindingSite({ alt, tmMode }) {
 
 export function OtherBindingSites({ sites, tmMode = 'annealCore' }) {
   return (
-    <div className="max-h-[36vh] overflow-auto rounded-xl border border-orange-200/80 bg-orange-50/50 p-2">
+    <div className="max-h-[36vh] overflow-auto rounded-xl border border-orange-200/80 bg-orange-50/50 p-2 dark:border-orange-900/60 dark:bg-orange-950/25">
       <div className="flex items-center justify-between px-1 pb-1.5 text-xs">
-        <span className="font-medium text-orange-800">
+        <span className="font-medium text-orange-800 dark:text-orange-300">
           <T>{'Other binding sites'}</T>
         </span>
-        <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-orange-700">
+        <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-orange-700 dark:bg-orange-950/70 dark:text-orange-300">
           {sites.length}
         </span>
       </div>
@@ -595,7 +602,9 @@ export default function PrimerAlignmentDialog({
 
         {/* Alignment box */}
         <div className="relative flex-1 overflow-auto rounded-lg border border-border/70 bg-muted/40 p-4">
-          {preview?.error && <div className="text-sm text-red-600 font-mono">{preview.error}</div>}
+          {preview?.error && (
+            <div className="text-sm text-red-600 dark:text-red-400 font-mono">{preview.error}</div>
+          )}
           {cur && (
             <div className="flex justify-center">
               <AlignmentView data={cur} />
@@ -607,7 +616,7 @@ export default function PrimerAlignmentDialog({
             </div>
           )}
           {!cur && !preview?.loading && preview?.data && !preview.data.current && (
-            <div className="text-sm text-red-600 font-mono">
+            <div className="text-sm text-red-600 dark:text-red-400 font-mono">
               <T>{'No candidate binding sites found.'}</T>
             </div>
           )}
@@ -627,7 +636,7 @@ export default function PrimerAlignmentDialog({
 
         {cur && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/45 dark:text-emerald-300">
               <T>{'Tm'}</T>
               <span className="font-semibold tabular-nums">
                 {primerTmForMode(cur, primerTmMode)}°C

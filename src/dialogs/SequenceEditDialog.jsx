@@ -280,7 +280,7 @@ export default function SequenceEditDialog({
           {/* 统计信息 */}
           <div className="flex flex-wrap gap-1.5 text-xs">
             {mode === 'insert' && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/45 dark:text-emerald-300">
                 <T>{'Insert'}</T>
                 <span className="font-semibold tabular-nums">
                   +{insertLen} {unit}
@@ -288,7 +288,7 @@ export default function SequenceEditDialog({
               </span>
             )}
             {mode === 'delete' && (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-red-700 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300">
                 <T>{'Delete'}</T>
                 <span className="font-semibold tabular-nums">
                   −{deleteLen} {unit}
@@ -297,20 +297,20 @@ export default function SequenceEditDialog({
             )}
             {mode === 'replace' && (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-red-700">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-red-700 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300">
                   <T>{'Delete'}</T>
                   <span className="font-semibold tabular-nums">
                     −{deleteLen} {unit}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/45 dark:text-emerald-300">
                   <T>{'Insert'}</T>
                   <span className="font-semibold tabular-nums">
                     +{insertLen} {unit}
                   </span>
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 ${netChange > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : netChange < 0 ? 'border-red-200 bg-red-50 text-red-700' : 'border-border bg-muted text-muted-foreground'}`}
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 ${netChange > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/45 dark:text-emerald-300' : netChange < 0 ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300' : 'border-border bg-muted text-muted-foreground'}`}
                 >
                   <T>{'Net'}</T>
                   <span className="font-semibold tabular-nums">

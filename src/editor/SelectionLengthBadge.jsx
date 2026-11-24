@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { matchedSeqOf, reverseComplement } from './seqUtils';
-import { sliceRange, rangeLen, bgColor, peptideMassKda } from '../editorConstants';
+import { sliceRange, rangeLen, bgColor, peptideMassKda, selectionColor } from '../editorConstants';
 import { NavStateCapsule } from '../components/NavStateNotice';
 import { primerTmForMode } from '../tmParams';
 
@@ -66,7 +66,7 @@ function getSelectionCapsule({
         ? matchedSeqOf(p, cleanSeq).length
         : 0);
     primerTms = [['', primerTmForMode(p.bindingSites?.[0], primerTmMode)]];
-    bg = p.isFwd === false ? '#4A148C' : '#166534';
+    bg = p.isFwd === false ? 'var(--primer-reverse)' : 'var(--primer-forward)';
   } else if (isEnzymeSelection) {
     if (selStart === null || selEnd === null) return null;
     len = rangeLen(selStart, selEnd, cleanSeq.length);
@@ -75,7 +75,7 @@ function getSelectionCapsule({
   } else if (selectionMode === 'text' && selStart !== null && selEnd !== null) {
     len = rangeLen(selStart, selEnd, cleanSeq.length);
     seqToCopy = sliceRange(cleanSeq, selStart, selEnd);
-    bg = '#3E2723';
+    bg = selectionColor;
   } else {
     return null;
   }

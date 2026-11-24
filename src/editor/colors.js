@@ -1,3 +1,7 @@
+import { isDarkMode } from '../theme';
+
+export const editorCanvasHex = (dark) => (dark ? '#24231f' : '#fdfbf7');
+
 // sRGB → relative luminance (WCAG 2.1)
 const _hexToRgb = (h) => [
   parseInt(h.slice(1, 3), 16) / 255,
@@ -44,21 +48,30 @@ const _rgbToHex = (r, g, b) =>
     )
     .join('');
 
-export const ensureReadableColor = (hex, bgHex = '#fdfbf7') => {
+export const ensureReadableColor = (hex, bgHex) => {
+  const background = bgHex || (isDarkMode() ? '#24231f' : '#fdfbf7');
   const [r, g, b] = _hexToRgb(hex);
-  const [br, bg, bb] = _hexToRgb(bgHex);
+  const [br, bg, bb] = _hexToRgb(background);
   const bgLum = relLuminance(br, bg, bb);
   const lum = relLuminance(r, g, b);
   const MIN_CONTRAST = 3.0; // WCAG non-text/UI-component minimum
-  if ((bgLum + 0.05) / (lum + 0.05) >= MIN_CONTRAST) return hex;
+  const contrast = (l) => (Math.max(bgLum, l) + 0.05) / (Math.min(bgLum, l) + 0.05);
+  if (contrast(lum) >= MIN_CONTRAST) return hex;
   const [h, s, l] = _rgbToHsl(r, g, b);
-  // Darken (keeping hue/saturation) until the contrast target is met.
+  if (bgLum < 0.5) {
+    let newL = l;
+    while (newL < 0.95) {
+      newL = Math.min(0.95, newL + 0.02);
+      const [nr, ng, nb] = _hslToRgb(h, s, newL);
+      if (contrast(relLuminance(nr, ng, nb)) >= MIN_CONTRAST) return _rgbToHex(nr, ng, nb);
+    }
+    return _rgbToHex(..._hslToRgb(h, s, 0.95));
+  }
   let newL = l;
   while (newL > 0.1) {
     newL = Math.max(0.1, newL - 0.02);
     const [nr, ng, nb] = _hslToRgb(h, s, newL);
-    if ((bgLum + 0.05) / (relLuminance(nr, ng, nb) + 0.05) >= MIN_CONTRAST)
-      return _rgbToHex(nr, ng, nb);
+    if (contrast(relLuminance(nr, ng, nb)) >= MIN_CONTRAST) return _rgbToHex(nr, ng, nb);
   }
   return _rgbToHex(..._hslToRgb(h, s, 0.1));
 };
@@ -66,10 +79,16 @@ export const ensureReadableColor = (hex, bgHex = '#fdfbf7') => {
 // Nudge lightness so two abutting same-colored bars stay distinguishable.
 // Input colors are the readability-mapped ones (normFeatures); the shift is
 // applied on top of that mapping.
-export const shiftAbutLightness = (hex) => {
+export const shiftAbutLightness = (hex, dark = isDarkMode()) => {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
   const [r, g, b] = _hexToRgb(hex);
   const [h, s, l] = _rgbToHsl(r, g, b);
-  const nl = l <= 0.7 ? Math.min(1, l + 0.1) : Math.max(0, l - 0.1);
+  const nl = dark
+    ? l >= 0.3
+      ? Math.max(0, l - 0.1)
+      : Math.min(1, l + 0.1)
+    : l <= 0.7
+      ? Math.min(1, l + 0.1)
+      : Math.max(0, l - 0.1);
   return _rgbToHex(..._hslToRgb(h, s, nl));
 };

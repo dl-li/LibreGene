@@ -60,6 +60,8 @@ export default function App() {
   const [myPrimers, setMyPrimers] = useState(() => getMyPrimers());
   const [myEnzymes, setMyEnzymes] = useState(() => getMyEnzymes());
   const {
+    colorTheme,
+    onColorThemeChange,
     disabledPlugins,
     handleTogglePlugin,
     autoAddPrimers,
@@ -945,6 +947,8 @@ export default function App() {
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           focusSection={settingsFocus}
+          colorTheme={colorTheme}
+          onColorThemeChange={onColorThemeChange}
           pluginSettings={pluginSettings}
           methylationSystems={methylationSystems}
           setMethylationSystems={setMethylationSystems}

@@ -532,7 +532,7 @@ function MsaWorkspace({
       </div>
 
       {!aligned && !loading && (
-        <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+        <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-300">
           <T>
             {
               'Sequences are not aligned. Add at least two sequences and choose Align. Saving preserves the ungapped collection.'
@@ -541,7 +541,7 @@ function MsaWorkspace({
         </div>
       )}
       {error && (
-        <div className="flex items-center justify-between border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+        <div className="flex items-center justify-between border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/45 dark:text-red-300">
           <span>{error}</span>
           <button onClick={() => setError('')} className="ml-3 underline">
             <T>{'Dismiss'}</T>
@@ -550,7 +550,7 @@ function MsaWorkspace({
       )}
       {notice && (
         <button
-          className="border-b border-teal-200 bg-teal-50 px-3 py-1 text-left text-xs text-teal-800"
+          className="border-b border-teal-200 bg-teal-50 px-3 py-1 text-left text-xs text-teal-800 dark:border-teal-900/70 dark:bg-teal-950/45 dark:text-teal-300"
           onClick={() => setNotice('')}
         >
           <T>{notice}</T>

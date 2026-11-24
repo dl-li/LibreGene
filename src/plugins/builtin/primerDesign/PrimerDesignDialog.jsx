@@ -11,8 +11,8 @@ const DEFAULTS = {
   mutagenesis: { targetTm: 60, armLen: 20, mutSeq: '', siteName: 'Mutation' },
 };
 
-const FWD_COLOR = '#166534';
-const REV_COLOR = '#4A148C';
+const FWD_COLOR = 'var(--primer-forward)';
+const REV_COLOR = 'var(--primer-reverse)';
 const HEAD_H = 5;
 const HEAD_LEN = 7;
 
@@ -96,7 +96,7 @@ function MutagenesisSchematic({ name }) {
         <line x1={132} y1={40} x2={240} y2={40} />
         <line x1={132} y1={48} x2={240} y2={48} />
       </g>
-      <g stroke="#b91c1c" strokeWidth="2">
+      <g stroke="var(--msa-mismatch)" strokeWidth="2">
         <line x1={119} y1={38} x2={129} y2={50} />
         <line x1={129} y1={38} x2={119} y2={50} />
       </g>
@@ -107,10 +107,10 @@ function MutagenesisSchematic({ name }) {
 }
 
 const inputCls =
-  'h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none transition-colors focus:border-teal-700/50 focus:ring-2 focus:ring-teal-700/15';
+  'h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm outline-none transition-colors focus:border-teal-700/50 focus:ring-2 focus:ring-teal-700/15 dark:focus:border-teal-400/60 dark:focus:ring-teal-400/20';
 
 const numInputCls =
-  'h-8 w-16 shrink-0 rounded-md border border-border bg-background px-2.5 text-sm outline-none transition-colors focus:border-teal-700/50 focus:ring-2 focus:ring-teal-700/15';
+  'h-8 w-16 shrink-0 rounded-md border border-border bg-background px-2.5 text-sm outline-none transition-colors focus:border-teal-700/50 focus:ring-2 focus:ring-teal-700/15 dark:focus:border-teal-400/60 dark:focus:ring-teal-400/20';
 
 function Field({ label, className = '', children }) {
   return (
@@ -309,7 +309,7 @@ function PrimerDesignDialogInner({
                     min={40}
                     max={80}
                     step={1}
-                    className="min-w-0 flex-1 accent-teal-700"
+                    className="min-w-0 flex-1 accent-teal-700 dark:accent-teal-400"
                     value={Math.min(80, Math.max(40, Number(params.targetTm) || 60))}
                     onChange={(e) => setParam('targetTm', e.target.value)}
                   />
@@ -428,7 +428,7 @@ function PrimerDesignDialogInner({
                         style={{ background: g.type === 'fwd' ? FWD_COLOR : REV_COLOR }}
                       />
                       <span className="font-mono text-sm font-medium">{g.name}</span>
-                      {chosen && <Check className="size-3.5 text-teal-700" />}
+                      {chosen && <Check className="size-3.5 text-teal-700 dark:text-teal-400" />}
                     </div>
                     <span className="text-[11px] text-muted-foreground">
                       {g.type === 'fwd' ? <T>{'Forward'}</T> : <T>{'Reverse'}</T>}
@@ -448,17 +448,17 @@ function PrimerDesignDialogInner({
                         {chosen.seq.length} <T>{'nt'}</T>
                       </span>
                       <span
-                        className={`text-xs tabular-nums whitespace-nowrap ${Math.abs(chosen.tm - targetTmNum) <= 1 ? 'font-semibold text-teal-700' : 'text-muted-foreground'}`}
+                        className={`text-xs tabular-nums whitespace-nowrap ${Math.abs(chosen.tm - targetTmNum) <= 1 ? 'font-semibold text-teal-700 dark:text-teal-400' : 'text-muted-foreground'}`}
                       >
                         {chosen.tm.toFixed(1)} °C
                       </span>
                       <span
-                        className={`text-xs tabular-nums whitespace-nowrap ${chosen.gc >= 40 && chosen.gc <= 60 ? 'font-semibold text-teal-700' : 'text-muted-foreground'}`}
+                        className={`text-xs tabular-nums whitespace-nowrap ${chosen.gc >= 40 && chosen.gc <= 60 ? 'font-semibold text-teal-700 dark:text-teal-400' : 'text-muted-foreground'}`}
                       >
                         <T>{'GC'}</T> {chosen.gc.toFixed(1)}%
                       </span>
                       <button
-                        className="ml-auto text-xs font-medium text-teal-700 hover:underline"
+                        className="ml-auto text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline"
                         onClick={() => setExpanded((prev) => ({ ...prev, [gi]: true }))}
                       >
                         <T>{'Change'}</T>
@@ -492,16 +492,16 @@ function PrimerDesignDialogInner({
                             return (
                               <tr
                                 key={c.seq}
-                                className={`cursor-pointer hover:bg-accent/60 ${selected ? 'bg-teal-50' : ''}`}
+                                className={`cursor-pointer hover:bg-accent/60 ${selected ? 'bg-teal-50 dark:bg-teal-950/60' : ''}`}
                                 onClick={() => pick(c.seq)}
                               >
                                 <td
-                                  className={`px-1 py-1 align-middle ${selected ? 'rounded-l-md shadow-[inset_2px_0_0_#0f766e]' : ''}`}
+                                  className={`px-1 py-1 align-middle ${selected ? 'rounded-l-md shadow-[inset_2px_0_0_var(--primary)]' : ''}`}
                                 >
                                   <input
                                     type="radio"
                                     name={`pd-group-${gi}`}
-                                    className="size-3.5 accent-teal-700"
+                                    className="size-3.5 accent-teal-700 dark:accent-teal-400"
                                     checked={selected}
                                     onChange={() => pick(c.seq)}
                                   />
@@ -518,12 +518,12 @@ function PrimerDesignDialogInner({
                                   {c.seq.length}
                                 </td>
                                 <td
-                                  className={`px-1.5 py-1 text-right text-xs tabular-nums whitespace-nowrap ${tmClose ? 'font-semibold text-teal-700' : 'text-muted-foreground'}`}
+                                  className={`px-1.5 py-1 text-right text-xs tabular-nums whitespace-nowrap ${tmClose ? 'font-semibold text-teal-700 dark:text-teal-400' : 'text-muted-foreground'}`}
                                 >
                                   {c.tm.toFixed(1)}
                                 </td>
                                 <td
-                                  className={`px-1.5 py-1 text-right text-xs tabular-nums whitespace-nowrap ${gcGood ? 'font-semibold text-teal-700' : 'text-muted-foreground'} ${selected ? 'rounded-r-md' : ''}`}
+                                  className={`px-1.5 py-1 text-right text-xs tabular-nums whitespace-nowrap ${gcGood ? 'font-semibold text-teal-700 dark:text-teal-400' : 'text-muted-foreground'} ${selected ? 'rounded-r-md' : ''}`}
                                 >
                                   {c.gc.toFixed(1)}
                                 </td>

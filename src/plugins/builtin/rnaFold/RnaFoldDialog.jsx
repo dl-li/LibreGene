@@ -68,7 +68,7 @@ export default function RnaFoldDialog({
               )}
               <div className="mt-4 select-all whitespace-pre-wrap break-all font-mono text-[11px] leading-5">
                 <div>{sequence}</div>
-                <div className="text-[#8a5cf6]">{result.structure}</div>
+                <div className="text-violet-500 dark:text-violet-400">{result.structure}</div>
               </div>
             </div>
           </>

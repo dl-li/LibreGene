@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { HEAD_FLARE, tipBuried, unwrapRuns } from '../MapView';
+import { HEAD_FLARE, tipBuried, unwrapRuns, useThemedFeatures } from '../MapView';
 
 const H = 64;
 const MARGIN = 12;
@@ -12,18 +12,26 @@ const MIN_VIEW_W = 24;
 export function OverviewMap({
   width,
   height = H,
-  features,
+  features: rawFeatures,
   sequenceLength,
   highlightPositions,
   padX = PAD_X,
 }) {
+  const features = useThemedFeatures(rawFeatures);
   const lineY = height / 2;
   const mapLen = Math.max(0, width - padX * 2);
   const px = (pos) => padX + (pos / sequenceLength) * mapLen;
 
   return (
     <svg width={width} height={height} className="pointer-events-none block">
-      <line x1={padX} y1={lineY} x2={width - padX} y2={lineY} stroke="#8a8577" strokeWidth="1.5" />
+      <line
+        x1={padX}
+        y1={lineY}
+        x2={width - padX}
+        y2={lineY}
+        stroke="var(--map-backbone)"
+        strokeWidth="1.5"
+      />
       {(features || []).map((f) => {
         const hasDir = f.strand === '+' || f.strand === '-';
         const buried = hasDir && tipBuried(f, features, sequenceLength);
@@ -56,7 +64,7 @@ export function OverviewMap({
               points={points}
               fill={f.color || '#9e9e9e'}
               fillOpacity={0.85}
-              stroke="#333"
+              stroke="var(--map-feature-stroke)"
               strokeWidth={1}
             />
           );
@@ -71,7 +79,7 @@ export function OverviewMap({
             y1={lineY - BAND_H - HEAD_FLARE - 3}
             x2={x}
             y2={lineY + BAND_H + HEAD_FLARE + 3}
-            stroke="#2563EB"
+            stroke="var(--enzyme-hover)"
             strokeWidth="1.5"
           />
         );
@@ -233,9 +241,9 @@ export default function ContinuousOverview({
           top: LINE_Y - VIEW_BOX_H / 2,
           width: viewW,
           height: VIEW_BOX_H,
-          border: '2px solid #000',
+          border: '2px solid var(--viewport-outline)',
           borderRadius: 6,
-          background: isDragging ? 'rgba(0,0,0,0.14)' : 'rgba(0,0,0,0.06)',
+          background: isDragging ? 'var(--viewport-shade-active)' : 'var(--viewport-shade)',
           transition: isDragging ? 'none' : 'background 0.15s',
         }}
         onMouseDown={onViewDown}

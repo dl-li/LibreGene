@@ -44,11 +44,15 @@ function pathXExtent(d) {
   return { minX, maxX };
 }
 
-// All G-channel (stroke #808080) path data, either attribute order.
+// All G-channel path data, either attribute order.
 function extractChannelPaths(html) {
   return [
-    ...[...html.matchAll(/<path[^>]*stroke="#808080"[^>]*d="([^"]+)"/g)].map((m) => m[1]),
-    ...[...html.matchAll(/<path[^>]*d="([^"]+)"[^>]*stroke="#808080"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/<path[^>]*stroke="var\(--editor-secondary\)"[^>]*d="([^"]+)"/g)].map(
+      (m) => m[1],
+    ),
+    ...[...html.matchAll(/<path[^>]*d="([^"]+)"[^>]*stroke="var\(--editor-secondary\)"/g)].map(
+      (m) => m[1],
+    ),
   ];
 }
 
@@ -197,7 +201,7 @@ describe('SequenceEditor chromatogram bands (SSR)', () => {
     expect(bases).toEqual(['GG', 'GG', 'GG', 'GG', 'GG']);
     // Each insertion keeps its own pink plate at its own anchor — the plates
     // stay spread across the row rather than gathered into one block.
-    const plates = [...html.matchAll(/<rect[^>]*#fecaca[^>]*>/g)].map((m) =>
+    const plates = [...html.matchAll(/<rect[^>]*var\(--alignment-highlight\)[^>]*>/g)].map((m) =>
       Number(m[0].match(/ x="(-?\d+(?:\.\d+)?)"/)[1]),
     );
     expect(plates.length).toBe(5);

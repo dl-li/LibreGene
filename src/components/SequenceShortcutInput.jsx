@@ -85,7 +85,8 @@ function HighlightedText({ value, tokens, groups, active, setActive, className, 
           key={token.id}
           className={cn(
             'pointer-events-auto rounded-[2px]',
-            active?.tokenId === token.id && 'bg-[#4b2e20] text-white underline decoration-white',
+            active?.tokenId === token.id &&
+              'bg-[var(--editor-selection)] text-[var(--editor-background)] underline decoration-current',
           )}
           onMouseEnter={() => setActive({ tokenId: token.id, kind: null })}
           onMouseLeave={() => setActive(null)}
@@ -99,7 +100,7 @@ function HighlightedText({ value, tokens, groups, active, setActive, className, 
     segments.push(
       <span
         key={`group:${group.id}`}
-        className="underline decoration-black decoration-1 underline-offset-2"
+        className="underline decoration-foreground decoration-1 underline-offset-2"
       >
         {inner}
       </span>,
@@ -300,8 +301,8 @@ export default function SequenceShortcutInput({
                   className={cn(
                     'inline-flex max-w-full items-center rounded-md border px-2 py-0.5 font-mono text-[11px] leading-4 transition-colors',
                     isShortcutBadgeHighlighted(active, token.id, option.kind)
-                      ? 'border-[#4b2e20] bg-[#4b2e20] text-white'
-                      : 'border-amber-200 bg-amber-50 text-amber-950 hover:border-amber-300',
+                      ? 'border-[var(--editor-selection)] bg-[var(--editor-selection)] text-[var(--editor-background)]'
+                      : 'border-amber-200 bg-amber-50 text-amber-950 hover:border-amber-300 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-800',
                   )}
                 >
                   <span className="truncate">{label}</span>

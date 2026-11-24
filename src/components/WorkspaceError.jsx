@@ -15,7 +15,7 @@ export default function WorkspaceError({ error, onDismiss }) {
         aria-label={t('Dismiss error')}
         title={t('Dismiss')}
         onClick={onDismiss}
-        className="absolute right-5 top-1/2 -translate-y-1/2 rounded p-1 text-red-700 hover:bg-red-100"
+        className="absolute right-5 top-1/2 -translate-y-1/2 rounded p-1 text-red-700 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-950/50"
       >
         <X className="size-3.5" />
       </button>

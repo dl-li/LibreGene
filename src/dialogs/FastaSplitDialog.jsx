@@ -27,7 +27,7 @@ export default function FastaSplitDialog({ target, onChoice }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400">
               <Scissors className="size-4" />
             </span>
             <T>{'Multi-Record FASTA'}</T>

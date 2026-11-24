@@ -285,7 +285,7 @@ export function renderPrimers({
                         x={x}
                         y={y}
                         textAnchor="middle"
-                        fill={isGap || isInsDot ? '#9ca3af' : undefined}
+                        fill={isGap || isInsDot ? 'var(--editor-faint)' : undefined}
                         fontWeight={isGap ? '200' : undefined}
                       >
                         {rc.primerBase}

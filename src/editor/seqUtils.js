@@ -41,9 +41,10 @@ export const splitEnzName = (name) => {
 
 // Ensure primer color is a valid non-black hex, falling back to default green
 export const safePrimerColor = (c) => {
-  if (!c || c === '#000000' || c === '#000' || c === 'black') return '#166534';
+  if (c?.startsWith('var(--')) return c;
+  if (!c || c === '#000000' || c === '#000' || c === 'black') return 'var(--primer-forward)';
   if (/^#[0-9a-f]{6}$/i.test(c)) return c;
-  return '#166534';
+  return 'var(--primer-forward)';
 };
 
 export function truncatedLabel(name, isRev, isFwd, maxLen = 12) {

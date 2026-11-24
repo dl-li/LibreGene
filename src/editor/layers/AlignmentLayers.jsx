@@ -95,7 +95,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
               key={visStart}
               visStart={visStart}
               text={runChars}
-              fill="#1f2937"
+              fill="var(--editor-foreground)"
               fillOpacity={0.55}
             />,
           );
@@ -188,7 +188,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
                 visStart={g.visStart}
                 text={g.text}
                 className="ins-base"
-                fill="#1f2937"
+                fill="var(--editor-foreground)"
                 fillOpacity={0.55}
                 style={{ userSelect: 'none', pointerEvents: 'none' }}
               />
@@ -237,7 +237,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
     fontFamily: 'TeX Gyre Heros',
     fontWeight: '600',
     fontStyle: 'italic',
-    fill: '#78716C',
+    fill: 'var(--editor-secondary)',
   };
   // Long names are middle-truncated to LABEL_MAX_W; hovering scrolls the
   // full name via a CSS marquee (distance = overflow width).

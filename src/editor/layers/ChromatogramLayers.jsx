@@ -68,7 +68,7 @@ const ChromatogramLayers = React.memo(function ChromatogramLayers({
           x2={Math.max(...anchors.map((a) => a.x)) + cw / 2}
           y1={baseY}
           y2={baseY}
-          stroke="#d6d3d1"
+          stroke="var(--editor-faint)"
           strokeWidth="1"
         />
         {TRACE_CHANNELS.map(([base, channelKey, color]) => (

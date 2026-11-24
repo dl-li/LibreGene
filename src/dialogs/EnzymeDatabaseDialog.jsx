@@ -220,11 +220,11 @@ export default function EnzymeDatabaseDialog({
                       </td>
                       <td className="py-2 whitespace-nowrap text-xs">
                         {e.methylation === 'sensitive' ? (
-                          <span className="text-amber-700">
+                          <span className="text-amber-700 dark:text-amber-400">
                             <T>{'Sensitive'}</T>
                           </span>
                         ) : e.methylationDependent ? (
-                          <span className="text-teal-700">
+                          <span className="text-teal-700 dark:text-teal-400">
                             <T>{'Required'}</T>
                           </span>
                         ) : (

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { cw, getX } from '../../../editorConstants';
 import { aaColor } from './scales';
+import { useDarkMode } from '../../../theme';
 
 // Same band metrics as the GC-content track so stacked track-plugin lanes
 // have a uniform look.
@@ -12,13 +13,15 @@ const TRACK_GAP = 4;
 // table from scales.js; `legend` ([{ color, label }]) is shown as a
 // non-interactive submenu next to the View-menu toggle.
 export function makeProteinTrackPlugin({ id, name, description, menuLabel, scale, legend }) {
-  const useLane = ({ cleanSeq, enabled }) =>
-    useMemo(() => {
+  const useLane = ({ cleanSeq, enabled }) => {
+    const darkMode = useDarkMode();
+    return useMemo(() => {
       if (!enabled || !cleanSeq.length) return null;
       const colors = new Array(cleanSeq.length);
-      for (let i = 0; i < cleanSeq.length; i++) colors[i] = aaColor(scale, cleanSeq[i]);
+      for (let i = 0; i < cleanSeq.length; i++) colors[i] = aaColor(scale, cleanSeq[i], darkMode);
       return { height: TRACK_H + TRACK_GAP, colors };
-    }, [enabled, cleanSeq]);
+    }, [enabled, cleanSeq, darkMode]);
+  };
 
   // Merge adjacent same-color template columns into spans; each span is
   // emitted through colRuns so insertion-slot columns break the band instead

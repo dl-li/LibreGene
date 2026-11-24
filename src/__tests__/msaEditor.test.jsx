@@ -48,7 +48,7 @@ describe('MsaEditor', () => {
         colorMode: 'black',
       }),
     );
-    expect(html).toContain('fill="#111827"');
-    expect(html).not.toContain('fill="#15803d"');
+    expect(html).toContain('fill="var(--editor-foreground)"');
+    expect(html).not.toContain('fill="var(--msa-a)"');
   });
 });

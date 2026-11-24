@@ -54,8 +54,8 @@ describe('SequenceShortcutInput', () => {
     const html = renderToString(
       <SequenceShortcutInput value={value} onChange={() => {}} shortcuts={shortcuts} />,
     );
-    expect(html.match(/decoration-black/g)).toHaveLength(2);
-    expect(html.match(/<span class="[^"]*decoration-black[^"]*">\[/g)).toHaveLength(2);
+    expect(html.match(/decoration-foreground/g)).toHaveLength(2);
+    expect(html.match(/<span class="[^"]*decoration-foreground[^"]*">\[/g)).toHaveLength(2);
     expect(html).toContain(']</span>');
   });
 
@@ -68,7 +68,7 @@ describe('SequenceShortcutInput', () => {
     const html = renderToString(
       <SequenceShortcutInput value={value} onChange={() => {}} shortcuts={shortcuts} />,
     );
-    expect(html).not.toContain('decoration-black');
+    expect(html).not.toContain('decoration-foreground');
   });
 
   it('highlights every badge of a shortcut unless a single badge is hovered', () => {

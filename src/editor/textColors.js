@@ -1,3 +1,5 @@
+import { editorCanvasHex, ensureReadableColor } from './colors';
+
 // Per-strand sequence text colors (ProjectData.textColorsTop/Bottom):
 // [{start, end, color}] runs, 0-based inclusive, canonical (sorted,
 // non-overlapping, no adjacent same-color runs — enforced by the backend's
@@ -52,7 +54,10 @@ export function mapTextColorPalette(ranges, highContrast) {
   return changed ? next : ranges;
 }
 
-export const DEFAULT_TEXT_FILL = '#1f2937';
+export const DEFAULT_TEXT_FILL = 'var(--editor-foreground)';
+
+export const resolveTextColor = (color, darkMode = false) =>
+  color ? ensureReadableColor(color, editorCanvasHex(darkMode)) : DEFAULT_TEXT_FILL;
 
 /**
  * Shift/clip color runs after replacing [editStart, editEnd] (0-based

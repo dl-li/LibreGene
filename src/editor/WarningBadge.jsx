@@ -33,9 +33,9 @@ function WarningBadge({ warnings }) {
         <div
           onClick={onClick}
           style={{
-            backgroundColor: '#fef3c7',
-            color: '#92400e',
-            border: '1px solid #fde68a',
+            backgroundColor: 'var(--warning-background)',
+            color: 'var(--warning-foreground)',
+            border: '1px solid var(--warning-border)',
             borderRadius: 8,
             fontSize: '11px',
             lineHeight: '1.2',
@@ -54,9 +54,9 @@ function WarningBadge({ warnings }) {
         <div
           onClick={onClick}
           style={{
-            backgroundColor: '#fef3c7',
-            color: '#92400e',
-            border: '1px solid #fde68a',
+            backgroundColor: 'var(--warning-background)',
+            color: 'var(--warning-foreground)',
+            border: '1px solid var(--warning-border)',
             borderRadius: 8,
             fontSize: '12px',
             lineHeight: '1.4',

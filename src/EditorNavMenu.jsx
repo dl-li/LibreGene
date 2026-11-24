@@ -59,6 +59,8 @@ import { ENZYME_FILTER_OPTIONS } from './enzymeDigestion';
 import { plugins, pluginAvailable } from './plugins';
 import { T, useTranslation } from '@/i18n';
 import NavStateNotice from './components/NavStateNotice';
+import { useDarkMode } from './theme';
+import { trackColor } from './plugins/builtin/proteinProperties/scales';
 
 const SEARCH_SCOPES = ['all', 'seq', 'feature', 'primer', 'enzyme'];
 
@@ -246,6 +248,7 @@ export default function EditorNavMenu({
   onToggleThickFeatureLines,
 }) {
   const { t, locale } = useTranslation();
+  const darkMode = useDarkMode();
   const notice = navStateNotice;
   const showNotice = showNavStateNotice;
   const [searchOpen, setSearchOpen] = useState(false);
@@ -614,8 +617,8 @@ export default function EditorNavMenu({
                       className="flex select-none items-center gap-2 px-2 py-1 text-xs text-muted-foreground"
                     >
                       <span
-                        className="h-3 w-3 rounded-sm border border-black/20"
-                        style={{ backgroundColor: entry.color }}
+                        className="h-3 w-3 rounded-sm border border-border"
+                        style={{ backgroundColor: trackColor(entry.color, darkMode) }}
                       />
                       <T>{entry.label}</T>
                     </div>

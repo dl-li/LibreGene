@@ -1,6 +1,6 @@
 import React from 'react';
 import { cw, monoFont, getX, complement } from '../../editorConstants';
-import { DEFAULT_TEXT_FILL, splitByTextColor } from '../textColors';
+import { DEFAULT_TEXT_FILL, resolveTextColor, splitByTextColor } from '../textColors';
 import MonoRun from './MonoRun';
 
 // Vertical geometry of the double-strand block, measured from the top
@@ -50,8 +50,15 @@ export const RulerLayer = React.memo(function RulerLayer({
     }
     rows.push(
       <g key={r} style={{ userSelect: 'none', pointerEvents: 'none' }}>
-        <line x1={getX(c0)} x2={getX(c1) + cw} y1={ry} y2={ry} stroke="#4b5563" strokeWidth="1.5" />
-        <path d={ticks.join(' ')} stroke="#4b5563" strokeWidth="1.5" />
+        <line
+          x1={getX(c0)}
+          x2={getX(c1) + cw}
+          y1={ry}
+          y2={ry}
+          stroke="var(--editor-line)"
+          strokeWidth="1.5"
+        />
+        <path d={ticks.join(' ')} stroke="var(--editor-line)" strokeWidth="1.5" />
       </g>,
     );
   }
@@ -61,6 +68,7 @@ export const RulerLayer = React.memo(function RulerLayer({
 // Bottom strand: per-column complement of the top strand (not reversed), in
 // the same color; insertion slots get the same '-' placeholder as the top.
 export const ComplementLayer = React.memo(function ComplementLayer({
+  darkMode = false,
   visibleRows,
   rowBuf,
   numRows,
@@ -125,7 +133,7 @@ export const ComplementLayer = React.memo(function ComplementLayer({
                 key={visStart + off + piece.off}
                 visStart={visStart + off + piece.off}
                 text={text}
-                fill={piece.color || DEFAULT_TEXT_FILL}
+                fill={resolveTextColor(piece.color, darkMode)}
               />,
             );
           }
@@ -158,7 +166,7 @@ export const ComplementLayer = React.memo(function ComplementLayer({
             key={`ins-${vis}`}
             x={getX(vis) + cw / 2}
             textAnchor="middle"
-            fill="#9CA3AF"
+            fill="var(--editor-faint)"
             fillOpacity={0.7}
           >
             -
