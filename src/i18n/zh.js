@@ -149,14 +149,27 @@ export const zh = {
     '与这些甲基化系统重叠的位点将标记为受阻',
   'Primer Tm algorithm': '引物 Tm 计算算法',
   'Primer Tm display': '引物 Tm 显示方式',
+  'Algorithm summary': '算法总结',
   'Choose the thermodynamic model used for primer Tm calculations':
     '选择用于引物 Tm 计算的热力学模型',
-  'SantaLucia nearest-neighbor (standard)': 'SantaLucia 最近邻（标准）',
-  'SnapGene compatible (perfect-match core)': 'SnapGene 兼容（完全匹配核心）',
+  'Nearest-neighbor model (SantaLucia 2004)': '最近邻热力学模型（SantaLucia 2004）',
+  'Perfect-match core + dangling ends (SnapGene-like)': '完全匹配核心＋悬空末端模型（类 SnapGene）',
   'SantaLucia 2004 thermodynamics with configurable salt conditions':
     'SantaLucia 2004 热力学模型，支持自定义盐条件',
   'SnapGene 7.0.2-compatible core and template dangling ends; unsupported cases use SantaLucia':
     '兼容 SnapGene 7.0.2 的完全匹配核心与模板悬空末端；不支持的情况使用 SantaLucia 模型',
+  'Sums SantaLucia–Hicks (2004) nearest-neighbor ΔH° and ΔS° values, including initiation and terminal A·T corrections.':
+    '采用 SantaLucia–Hicks（2004）最近邻 ΔH°/ΔS° 参数求和，并包含起始与末端 A·T 校正。',
+  'Applies Na⁺-equivalent salt correction, accounting for Mg²⁺ chelation by dNTPs, Tris-HCl, and primer concentration.':
+    '以 Na⁺ 当量进行盐校正，计入 Mg²⁺ 被 dNTPs 螯合、Tris-HCl 及引物浓度的影响。',
+  'Uses the Wallace rule below 6 bases; IUPAC ambiguous bases are averaged over all possible expansions.':
+    '短于 6 个碱基时使用 Wallace 规则；IUPAC 简并碱基按所有可能展开取平均。',
+  'Combines nearest-neighbor ΔG° values at 37 °C with SantaLucia ΔH° values to derive entropy, including primer-concentration and self-complementarity corrections.':
+    '将 37 °C 最近邻 ΔG° 表与 SantaLucia ΔH° 参数结合，推导熵并计算 Tm，同时计入引物浓度和自互补校正。',
+  'Includes initiation and terminal A·T corrections; aligned duplexes also support template dangling ends using Bommarito et al. (2000) ΔH° parameters.':
+    '包含起始与末端 A·T 校正；比对双链还支持基于 Bommarito 等（2000）ΔH° 参数的模板末端悬空校正。',
+  'Uses the compatibility path only at 50 mM Na⁺ without Mg²⁺, dNTPs, or Tris-HCl; other salt conditions, mismatches, and unsupported structures fall back to the standard nearest-neighbor model.':
+    '仅在 50 mM Na⁺、无 Mg²⁺/dNTPs/Tris-HCl 时走兼容路径；其他盐条件、错配或不支持的结构回退到标准最近邻模型。',
   'Choose which Tm is shown by default in every primer window':
     '选择所有引物窗口默认显示的 Tm 口径',
   'Tm calculation conditions': 'Tm 计算条件',
@@ -788,7 +801,6 @@ export const zh = {
   Updates: '更新',
   'Update available': '有可用更新',
   'Automatically check for updates': '自动检查更新',
-  'Check at startup and daily': '启动时及每天检查',
   Feedback: '反馈',
   'Check for updates': '检查更新',
   'LibreGene is up to date.': 'LibreGene 已是最新版本。',

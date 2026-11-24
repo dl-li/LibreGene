@@ -30,5 +30,6 @@ describe('About dialog', () => {
     expect(html).toContain('Version 0.9.5 is available');
     expect(html).toContain('Bug fixes');
     expect(html).toContain('Download &amp; install');
+    expect(html).not.toContain('Check at startup and daily');
   });
 });

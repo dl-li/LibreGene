@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions } from '../hooks/useUpdater';
+import { compareVersions, shouldAutoCheck } from '../hooks/useUpdater';
 import {
   createUpdateManifest,
   obsoleteReleasePrefixes,
@@ -18,6 +18,22 @@ describe('updater versions', () => {
     expect(compareVersions('1.0.0', '1.0.0-rc.1')).toBe(1);
     expect(compareVersions('1.0.0-beta.2', '1.0.0-beta.11')).toBe(-1);
     expect(compareVersions('invalid', '1.0.0')).toBe(0);
+  });
+});
+
+describe('automatic update checks', () => {
+  const now = Date.parse('2026-11-22T00:00:00.000Z');
+  const threeDays = 3 * 24 * 60 * 60 * 1000;
+
+  it('checks on first launch and once three days have elapsed', () => {
+    expect(shouldAutoCheck(null, now)).toBe(true);
+    expect(shouldAutoCheck(now - threeDays, now)).toBe(true);
+    expect(shouldAutoCheck(now - threeDays - 1, now)).toBe(true);
+  });
+
+  it('skips checks within three days of the last check', () => {
+    expect(shouldAutoCheck(now, now)).toBe(false);
+    expect(shouldAutoCheck(now - threeDays + 1, now)).toBe(false);
   });
 });
 

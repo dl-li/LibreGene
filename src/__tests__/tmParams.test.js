@@ -3,6 +3,7 @@ import {
   isDefaultTmParams,
   normalizePrimerTmAlgorithm,
   normalizePrimerTmMode,
+  PRIMER_TM_ALGORITHM_OPTIONS,
   normalizeTmParams,
   primerTmForMode,
   primerTmModeAvailable,
@@ -61,6 +62,15 @@ describe('Tm parameter conventions', () => {
     expect(readStoredTmParams(storage).algorithm).toBe('snapgeneCompatible');
     expect(normalizePrimerTmAlgorithm('invalid')).toBe('standard');
     expect(isDefaultTmParams({ algorithm: 'snapgeneCompatible' })).toBe(false);
+  });
+
+  it('describes each algorithm with an algorithm-first label and a complete summary', () => {
+    expect(PRIMER_TM_ALGORITHM_OPTIONS).toHaveLength(2);
+    for (const option of PRIMER_TM_ALGORITHM_OPTIONS) {
+      expect(option.label).not.toMatch(/^SnapGene compatible/);
+      expect(option.summary).toHaveLength(3);
+      expect(option.summary.every((item) => item.length > 0)).toBe(true);
+    }
   });
 });
 

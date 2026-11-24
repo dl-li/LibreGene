@@ -4,8 +4,15 @@ import { useTranslation } from '../i18n';
 
 const MANIFEST_URL = 'https://libregene.donglin.li/latest.json';
 const RELEASES_URL = 'https://github.com/dl-li/LibreGene/releases/latest';
-const CHECK_INTERVAL = 24 * 60 * 60 * 1000;
+const CHECK_INTERVAL = 3 * 24 * 60 * 60 * 1000;
+const LAST_CHECK_KEY = 'lastUpdateCheckAt';
 const IS_LINUX = typeof navigator !== 'undefined' && /Linux/i.test(navigator.platform);
+
+export function shouldAutoCheck(lastCheckAt, now = Date.now()) {
+  const timestamp = Number(lastCheckAt);
+  if (!Number.isFinite(timestamp) || timestamp <= 0 || timestamp > now) return true;
+  return now - timestamp >= CHECK_INTERVAL;
+}
 
 export function compareVersions(a, b) {
   const parse = (value) => {
@@ -53,6 +60,22 @@ function readAutoCheck() {
   }
 }
 
+function readLastCheck() {
+  try {
+    return localStorage.getItem(LAST_CHECK_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function recordLastCheck() {
+  try {
+    localStorage.setItem(LAST_CHECK_KEY, String(Date.now()));
+  } catch {
+    // The current app session can still check for updates.
+  }
+}
+
 function errorText(error) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -92,6 +115,7 @@ export default function useUpdater({ hasUnsavedProjects = false } = {}) {
       setState((prev) => ({ ...prev, status: 'error', error: 'Updates require the desktop app' }));
       return;
     }
+    recordLastCheck();
     setState((prev) => ({ ...prev, status: 'checking', error: '' }));
     try {
       const { getVersion } = await import('@tauri-apps/api/app');
@@ -142,13 +166,9 @@ export default function useUpdater({ hasUnsavedProjects = false } = {}) {
   }, []);
 
   useEffect(() => {
-    if (!isTauri || !autoCheck) return undefined;
+    if (!isTauri || !autoCheck || !shouldAutoCheck(readLastCheck())) return undefined;
     const initial = setTimeout(checkForUpdates, 1500);
-    const interval = window.setInterval(checkForUpdates, CHECK_INTERVAL);
-    return () => {
-      clearTimeout(initial);
-      window.clearInterval(interval);
-    };
+    return () => clearTimeout(initial);
   }, [autoCheck, checkForUpdates]);
 
   const downloadAndInstall = useCallback(async () => {

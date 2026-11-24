@@ -27,10 +27,7 @@ export default function UpdaterPanel({ updater = {} }) {
           />
         </label>
       </div>
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-xs text-muted-foreground">
-          <T>{'Check at startup and daily'}</T>
-        </p>
+      <div className="flex justify-end">
         <Button
           variant="outline"
           size="sm"

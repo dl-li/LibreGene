@@ -12,14 +12,24 @@ export const PRIMER_TM_ALGORITHM_DEFAULT = 'standard';
 export const PRIMER_TM_ALGORITHM_OPTIONS = Object.freeze([
   {
     value: 'standard',
-    label: 'SantaLucia nearest-neighbor (standard)',
+    label: 'Nearest-neighbor model (SantaLucia 2004)',
     description: 'SantaLucia 2004 thermodynamics with configurable salt conditions',
+    summary: [
+      'Sums SantaLucia–Hicks (2004) nearest-neighbor ΔH° and ΔS° values, including initiation and terminal A·T corrections.',
+      'Applies Na⁺-equivalent salt correction, accounting for Mg²⁺ chelation by dNTPs, Tris-HCl, and primer concentration.',
+      'Uses the Wallace rule below 6 bases; IUPAC ambiguous bases are averaged over all possible expansions.',
+    ],
   },
   {
     value: 'snapgeneCompatible',
-    label: 'SnapGene compatible (perfect-match core)',
+    label: 'Perfect-match core + dangling ends (SnapGene-like)',
     description:
       'SnapGene 7.0.2-compatible core and template dangling ends; unsupported cases use SantaLucia',
+    summary: [
+      'Combines nearest-neighbor ΔG° values at 37 °C with SantaLucia ΔH° values to derive entropy, including primer-concentration and self-complementarity corrections.',
+      'Includes initiation and terminal A·T corrections; aligned duplexes also support template dangling ends using Bommarito et al. (2000) ΔH° parameters.',
+      'Uses the compatibility path only at 50 mM Na⁺ without Mg²⁺, dNTPs, or Tris-HCl; other salt conditions, mismatches, and unsupported structures fall back to the standard nearest-neighbor model.',
+    ],
   },
 ]);
 

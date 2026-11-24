@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { setDefaultFileAssociations } from '@/tauriApi';
@@ -24,6 +25,7 @@ import {
   Puzzle,
   ChevronDown,
   ChevronRight,
+  CircleHelp,
   Cog,
 } from 'lucide-react';
 import { T, useTranslation } from '@/i18n';
@@ -39,13 +41,13 @@ async function notify(message, options = {}) {
 
 const NUM_INPUT = 'w-20 h-8 px-2 py-0 text-sm text-right font-mono';
 
-// Label + optional hint on the left, control(s) on the right.
-function SettingRow({ label, hint, children }) {
+function SettingRow({ label, hint, labelAccessory, children }) {
   return (
     <div className="flex items-center justify-between gap-6 py-3">
-      <div className="min-w-0">
-        <div className="text-[13px] font-medium">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 text-[13px] font-medium">
           <T>{label}</T>
+          {labelAccessory}
         </div>
         {hint && (
           <div className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
@@ -53,8 +55,59 @@ function SettingRow({ label, hint, children }) {
           </div>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+      <div className="flex w-[25rem] max-w-[60%] shrink-0 items-center justify-end gap-1.5">
+        {children}
+      </div>
     </div>
+  );
+}
+
+function TmAlgorithmSummaryTooltip() {
+  const { t } = useTranslation();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('Algorithm summary')}
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <CircleHelp className="size-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        collisionPadding={12}
+        className="max-h-[70vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto p-0 text-left"
+      >
+        <div className="px-3.5 py-3">
+          <div className="font-semibold">
+            <T>{'Algorithm summary'}</T>
+          </div>
+          <div className="mt-2.5 space-y-3">
+            {PRIMER_TM_ALGORITHM_OPTIONS.map((option, index) => (
+              <section
+                key={option.value}
+                className={index > 0 ? 'border-t border-background/20 pt-2.5' : undefined}
+              >
+                <div className="font-medium">
+                  <T>{option.label}</T>
+                </div>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed text-background/80">
+                  {option.summary.map((item) => (
+                    <li key={item}>
+                      <T>{item}</T>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </div>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -289,7 +342,7 @@ export default function SettingsPage({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(36rem,85vh)] gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent className="flex h-[min(36rem,85vh)] w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0 sm:max-w-4xl">
         {/* ── Section nav ── */}
         <div className="flex w-44 shrink-0 flex-col border-r border-border/60 bg-muted/40">
           <DialogTitle className="px-4 pb-2 pt-4">
@@ -564,12 +617,13 @@ export default function SettingsPage({
                 <SettingRow
                   label="Primer Tm algorithm"
                   hint="Choose the thermodynamic model used for primer Tm calculations"
+                  labelAccessory={<TmAlgorithmSummaryTooltip />}
                 >
                   <Select
                     value={tmParams.algorithm || 'standard'}
                     onValueChange={(algorithm) => setTmParams({ ...tmParams, algorithm })}
                   >
-                    <SelectTrigger className="w-80">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -590,7 +644,7 @@ export default function SettingsPage({
                   hint="Choose which Tm is shown by default in every primer window"
                 >
                   <Select value={primerTmMode} onValueChange={onPrimerTmModeChange}>
-                    <SelectTrigger className="w-64">
+                    <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
