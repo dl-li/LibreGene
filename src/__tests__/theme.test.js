@@ -7,8 +7,14 @@ import {
 } from '../theme';
 import { ensureReadableColor } from '../editor/colors';
 
+const { setThemeMock } = vi.hoisted(() => ({ setThemeMock: vi.fn() }));
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ setTheme: setThemeMock }),
+}));
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  setThemeMock.mockClear();
 });
 
 describe('color theme', () => {
@@ -54,6 +60,33 @@ describe('color theme', () => {
     expect(document.documentElement.style.colorScheme).toBe('dark');
     expect(dispatchEvent).toHaveBeenCalledOnce();
     expect(dispatchEvent.mock.calls[0][0].detail).toEqual({ theme: 'dark', resolved: 'dark' });
+  });
+
+  it('syncs the native window theme, passing null in system mode', async () => {
+    vi.stubGlobal('document', {
+      documentElement: {
+        classList: { toggle: vi.fn() },
+        dataset: {},
+        style: {},
+      },
+    });
+    vi.stubGlobal('window', {
+      __TAURI_INTERNALS__: {},
+      matchMedia: vi.fn(() => ({ matches: false })),
+      dispatchEvent: vi.fn(),
+      CustomEvent: class {
+        constructor(type, options) {
+          this.type = type;
+          this.detail = options.detail;
+        }
+      },
+    });
+    applyColorTheme('system');
+    await vi.waitFor(() => expect(setThemeMock).toHaveBeenCalledWith(null));
+    applyColorTheme('dark');
+    await vi.waitFor(() => expect(setThemeMock).toHaveBeenCalledWith('dark'));
+    applyColorTheme('light');
+    await vi.waitFor(() => expect(setThemeMock).toHaveBeenCalledWith('light'));
   });
 
   it('lightens dark feature colors for a dark canvas without changing light-mode colors', () => {

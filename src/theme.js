@@ -39,8 +39,12 @@ export function applyColorTheme(theme) {
   );
   if ('__TAURI_INTERNALS__' in window) {
     import('@tauri-apps/api/window')
-      .then(({ getCurrentWindow }) => getCurrentWindow().setTheme(resolved))
-      .catch(() => {});
+      .then(({ getCurrentWindow }) =>
+        // null keeps NSApp.appearance unset on macOS so the webview's
+        // prefers-color-scheme keeps tracking the OS in system mode.
+        getCurrentWindow().setTheme(selected === 'system' ? null : resolved),
+      )
+      .catch((error) => console.warn('Failed to sync native window theme:', error));
   }
   return resolved;
 }
