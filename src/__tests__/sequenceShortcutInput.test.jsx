@@ -45,6 +45,22 @@ describe('SequenceShortcutInput', () => {
     expect(html).toContain('SPEI → ');
   });
 
+  it('renders reverse-complement badges for curly-brace shortcuts', () => {
+    const value = '{bsai}';
+    const shortcuts = {
+      ...parseSequenceShortcuts(value, [{ name: 'BsaI', site: 'GGTCTC' }], () => 0),
+      enabled: true,
+    };
+    const html = renderToString(
+      <SequenceShortcutInput value={value} onChange={() => {}} shortcuts={shortcuts} />,
+    );
+
+    expect(html).toContain('BsaI → GAGACC');
+    expect(html).toContain('<span class="underline decoration-foreground');
+    expect(html).toContain('">{<span');
+    expect(html).toContain('}</span>');
+  });
+
   it('underlines the whole shortcut group including its brackets', () => {
     const value = '[5N, EcoRI] [HHHHHH]';
     const shortcuts = {

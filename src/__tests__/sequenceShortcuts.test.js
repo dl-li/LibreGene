@@ -27,6 +27,20 @@ describe('sequence shortcuts', () => {
     expect(findInvalidSequenceCharacters('[5N, ecori]', iupac, groups)).toEqual([]);
   });
 
+  it('reverse-complements curly-brace replacements', () => {
+    const { groups, tokens } = parseSequenceShortcuts(
+      '{3N, BsaI, H}',
+      [...enzymes, { name: 'BsaI', site: 'GGTCTC' }],
+      zero,
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].valid).toBe(true);
+    expect(groups[0].open).toBe('{');
+    expect(groups[0].close).toBe('}');
+    expect(tokens.map((token) => token.options[0].replacement)).toEqual(['TTT', 'GAGACC', 'GTG']);
+  });
+
   it('uses random synonymous codons for amino acids and supports stop codons', () => {
     const { tokens } = parseSequenceShortcuts('[HHHHHH, *]', enzymes.slice(0, 1), zero);
 
@@ -78,9 +92,19 @@ describe('sequence shortcuts', () => {
     expect(replaceSequenceShortcut(value, tokens[1], 'GAATTC')).toBe('[HH]GAATTC[*]');
   });
 
+  it('preserves curly braces when replacing individual codes', () => {
+    const value = '{HH, EcoRI, *}';
+    const { tokens } = parseSequenceShortcuts(value, enzymes, zero);
+
+    expect(replaceSequenceShortcut(value, tokens[1], 'GAATTC')).toBe('{HH}GAATTC{*}');
+  });
+
   it('removes valid groups from plain sequence validation but retains invalid groups', () => {
     const valid = parseSequenceShortcuts('AA[5N]CC', enzymes, zero);
     expect(stripValidSequenceShortcuts('AA[5N]CC', valid.groups)).toBe('AACC');
+
+    const curly = parseSequenceShortcuts('AA{3N}CC', enzymes, zero);
+    expect(stripValidSequenceShortcuts('AA{3N}CC', curly.groups)).toBe('AACC');
 
     const invalid = parseSequenceShortcuts('AA[bad!]CC', enzymes, zero);
     expect(stripValidSequenceShortcuts('AA[bad!]CC', invalid.groups)).toBe('AA[bad!]CC');

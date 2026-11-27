@@ -31,7 +31,8 @@ function loadEnzymeRecords() {
 
 export function useSequenceShortcuts(value, enabled = true) {
   const [enzymeRecords, setEnzymeRecords] = useState(enzymeRecordsCache);
-  const needsEnzymes = enabled && value.includes('[') && enzymeRecords === null;
+  const needsEnzymes =
+    enabled && (value.includes('[') || value.includes('{')) && enzymeRecords === null;
 
   useEffect(() => {
     if (!needsEnzymes) return;
@@ -59,7 +60,9 @@ export function useSequenceShortcuts(value, enabled = true) {
     enabled,
     plainText,
     loading: needsEnzymes,
-    hasSyntax: enabled && (value.includes('[') || value.includes(']')),
+    hasSyntax:
+      enabled &&
+      (value.includes('[') || value.includes(']') || value.includes('{') || value.includes('}')),
     hasUnresolved: parsed.groups.some((group) => group.valid),
   };
 }
@@ -204,9 +207,21 @@ export function SequenceShortcutHint({ align = 'end' }) {
                 [5N, EcoRI]
               </code>
               <code className="rounded bg-background/10 px-1.5 py-0.5 text-[11px]">[HHHHHH]</code>
+              <code className="rounded bg-background/10 px-1.5 py-0.5 text-[11px]">
+                {'{HHHHHH}'}
+              </code>
             </div>
-            <div className="mt-2 font-sans text-[11px] leading-4 opacity-75">
-              <T>{'Separate codes with commas. Click a badge to replace it.'}</T>
+            <div className="mt-2 space-y-1 font-sans text-[11px] leading-4 opacity-75">
+              <div>
+                <T>{'Separate codes with commas. Click a badge to replace it.'}</T>
+              </div>
+              <div>
+                <T>
+                  {
+                    'Use curly braces to insert the reverse complement (inverted repeat) of the generated sequence.'
+                  }
+                </T>
+              </div>
             </div>
           </div>
         </TooltipContent>

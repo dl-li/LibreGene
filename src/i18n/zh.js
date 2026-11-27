@@ -822,6 +822,8 @@ export const zh = {
   Examples: '示例',
   'Separate codes with commas. Click a badge to replace it.':
     '用逗号分隔多个代号，点击标签完成替换。',
+  'Use curly braces to insert the reverse complement (inverted repeat) of the generated sequence.':
+    '使用花括号插入生成序列的反向互补序列（反向重复）。',
   'Restriction enzyme': '限制性内切酶',
   'Amino acids': '氨基酸',
   'Random bases': '随机碱基',

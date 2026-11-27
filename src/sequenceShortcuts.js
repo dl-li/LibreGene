@@ -1,4 +1,5 @@
 import { GENETIC_CODE } from './editor/translation';
+import { reverseComplement } from './editor/seqUtils';
 
 const DNA_BASES = 'ACGT';
 const AMINO_ACIDS = new Set('ACDEFGHIKLMNPQRSTVWY*');
@@ -28,7 +29,7 @@ function aminoAcidReplacement(text, random) {
     .join('');
 }
 
-function tokenOptions(text, enzymeRecords, random) {
+function tokenOptions(text, enzymeRecords, random, reverse = false) {
   const options = [];
   const randomMatch = text.match(/^([1-9]\d*)N$/i);
   if (randomMatch) {
@@ -53,15 +54,18 @@ function tokenOptions(text, enzymeRecords, random) {
   if (codons) {
     options.push({ kind: 'aminoAcids', replacement: codons, display: text.toUpperCase() });
   }
-  return options;
+  return reverse
+    ? options.map((option) => ({ ...option, replacement: reverseComplement(option.replacement) }))
+    : options;
 }
 
 export function parseSequenceShortcuts(value, enzymeRecords = [], random = Math.random) {
   const groups = [];
-  const groupPattern = /\[([^\]]*)\]/g;
+  const groupPattern = /\[([^\]]*)\]|\{([^}]*)\}/g;
   let match;
   while ((match = groupPattern.exec(value))) {
-    const content = match[1];
+    const reverse = match[2] !== undefined;
+    const content = reverse ? match[2] : match[1];
     const contentStart = match.index + 1;
     const tokens = [];
     let offset = 0;
@@ -75,7 +79,7 @@ export function parseSequenceShortcuts(value, enzymeRecords = [], random = Math.
         text,
         start,
         end: start + text.length,
-        options: text ? tokenOptions(text, enzymeRecords, random) : [],
+        options: text ? tokenOptions(text, enzymeRecords, random, reverse) : [],
       });
       offset += part.length + 1;
     }
@@ -83,6 +87,8 @@ export function parseSequenceShortcuts(value, enzymeRecords = [], random = Math.
       id: groups.length,
       start: match.index,
       end: match.index + match[0].length,
+      open: reverse ? '{' : '[',
+      close: reverse ? '}' : ']',
       tokens,
       valid: tokens.length > 0 && tokens.every((token) => token.options.length > 0),
     });
@@ -101,8 +107,12 @@ export function replaceSequenceShortcut(value, token, replacement) {
   const { group } = token;
   const before = group.tokens.slice(0, token.index);
   const after = group.tokens.slice(token.index + 1);
-  const beforeText = before.length ? `[${before.map((item) => item.text).join(', ')}]` : '';
-  const afterText = after.length ? `[${after.map((item) => item.text).join(', ')}]` : '';
+  const beforeText = before.length
+    ? `${group.open}${before.map((item) => item.text).join(', ')}${group.close}`
+    : '';
+  const afterText = after.length
+    ? `${group.open}${after.map((item) => item.text).join(', ')}${group.close}`
+    : '';
   return (
     value.slice(0, group.start) + beforeText + replacement + afterText + value.slice(group.end)
   );
