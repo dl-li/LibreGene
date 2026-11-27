@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { baseSeqY, cw, enzLabelW, getX, primerLabelW } from '../editorConstants';
 import { editorCanvasHex, ensureReadableColor, shiftAbutLightness } from './colors';
 import { MAX_ENZ_LABEL_COLS } from './enzymeGeometry';
+import { assignPrimerTracks, shareReversePrimerFeatureOffsets } from './primerTrackLayout';
 import { buildSegmentRowIndex, entitiesInRowRange, visibleRowRange } from './rowIndex';
 
 // Track packing / row geometry: feature color normalization, feature+primer
@@ -150,73 +151,14 @@ export default function useTrackPacking({
         }
       }
 
-      // Per-row primer track assignment — primers on different rows can share tracks.
-      const pTracks = {}; // { [primerId]: { [row]: trackIndex } }
-      for (const isFwd of [true, false]) {
-        const ofType = (enrichedPrimers || []).filter((p) => p.isFwd === isFwd);
-        if (!ofType.length) continue;
-        const matchLen = (p) =>
-          (p.matchSegs || [{ start: p.matchStart, end: p.matchEnd }]).reduce(
-            (s, m) => s + m.end - m.start + 1,
-            0,
-          );
-        const sorted = [...ofType].sort((a, b) => {
-          const la = matchLen(a) + (a.mismatchStr?.length || 0);
-          const lb = matchLen(b) + (b.mismatchStr?.length || 0);
-          return lb - la || a.matchStart - b.matchStart;
-        });
-        const primersByRow = buildSegmentRowIndex(sorted, rowOf, (p) => {
-          const segs = p.matchSegs || [{ start: p.matchStart, end: p.matchEnd }];
-          const ml = p.mismatchStr?.length || 0;
-          return segs.map((m, mi) => {
-            const rawVs = isFwd && mi === 0 ? m.start - ml : m.start;
-            const rawVe = !isFwd && mi === segs.length - 1 ? m.end + ml : m.end;
-            return {
-              start: !isFwd && mi === 0 ? rawVs - 1 : rawVs,
-              end: isFwd && mi === segs.length - 1 ? rawVe + 1 : rawVe,
-            };
-          });
-        });
-        for (let r = 0; r < numRows; r++) {
-          const rs = rowStarts[r],
-            re = rowStarts[r] + rowCounts[r] - 1;
-          const rowTracks = [];
-          for (const p of primersByRow[r] || []) {
-            const ml = p.mismatchStr?.length || 0;
-            const segs = p.matchSegs || [{ start: p.matchStart, end: p.matchEnd }];
-            segs.forEach((m, mi) => {
-              // 5' tail extends left of matchStart (fwd) / right of matchEnd (rev)
-              const rawVs = isFwd && mi === 0 ? m.start - ml : m.start;
-              const rawVe = !isFwd && mi === segs.length - 1 ? m.end + ml : m.end;
-              if (rawVe < rs || rawVs > re) return;
-              // 1nt judgment buffer on the 3' (arrow-tip) side so two abutting
-              // primers don't share a track and bleed into each other
-              const vs = !isFwd && mi === 0 ? rawVs - 1 : rawVs;
-              const ve = isFwd && mi === segs.length - 1 ? rawVe + 1 : rawVe;
-              if (!pTracks[p.renderKey || p.id]) pTracks[p.renderKey || p.id] = {};
-              let placed = false;
-              for (let i = 0; i < rowTracks.length; i++) {
-                if (!rowTracks[i].some((t) => !(ve < t.start || vs > t.end))) {
-                  rowTracks[i].push({ start: vs, end: ve });
-                  if (
-                    pTracks[p.renderKey || p.id][r] === undefined ||
-                    i < pTracks[p.renderKey || p.id][r]
-                  ) {
-                    pTracks[p.renderKey || p.id][r] = i;
-                  }
-                  placed = true;
-                  break;
-                }
-              }
-              if (!placed) {
-                rowTracks.push([{ start: vs, end: ve }]);
-                if (pTracks[p.renderKey || p.id][r] === undefined)
-                  pTracks[p.renderKey || p.id][r] = rowTracks.length - 1;
-              }
-            });
-          }
-        }
-      }
+      const pTracks = assignPrimerTracks({
+        enrichedPrimers,
+        numRows,
+        rowOf,
+        rowCounts,
+        sp,
+        colVis,
+      });
 
       // Gap connector pieces: a segmented feature's faint connector line
       // spans its gap columns in every row the gap passes through. Rows
@@ -396,7 +338,7 @@ export default function useTrackPacking({
         processedFeatures: resultFeatures,
         primerTracks: pTracks,
         featureRowTracks: fRowTracks,
-        revPrimerFeatOffsets: revFeatOff,
+        revPrimerFeatOffsets: shareReversePrimerFeatureOffsets(revFeatOff, enrichedPrimers, rowOf),
       };
     }, [
       normFeatures,
@@ -405,6 +347,8 @@ export default function useTrackPacking({
       rowOf,
       rowStarts,
       rowCounts,
+      sp,
+      colVis,
       lp,
       featureLabelsBelow,
     ]);
