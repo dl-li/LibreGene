@@ -1101,6 +1101,7 @@ export default function EditorNavMenu({
         >
           <input
             ref={inputRef}
+            data-editor-search
             value={query}
             onChange={onQueryChange}
             onKeyDown={onSearchKeyDown}

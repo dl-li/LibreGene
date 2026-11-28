@@ -1710,8 +1710,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
       // Ignore events from input/textarea (e.g. dialog textarea has focus)
       // Also skip when inside a dialog — let the browser handle text selection copy naturally
       const tag = e.target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
       if (e.target?.closest?.('[role="dialog"]')) return;
+      const commandKey = e.key.toLowerCase();
+      const isSearchCommand =
+        e.target?.closest?.('[data-editor-search]') &&
+        (e.ctrlKey || e.metaKey) &&
+        (commandKey === 'r' || commandKey === 't');
+      if ((tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) && !isSearchCommand)
+        return;
 
       // --- Escape: cancel primer design pick mode ---
       if (e.key === 'Escape' && designPick) {
@@ -1910,7 +1916,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       }
 
       // --- Cmd/Ctrl+R: Create new primer from selection (or empty) ---
-      if (isDna && (e.ctrlKey || e.metaKey) && e.key === 'r') {
+      if (isDna && (e.ctrlKey || e.metaKey) && commandKey === 'r') {
         e.preventDefault();
         setPrimerAlignmentPrimer(null); // clear edit mode
         if (hasSelection && selectionMode === 'text') {
@@ -1922,7 +1928,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       }
 
       // --- Cmd/Ctrl+T: Create new feature from selection (or empty) ---
-      if ((e.ctrlKey || e.metaKey) && e.key === 't') {
+      if ((e.ctrlKey || e.metaKey) && commandKey === 't') {
         e.preventDefault();
         setFeatureInfoFeature(null); // clear edit mode
         if (hasSelection && selectionMode === 'text') {
