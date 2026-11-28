@@ -359,6 +359,7 @@ export default function FeatureInfoDialog({
         name: createName || 'New Feature',
         ftype: createFtype,
         color: createColor,
+        strand: createStrandDir === 'both' ? '.' : createStrandDir,
         // UI input is 1-based; the Tauri layer parses 0-based strings
         locationStr: locationStringTo0based(trimmedLoc),
       });

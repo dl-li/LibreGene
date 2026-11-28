@@ -5,6 +5,14 @@ use libregene_core::models::Feature;
 use crate::kernels::{do_add_features_with_history, do_delete_feature, do_update_feature};
 use crate::state::AppState;
 
+fn resolve_added_feature_strand(requested: &str, location: String) -> String {
+    if requested == "." && location == "+" {
+        ".".to_string()
+    } else {
+        location
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Tauri commands — features
 // ---------------------------------------------------------------------------
@@ -45,7 +53,7 @@ pub(crate) async fn add_feature(
         resolved.segments = segments;
         resolved.start = start;
         resolved.end = end;
-        resolved.strand = strand;
+        resolved.strand = resolve_added_feature_strand(&resolved.strand, strand);
     }
 
     do_add_features_with_history(
@@ -229,4 +237,21 @@ pub(crate) async fn update_feature_location(
         },
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_added_feature_strand;
+
+    #[test]
+    fn add_feature_preserves_unstranded_plain_location() {
+        assert_eq!(resolve_added_feature_strand(".", "+".to_string()), ".");
+    }
+
+    #[test]
+    fn add_feature_location_controls_directional_strands() {
+        assert_eq!(resolve_added_feature_strand("+", "+".to_string()), "+");
+        assert_eq!(resolve_added_feature_strand(".", "-".to_string()), "-");
+        assert_eq!(resolve_added_feature_strand("-", "+".to_string()), "+");
+    }
 }
