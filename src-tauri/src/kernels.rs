@@ -522,6 +522,7 @@ pub(crate) async fn recompute_after_sequence_change<R: Runtime>(
                 methylation_overlap: p.methylation_overlap,
                 roi: p.roi,
                 trace_path: p.trace_path.clone(),
+                read_quality: p.read_quality.clone(),
                 snapgene_history: p.snapgene_history.clone(),
                 text_colors_top: p.text_colors_top.clone(),
                 text_colors_bottom: p.text_colors_bottom.clone(),
@@ -1377,8 +1378,7 @@ pub(crate) fn alignment_reject_message(r: libregene_core::align::AlignReject) ->
     }
 }
 
-/// Resolve the user-selectable alignment algorithm; unknown or missing values
-/// fall back to the SnapGene-style hybrid.
+/// Parse the legacy IPC field; distribution builds unify every value on the hybrid.
 pub(crate) fn parse_align_algorithm(s: Option<&str>) -> libregene_core::align::AlignAlgorithm {
     s.and_then(libregene_core::align::AlignAlgorithm::parse)
         .unwrap_or_default()
@@ -1436,6 +1436,7 @@ pub(crate) async fn do_add_alignment_seq<R: Runtime>(
     project_id: &str,
     name: String,
     seq: String,
+    quality: Option<Vec<u8>>,
     trace_path: Option<String>,
     algorithm: libregene_core::align::AlignAlgorithm,
 ) -> Result<(serde_json::Value, Option<String>), String> {
@@ -1475,9 +1476,10 @@ pub(crate) async fn do_add_alignment_seq<R: Runtime>(
     let computed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
         let mut p = project_clone;
         let circular = p.topology == "circular";
-        let mut aln = libregene_core::align::align_read_checked_with(
+        let mut aln = libregene_core::align::align_read_checked_with_quality(
             &p.sequence,
             &clean_seq,
+            quality.as_deref(),
             circular,
             algorithm,
         )
@@ -2847,6 +2849,7 @@ mod tests {
                 "r1".to_string(),
                 read.clone(),
                 None,
+                None,
                 libregene_core::align::AlignAlgorithm::SmithWaterman,
             ),
             do_add_alignment_seq(
@@ -2857,6 +2860,7 @@ mod tests {
                 "p1",
                 "r2".to_string(),
                 read.clone(),
+                None,
                 None,
                 libregene_core::align::AlignAlgorithm::SmithWaterman,
             ),

@@ -1,3 +1,5 @@
+#![cfg(feature = "legacy-aligners")]
+
 //! The display model must reproduce the read exactly, in the read's own
 //! order. The frontend walks an alignment's segments (insertions first, at
 //! their anchor column) to number the read bases one by one, and that

@@ -90,6 +90,7 @@ export interface Alignment {
   segments: AlignSegment[];
   insertions: AlignInsertion[];
   seq: string;
+  quality?: number[] | null;
   tracePath?: string | null;
 }
 

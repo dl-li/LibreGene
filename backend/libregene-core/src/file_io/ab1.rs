@@ -82,6 +82,40 @@ pub(crate) fn extract_pbas_sequence(buf: &[u8]) -> io::Result<String> {
     Err(invalid("no PBAS (basecalled sequence) entry found"))
 }
 
+pub(crate) fn extract_base_quality(buf: &[u8], expected_len: usize) -> io::Result<Option<Vec<u8>>> {
+    if buf.len() < ROOT_ENTRY_OFFSET + DIR_ENTRY_LEN || &buf[0..4] != b"ABIF" {
+        return Err(invalid("not an AB1 file (bad magic or too short)"));
+    }
+    let num_entries = u32_at(buf, ROOT_ENTRY_OFFSET + 12)? as usize;
+    let entries_offset = u32_at(buf, ROOT_ENTRY_OFFSET + 20)? as usize;
+    for i in 0..num_entries {
+        let e = entries_offset + i * DIR_ENTRY_LEN;
+        let Some(entry) = buf.get(e..e + DIR_ENTRY_LEN) else {
+            break;
+        };
+        if &entry[0..4] != b"PCON" {
+            continue;
+        }
+        let tag_number = u32::from_be_bytes([entry[4], entry[5], entry[6], entry[7]]);
+        let elem_type = u16::from_be_bytes([entry[8], entry[9]]);
+        if (tag_number != 1 && tag_number != 2) || elem_type != 2 {
+            continue;
+        }
+        let Some(tag) = tag_entry(buf, entry, e) else {
+            continue;
+        };
+        if tag.data_size != expected_len {
+            continue;
+        }
+        let quality = buf[tag.data_offset..tag.data_offset + tag.data_size]
+            .iter()
+            .map(|&q| q.min(93))
+            .collect();
+        return Ok(Some(quality));
+    }
+    Ok(None)
+}
+
 struct TagEntry {
     tag_number: u32,
     data_size: usize,
@@ -228,12 +262,14 @@ pub fn parse_ab1(path: &Path) -> io::Result<ProjectData> {
     let data = fs::read(path)?;
     let sequence = extract_pbas_sequence(&data)?;
     let length = sequence.len() as i64;
+    let read_quality = extract_base_quality(&data, sequence.len())?;
 
     Ok(ProjectData {
         sequence,
         length,
         topology: "linear".to_string(),
         trace_path: Some(path.to_string_lossy().into_owned()),
+        read_quality,
         ..Default::default()
     })
 }
@@ -298,6 +334,19 @@ mod tests {
     fn test_parse_synthetic_abif() {
         let buf = build_abif(b"ACGTNacgt");
         assert_eq!(extract_pbas_sequence(&buf).unwrap(), "ACGTNACGT");
+    }
+
+    #[test]
+    fn test_base_quality_reads_matching_pcon_entry() {
+        let buf = build_abif_tags(vec![
+            (b"PBAS", 1, 2, 1, b"ACGT".to_vec()),
+            (b"PCON", 1, 2, 1, vec![5, 20, 40, 93]),
+        ]);
+        assert_eq!(
+            extract_base_quality(&buf, 4).unwrap(),
+            Some(vec![5, 20, 40, 93])
+        );
+        assert_eq!(extract_base_quality(&buf, 3).unwrap(), None);
     }
 
     #[test]

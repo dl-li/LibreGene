@@ -19,6 +19,7 @@ fn synthetic_project() -> ProjectData {
         sequence: "ACGT".repeat(15),
         length: 60,
         trace_path: None,
+        read_quality: None,
         topology: "circular".to_string(),
         molecule_type: "dna".to_string(),
         project_kind: "sequence".to_string(),
@@ -647,6 +648,7 @@ fn overview_renders_alignments() {
         }],
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -670,6 +672,7 @@ fn overview_renders_alignments() {
         ],
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -717,6 +720,7 @@ fn project_with_diff_alignment() -> ProjectData {
             bases: "GG".into(),
         }],
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -784,6 +788,7 @@ fn region_view_alignment_diffs_circular_wrap() {
         ],
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -866,6 +871,7 @@ fn region_view_column_view_circular_wrap_and_uncovered() {
         ],
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -906,6 +912,7 @@ fn region_view_column_view_caps_wide_windows() {
         }],
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     });
@@ -1001,6 +1008,7 @@ fn overview_notes_consensus_mismatches() {
             }],
             insertions: Vec::new(),
             seq: String::new(),
+            quality: None,
             algorithm: "blast".into(),
             trace_path: None,
         });

@@ -268,19 +268,7 @@ export default function useSettings() {
     }
   }, []);
   const [primerSeedLength, setPrimerSeedLength] = useState(10);
-  const [alignmentAlgorithm, setAlignmentAlgorithm] = useState(() => {
-    const v = localStorage.getItem('alignmentAlgorithm');
-    return ['snapgene', 'smith-waterman', 'blast'].includes(v) ? v : 'snapgene';
-  });
-  const onAlignmentAlgorithmChange = useCallback((next) => {
-    if (!['snapgene', 'blast', 'smith-waterman'].includes(next)) return;
-    setAlignmentAlgorithm(next);
-    try {
-      localStorage.setItem('alignmentAlgorithm', next);
-    } catch {
-      // storage may be unavailable; selection still applies in-memory
-    }
-  }, []);
+  const alignmentAlgorithm = 'snapgene';
   const [tmParams, setTmParams] = useState(() => readStoredTmParams());
   useEffect(() => {
     writeStoredTmParams(tmParams);
@@ -551,7 +539,6 @@ export default function useSettings() {
     primerSeedLength,
     setPrimerSeedLength,
     alignmentAlgorithm,
-    onAlignmentAlgorithmChange,
     tmParams,
     setTmParams,
     primerTmMode,

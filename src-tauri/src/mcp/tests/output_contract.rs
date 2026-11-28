@@ -750,6 +750,7 @@ async fn region_view_alignment_columns_are_opt_in() {
         }],
         insertions: Vec::new(),
         seq: read,
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     }];

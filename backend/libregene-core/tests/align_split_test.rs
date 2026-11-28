@@ -1,3 +1,5 @@
+#![cfg(feature = "legacy-aligners")]
+
 //! Split-read alignment: a read whose template has a large internal region
 //! absent in the read must align as two flanks plus a junction insertion.
 

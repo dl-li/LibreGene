@@ -16,6 +16,8 @@ const CHAIN_BREAK_COST: i32 = 4;
 const END_BAND: usize = 64;
 const MAX_GAP_CELLS: usize = 16_000_000;
 const NEG_INF: i32 = -1_000_000_000;
+const QUALITY_WINDOW: usize = 20;
+const MIN_CORE_QUALITY: u32 = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Seed {
@@ -59,12 +61,17 @@ impl SnapGeneAligner {
         }
     }
 
-    pub fn align(&self, read: &str) -> Result<Alignment, AlignReject> {
+    pub fn align_with_quality(
+        &self,
+        read: &str,
+        quality: Option<&[u8]>,
+    ) -> Result<Alignment, AlignReject> {
         let read = read.as_bytes().to_ascii_uppercase();
         if self.template.is_empty() || read.is_empty() {
             return Err(AlignReject::NoSignificantAlignment);
         }
-        let forward = self.align_oriented(&read, "+");
+        let quality = quality.filter(|q| q.len() == read.len());
+        let forward = self.align_oriented(&read, "+", quality);
         let confident = forward.as_ref().is_ok_and(|aln| aln.identity >= 0.9);
         let reverse = if confident {
             None
@@ -72,7 +79,8 @@ impl SnapGeneAligner {
             let reverse = crate::utils::reverse_complement(
                 std::str::from_utf8(&read).expect("ASCII sequence"),
             );
-            Some(self.align_oriented(reverse.as_bytes(), "-"))
+            let reverse_quality = quality.map(|q| q.iter().rev().copied().collect::<Vec<_>>());
+            Some(self.align_oriented(reverse.as_bytes(), "-", reverse_quality.as_deref()))
         };
         let mut alignment = match (forward, reverse) {
             (Ok(f), Some(Ok(r))) => {
@@ -105,13 +113,18 @@ impl SnapGeneAligner {
         Ok(alignment)
     }
 
-    fn align_oriented(&self, read: &[u8], strand: &str) -> Result<Alignment, AlignReject> {
+    fn align_oriented(
+        &self,
+        read: &[u8],
+        strand: &str,
+        quality: Option<&[u8]>,
+    ) -> Result<Alignment, AlignReject> {
         let chain = self
-            .best_chain(read)
+            .best_chain(read, quality)
             .ok_or(AlignReject::NoSignificantAlignment)?;
         let sw = refine_chain(&self.subject, read, &chain);
         let sw = trim_read_overhang(sw);
-        let BuiltAln { aln, .. } = build_alignment(
+        let BuiltAln { mut aln, .. } = build_alignment(
             &sw,
             std::str::from_utf8(read)
                 .expect("ASCII sequence")
@@ -122,11 +135,13 @@ impl SnapGeneAligner {
             MIN_IDENTITY,
             MIN_ALIGNED_LEN,
         )?;
+        aln.quality = quality.map(|q| q.to_vec());
         Ok(aln)
     }
 
-    fn best_chain(&self, read: &[u8]) -> Option<Vec<Seed>> {
+    fn best_chain(&self, read: &[u8], quality: Option<&[u8]>) -> Option<Vec<Seed>> {
         let target = (read.len() / 2).clamp(20, 100);
+        let trusted = quality.map_or((0, read.len()), trusted_read_range);
         let mut best: Option<(i32, Vec<Seed>)> = None;
         for &k in &SEED_SIZES {
             if read.len() < k || self.template.len() < k {
@@ -135,7 +150,7 @@ impl SnapGeneAligner {
             self.ensure_index(k);
             let indices = self.indices.borrow();
             let index = indices.get(&k).expect("index inserted");
-            let seeds = find_seeds(read, index, self.template.len(), self.circular, k);
+            let seeds = find_seeds(read, index, self.template.len(), self.circular, k, trusted);
             drop(indices);
             if let Some((score, chain)) = chain_seeds(seeds) {
                 let matched = chain.iter().map(Seed::len).sum::<usize>();
@@ -210,18 +225,55 @@ fn exact_base(a: u8, b: u8) -> bool {
     a == b && matches!(a, b'A' | b'C' | b'G' | b'T')
 }
 
+fn trusted_read_range(quality: &[u8]) -> (usize, usize) {
+    if quality.len() < QUALITY_WINDOW {
+        return (0, quality.len());
+    }
+    let mut sum = quality[..QUALITY_WINDOW]
+        .iter()
+        .map(|&q| q as u32)
+        .sum::<u32>();
+    let mut first = (sum / QUALITY_WINDOW as u32 >= MIN_CORE_QUALITY).then_some(0);
+    let mut last = first;
+    for start in 1..=quality.len() - QUALITY_WINDOW {
+        sum = sum + quality[start + QUALITY_WINDOW - 1] as u32 - quality[start - 1] as u32;
+        if sum / QUALITY_WINDOW as u32 >= MIN_CORE_QUALITY {
+            first.get_or_insert(start);
+            last = Some(start);
+        }
+    }
+    match (first, last) {
+        (Some(start), Some(end)) => {
+            let mut start = start;
+            let mut end = end + QUALITY_WINDOW;
+            while start < end && (quality[start] as u32) < MIN_CORE_QUALITY {
+                start += 1;
+            }
+            while end > start && (quality[end - 1] as u32) < MIN_CORE_QUALITY {
+                end -= 1;
+            }
+            (start, end)
+        }
+        _ => (0, quality.len()),
+    }
+}
+
 fn find_seeds(
     read: &[u8],
     index: &KmerIndex,
     template_len: usize,
     circular: bool,
     k: usize,
+    trusted: (usize, usize),
 ) -> Vec<Seed> {
     let codes = kmer_codes(read, k);
     let mut seeds = Vec::new();
     let copies = if circular { 2 } else { 1 };
     let step = (k / 2).max(1);
     'query: for (r_pos, code) in codes.into_iter().enumerate().step_by(step) {
+        if r_pos < trusted.0 || r_pos + k > trusted.1 {
+            continue;
+        }
         let Some(code) = code else { continue };
         let Some(positions) = index.positions.get(&code) else {
             continue;
@@ -813,6 +865,45 @@ fn trim_read_overhang(mut sw: SwResult) -> SwResult {
     sw
 }
 
-pub fn align_read(template: &str, read: &str, circular: bool) -> Result<Alignment, AlignReject> {
-    SnapGeneAligner::new(template, circular).align(read)
+pub fn align_read_with_quality(
+    template: &str,
+    read: &str,
+    quality: Option<&[u8]>,
+    circular: bool,
+) -> Result<Alignment, AlignReject> {
+    SnapGeneAligner::new(template, circular).align_with_quality(read, quality)
+}
+
+#[cfg(test)]
+mod quality_tests {
+    use super::*;
+
+    #[test]
+    fn trusted_range_only_excludes_low_quality_ends() {
+        let mut quality = vec![5; 40];
+        quality.extend(vec![40; 200]);
+        quality.extend(vec![7; 30]);
+        assert_eq!(trusted_read_range(&quality), (40, 240));
+
+        quality[120..140].fill(0);
+        assert_eq!(trusted_read_range(&quality), (40, 240));
+        assert_eq!(trusted_read_range(&vec![40; 270]), (0, 270));
+        assert_eq!(trusted_read_range(&vec![10; 270]), (0, 270));
+        assert_eq!(trusted_read_range(&[5; 10]), (0, 10));
+    }
+
+    #[test]
+    fn seeds_cannot_overlap_masked_end_bases() {
+        let read = b"ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT";
+        let k = 5;
+        let positions = kmer_codes(read, k)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, code)| code.map(|code| (code, vec![i as u32])))
+            .collect();
+        let index = KmerIndex { positions };
+        let seeds = find_seeds(read, &index, read.len(), false, k, (10, 30));
+        assert!(!seeds.is_empty());
+        assert!(seeds.iter().all(|s| s.r_start >= 10 && s.r_end < 30));
+    }
 }

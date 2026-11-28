@@ -299,6 +299,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         };
 
         let mut trace_path: Option<String> = None;
+        let mut quality: Option<Vec<u8>> = None;
         let seq = match (request.seq, request.path, request.hash) {
             (Some(_), Some(_), _) | (Some(_), _, Some(_)) | (None, Some(_), Some(_)) => {
                 return Ok(fail(
@@ -335,7 +336,10 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 .await
                 .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?;
                 match parsed {
-                    Ok(data) => data.sequence,
+                    Ok(data) => {
+                        quality = data.read_quality;
+                        data.sequence
+                    }
                     Err(e) => {
                         return Ok(fail(format!(
                             "Failed to read alignment sequence file (supported: .gbk/.gb/.genbank, .dna/.rna/.prot, .gpt, .fa/.fasta, .ab1): {}",
@@ -354,6 +358,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             &id,
             request.name,
             seq,
+            quality,
             trace_path,
             crate::parse_align_algorithm(request.algorithm.as_deref()),
         )

@@ -353,6 +353,9 @@ pub struct Alignment {
     pub insertions: Vec<AlignInsertion>,
     /// Read sequence as oriented for display (rev-comp when strand is "-").
     pub seq: String,
+    /// Per-base Phred scores in the same orientation as `seq`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<Vec<u8>>,
     #[serde(default = "default_alignment_algorithm")]
     pub algorithm: String,
     /// Source .ab1 path when the read carries trace data; the frontend loads
@@ -377,6 +380,7 @@ impl Default for Alignment {
             segments: Vec::new(),
             insertions: Vec::new(),
             seq: String::new(),
+            quality: None,
             algorithm: default_alignment_algorithm(),
             trace_path: None,
         }
@@ -578,6 +582,9 @@ pub struct ProjectData {
     /// frontend loads the chromatogram lazily from this file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_path: Option<String>,
+    /// Base qualities of a read imported for alignment; never sent over IPC.
+    #[serde(skip)]
+    pub read_quality: Option<Vec<u8>>,
     /// SnapGene history subtree carried by a project opened from a history
     /// snapshot (see `file_io::snapgene_history`): root = the snapshot the
     /// project was opened at, children = its inputs with their own snapshot

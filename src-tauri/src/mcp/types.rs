@@ -365,8 +365,7 @@ pub(crate) struct AddAlignmentRequest {
     /// Extra template bp on each side of the focus window (default 0; clamped
     /// at the sequence ends).
     pub(crate) flank: Option<i64>,
-    /// "snapgene" (default; seed-chain plus local SW refinement), "blast",
-    /// or "smith-waterman" (single local block plus at most one flank).
+    /// Backward-compatible input only; distribution builds always use "snapgene".
     pub(crate) algorithm: Option<String>,
 }
 

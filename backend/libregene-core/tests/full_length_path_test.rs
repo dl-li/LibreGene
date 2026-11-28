@@ -1,3 +1,5 @@
+#![cfg(feature = "legacy-aligners")]
+
 //! The near-identical full-length path must return the optimal alignment, and
 //! a round plasmid read that carries one indel must come back as one insertion
 //! at that place — not as a scatter of small ones with compensating deletions.

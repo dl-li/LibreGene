@@ -453,6 +453,7 @@ fn uncovered_between_segments_measures_gaps_only() {
             .collect(),
         insertions: Vec::new(),
         seq: String::new(),
+        quality: None,
         algorithm: "blast".into(),
         trace_path: None,
     };

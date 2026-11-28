@@ -1,7 +1,7 @@
-//! Three read aligners: the default SnapGene-style seed-chain/local-SW hybrid,
-//! an NCBI blastn engine (`blastn`), and the original Smith–Waterman local
-//! aligner. The hybrid and blastn handle multi-block reads; SW returns one
-//! primary block plus at most one flank.
+//! Distribution builds contain only the SnapGene-style seed-chain/local-SW
+//! hybrid. The NCBI blastn engine and original Smith–Waterman aligner remain
+//! available for regression comparison under `legacy-aligners`; they are not
+//! compiled into the default application.
 //!
 //! SW scoring: match +2, mismatch −1, affine gaps (Gotoh): open −5, extend
 //! −1. An extra gap run costs more than the +3 swing of one spurious match,
@@ -11,6 +11,7 @@
 //! coordinates are mapped back via `% tlen` and the aligned range is split
 //! into non-wrapping segments at the origin.
 
+#[cfg(feature = "legacy-aligners")]
 pub mod blastn;
 mod snapgene;
 
@@ -19,10 +20,15 @@ use crate::models::{
     AlignmentDiff,
 };
 
+#[cfg(feature = "legacy-aligners")]
 const MATCH: i32 = 2;
+#[cfg(feature = "legacy-aligners")]
 const MISMATCH: i32 = -1;
+#[cfg(feature = "legacy-aligners")]
 const GAP_OPEN: i32 = -5;
+#[cfg(feature = "legacy-aligners")]
 const GAP_EXT: i32 = -1;
+#[cfg(feature = "legacy-aligners")]
 const NEG_INF: i32 = i32::MIN / 2;
 
 /// Minimum identity (fraction) for an alignment to be kept.
@@ -30,14 +36,18 @@ pub const MIN_IDENTITY: f64 = 0.6;
 /// Minimum aligned span (template positions) for an alignment to be kept.
 pub const MIN_ALIGNED_LEN: usize = 50;
 /// Minimum aligned span for a secondary flank of a split-read alignment.
+#[cfg(feature = "legacy-aligners")]
 const MIN_FLANK_LEN: usize = 20;
 /// Minimum identity for a secondary flank (it extends an already-accepted
 /// primary alignment, so the bar is higher than [`MIN_IDENTITY`]).
+#[cfg(feature = "legacy-aligners")]
 const MIN_FLANK_IDENTITY: f64 = 0.75;
 /// A run of this many non-match columns within [`GARBAGE_WINDOW`] marks a
 /// garbage stretch: SW bridged a template region that is absent from the
 /// read (split read) with mismatches and gaps.
+#[cfg(feature = "legacy-aligners")]
 const GARBAGE_CLUSTER: usize = 6;
+#[cfg(feature = "legacy-aligners")]
 const GARBAGE_WINDOW: usize = 50;
 
 /// Why `align_read_checked` rejected an alignment candidate.
@@ -55,13 +65,17 @@ pub enum AlignReject {
 /// Above this, alignment goes through seed-and-extend instead. 16M cells
 /// keeps debug builds responsive (~0.5 s) while small plasmid × Sanger-read
 /// cases stay on the exact full-matrix path.
+#[cfg(feature = "legacy-aligners")]
 const FULL_SW_CELL_CAP: u64 = 16_000_000;
 /// Cell budget for the banded SW around a seeded diagonal. Caps the band
 /// width for long reads so the banded pass stays fast in debug builds.
+#[cfg(feature = "legacy-aligners")]
 const MAX_BANDED_CELLS: usize = 8_000_000;
 /// Exact-match anchor length for seed-and-extend.
+#[cfg(feature = "legacy-aligners")]
 const SEED_K: usize = 15;
 /// Seeds more frequent than this are treated as repetitive and ignored.
+#[cfg(feature = "legacy-aligners")]
 const MAX_SEED_HITS: usize = 100;
 
 /// Append read bases to an alignment's insertion model, merging into an
@@ -84,6 +98,7 @@ fn matches_base(a: u8, b: u8) -> bool {
 }
 
 /// 2-bit encode a k-mer; `None` if any base is not ACGT.
+#[cfg(feature = "legacy-aligners")]
 fn encode_kmer(s: &[u8]) -> Option<u64> {
     let mut v = 0u64;
     for &b in s {
@@ -99,6 +114,7 @@ fn encode_kmer(s: &[u8]) -> Option<u64> {
     Some(v)
 }
 
+#[cfg_attr(not(feature = "legacy-aligners"), allow(dead_code))]
 struct SwResult {
     /// Best local score (from the DP).
     score: i32,
@@ -116,6 +132,7 @@ struct SwResult {
     r_end: usize,
 }
 
+#[cfg(feature = "legacy-aligners")]
 fn smith_waterman(t: &[u8], r: &[u8]) -> Option<SwResult> {
     let n = t.len();
     let m = r.len();
@@ -236,6 +253,7 @@ fn smith_waterman(t: &[u8], r: &[u8]) -> Option<SwResult> {
 
 /// Dispatch: full-matrix SW when the traceback matrix fits the cell budget,
 /// otherwise seed-and-extend (exact k-mer anchors → windowed SW).
+#[cfg(feature = "legacy-aligners")]
 fn sw_dispatch(t: &[u8], r: &[u8]) -> Option<SwResult> {
     let cells = (t.len() as u64 + 1) * (r.len() as u64 + 1);
     if cells <= FULL_SW_CELL_CAP {
@@ -251,6 +269,7 @@ fn sw_dispatch(t: &[u8], r: &[u8]) -> Option<SwResult> {
 /// `edge = true` means the best cell or its traceback runs along the band
 /// boundary, so the true optimum may lie outside the band and the caller
 /// should widen (windowed full SW) instead of trusting this result.
+#[cfg(feature = "legacy-aligners")]
 fn smith_waterman_banded(t: &[u8], r: &[u8], diag: i64, band: usize) -> (Option<SwResult>, bool) {
     let n = t.len();
     let m = r.len();
@@ -409,6 +428,7 @@ fn smith_waterman_banded(t: &[u8], r: &[u8], diag: i64, band: usize) -> (Option<
 /// then run banded SW around the top diagonals, widening to a read-length
 /// windowed full SW when the band is too narrow (indels shift the diagonal
 /// mid-read). Returns `None` when no anchor exists (divergent read).
+#[cfg(feature = "legacy-aligners")]
 fn smith_waterman_seeded(t: &[u8], r: &[u8]) -> Option<SwResult> {
     use std::collections::HashMap;
     let n = t.len();
@@ -490,6 +510,7 @@ fn smith_waterman_seeded(t: &[u8], r: &[u8]) -> Option<SwResult> {
 
 /// A [`SwResult`] clipped and rendered into an [`Alignment`], keeping the
 /// counts needed to merge several blocks (split-read flanks) afterwards.
+#[cfg_attr(not(feature = "legacy-aligners"), allow(dead_code))]
 struct BuiltAln {
     aln: Alignment,
     matched: usize,
@@ -585,6 +606,7 @@ fn build_alignment(
             insertions,
             seq: oriented_read,
             algorithm: "blast".to_string(),
+            quality: None,
             trace_path: None,
         },
         matched,
@@ -596,6 +618,7 @@ fn build_alignment(
     })
 }
 
+#[cfg(feature = "legacy-aligners")]
 struct FlankHit {
     flank: BuiltAln,
     downstream: bool,
@@ -609,6 +632,7 @@ struct FlankHit {
 /// consume) as a second flank against the template arc the primary block
 /// left unused.
 #[allow(clippy::too_many_arguments)]
+#[cfg(feature = "legacy-aligners")]
 fn find_flank(
     t2: &[u8],
     piece: &[u8],
@@ -675,6 +699,7 @@ fn find_flank(
     })
 }
 
+#[cfg(feature = "legacy-aligners")]
 fn merge_flank(primary: BuiltAln, hit: FlankHit) -> Alignment {
     let (first, second) = if hit.downstream {
         (primary, hit.flank)
@@ -702,6 +727,7 @@ fn merge_flank(primary: BuiltAln, hit: FlankHit) -> Alignment {
 /// [`GARBAGE_WINDOW`]), which is how SW renders a template region that is
 /// absent from the read. Returns `(left, right)` column bounds into the
 /// clipped columns; `(0, cols.len())` when the whole block is confident.
+#[cfg(feature = "legacy-aligners")]
 fn confident_core(cols: &[u8], rcols: &[u8]) -> (usize, usize) {
     let bads: Vec<usize> = cols
         .iter()
@@ -751,6 +777,7 @@ fn confident_core(cols: &[u8], rcols: &[u8]) -> (usize, usize) {
 /// Split-read path for a primary traceback that bridged a large absent
 /// template region: trim the block back to its confident core, then re-align
 /// the remaining read piece against the template arc the core left unused.
+#[cfg(feature = "legacy-aligners")]
 fn split_at_garbage(
     sw: &SwResult,
     t2: &[u8],
@@ -827,6 +854,7 @@ fn split_at_garbage(
 /// Align one read orientation, then look for a second flank in the read
 /// bases the primary block left unaligned (split read: two template flanks
 /// with a large internal template region absent from the read).
+#[cfg(feature = "legacy-aligners")]
 fn align_oriented(
     t2: &[u8],
     oriented: &str,
@@ -975,6 +1003,7 @@ fn deletion_at(tbytes: &[u8], start: usize, end: usize) -> AlignDeletion {
 /// reason no alignment is significant. A strong forward match (identity
 /// ≥ 0.9) is returned immediately; otherwise the reverse complement is
 /// aligned too and the better orientation wins.
+#[cfg(feature = "legacy-aligners")]
 pub fn align_read_checked(
     template: &str,
     read: &str,
@@ -992,6 +1021,7 @@ pub fn align_read_checked(
     Ok(aln)
 }
 
+#[cfg(feature = "legacy-aligners")]
 fn align_read_checked_raw(
     template: &str,
     read: &str,
@@ -1055,6 +1085,7 @@ fn better_reject(a: AlignReject, b: AlignReject) -> AlignReject {
 /// Align `read` against `template`. A strong forward match (identity ≥ 0.9)
 /// is returned immediately; otherwise the reverse complement is aligned too
 /// and the better orientation wins. Returns `None` when neither works.
+#[cfg(feature = "legacy-aligners")]
 pub fn align_read(template: &str, read: &str, circular: bool) -> Option<Alignment> {
     align_read_checked(template, read, circular).ok()
 }
@@ -1097,11 +1128,39 @@ pub fn align_read_checked_with(
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Result<Alignment, AlignReject> {
+    align_read_checked_with_quality(template, read, None, circular, algorithm)
+}
+
+pub fn align_read_checked_with_quality(
+    template: &str,
+    read: &str,
+    quality: Option<&[u8]>,
+    circular: bool,
+    _algorithm: AlignAlgorithm,
+) -> Result<Alignment, AlignReject> {
+    let quality = quality.filter(|q| q.len() == read.len());
+    #[cfg(feature = "legacy-aligners")]
+    let algorithm = _algorithm;
+    #[cfg(not(feature = "legacy-aligners"))]
+    let algorithm = AlignAlgorithm::SnapGene;
     let mut alignment = match algorithm {
-        AlignAlgorithm::SnapGene => snapgene::align_read(template, read, circular),
+        AlignAlgorithm::SnapGene => {
+            snapgene::align_read_with_quality(template, read, quality, circular)
+        }
+        #[cfg(feature = "legacy-aligners")]
         AlignAlgorithm::SmithWaterman => align_read_checked(template, read, circular),
+        #[cfg(feature = "legacy-aligners")]
         AlignAlgorithm::BlastN => blast_align_read(template, read, circular),
+        #[cfg(not(feature = "legacy-aligners"))]
+        _ => unreachable!("the algorithm is unified before dispatch"),
     }?;
+    alignment.quality = quality.map(|q| {
+        if alignment.strand == "-" {
+            q.iter().rev().copied().collect()
+        } else {
+            q.to_vec()
+        }
+    });
     alignment.algorithm = algorithm.as_str().to_string();
     Ok(alignment)
 }
@@ -1269,12 +1328,23 @@ pub fn align_read_with(
     align_read_checked_with(template, read, circular, algorithm).ok()
 }
 
+pub fn align_read_with_quality(
+    template: &str,
+    read: &str,
+    quality: Option<&[u8]>,
+    circular: bool,
+    algorithm: AlignAlgorithm,
+) -> Option<Alignment> {
+    align_read_checked_with_quality(template, read, quality, circular, algorithm).ok()
+}
+
 /// blastn path: full-length fast paths against the linear template first
 /// (they include a rotation search for circular references), then the local
 /// engine against the doubled template when circular — a read spanning the
 /// circular origin must stay colinear on the doubled subject, which the
 /// linear subject cannot offer. The colinear hit chain of the dominant
 /// strand becomes the multi-segment [`Alignment`].
+#[cfg(feature = "legacy-aligners")]
 fn blast_align_read(template: &str, read: &str, circular: bool) -> Result<Alignment, AlignReject> {
     let mut aln = blast_align_read_raw(template, read, circular)?;
     left_align_indels(
@@ -1287,6 +1357,7 @@ fn blast_align_read(template: &str, read: &str, circular: bool) -> Result<Alignm
     Ok(aln)
 }
 
+#[cfg(feature = "legacy-aligners")]
 fn blast_align_read_raw(
     template: &str,
     read: &str,
@@ -1486,6 +1557,7 @@ fn blast_align_read_raw(
         insertions,
         seq: oriented,
         algorithm: "blast".to_string(),
+        quality: None,
         trace_path: None,
     })
 }
@@ -1533,10 +1605,23 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
         } else {
             aln.seq.clone()
         };
+        let raw_quality = aln.quality.as_deref().map(|q| {
+            if aln.strand == "-" {
+                q.iter().rev().copied().collect::<Vec<_>>()
+            } else {
+                q.to_vec()
+            }
+        });
         let result = if let Some(aligner) = &hybrid {
-            aligner.align(&raw)
+            aligner.align_with_quality(&raw, raw_quality.as_deref())
         } else {
-            align_read_checked_with(&template, &raw, circular, algorithm)
+            align_read_checked_with_quality(
+                &template,
+                &raw,
+                raw_quality.as_deref(),
+                circular,
+                algorithm,
+            )
         };
         let Ok(mut fresh) = result else {
             continue;
@@ -1548,7 +1633,7 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "legacy-aligners"))]
 mod tests {
     use super::*;
 
@@ -2151,7 +2236,9 @@ mod tests {
 
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
             let raw = match algo {
-                AlignAlgorithm::SnapGene => snapgene::align_read(&t, &read, false),
+                AlignAlgorithm::SnapGene => {
+                    snapgene::align_read_with_quality(&t, &read, None, false)
+                }
                 AlignAlgorithm::BlastN => blast_align_read_raw(&t, &read, false),
                 AlignAlgorithm::SmithWaterman => align_read_checked_raw(&t, &read, false),
             }

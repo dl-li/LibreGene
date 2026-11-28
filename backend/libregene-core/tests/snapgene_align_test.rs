@@ -1,5 +1,7 @@
-use libregene_core::align::{align_read_checked_with, alignment_diff, AlignAlgorithm};
-use libregene_core::models::Alignment;
+use libregene_core::align::{
+    align_read_checked_with, align_read_checked_with_quality, alignment_diff, AlignAlgorithm,
+};
+use libregene_core::models::{Alignment, ProjectData};
 
 fn make_template(len: usize, seed: u64) -> String {
     let mut x = seed;
@@ -198,13 +200,86 @@ fn real_sanger_read_aligns_with_the_hybrid_engine() {
         .join("test_data");
     let template = libregene_core::file_io::dna::parse_dna(&root.join("pVA-MCS.dna")).unwrap();
     let read = libregene_core::file_io::ab1::parse_ab1(&root.join("pVA-read-1.ab1")).unwrap();
-    let aln = hybrid(
+    assert!(
+        read.read_quality.is_some(),
+        "the Sanger fixture must carry PCON scores"
+    );
+    let aln = align_read_checked_with_quality(
         &template.sequence,
         &read.sequence,
+        read.read_quality.as_deref(),
         template.topology == "circular",
-    );
+        AlignAlgorithm::SnapGene,
+    )
+    .expect("quality-aware Sanger alignment");
+    assert_eq!(rebuild_read(&aln), aln.seq);
+    assert_eq!(aln.quality, read.read_quality);
     assert!(aln.identity > 0.85, "identity {}", aln.identity);
     assert!(aln.segments[0].chars.len() >= 500);
+}
+
+#[test]
+fn low_quality_chimeric_ends_cannot_drive_the_seed_chain() {
+    let t = make_template(20_000, 43);
+    let read = format!("{}{}{}", &t[1000..1500], &t[5000..5800], &t[7000..7400]);
+    let quality = [vec![5; 500], vec![40; 800], vec![5; 400]].concat();
+    let aln =
+        align_read_checked_with_quality(&t, &read, Some(&quality), false, AlignAlgorithm::SnapGene)
+            .expect("quality-aware alignment");
+    assert_eq!(rebuild_read(&aln), aln.seq);
+    assert_eq!(aln.segments.len(), 1, "{:?}", aln.segments);
+    assert!(aln.segments[0].start.abs_diff(5000) <= 2);
+    assert!(aln.segments[0].end.abs_diff(5799) <= 2);
+    assert_eq!(aln.quality.as_deref(), Some(quality.as_slice()));
+
+    let mut edited = t.clone();
+    edited.replace_range(4000..4100, "");
+    let mut project = ProjectData {
+        sequence: edited.clone(),
+        length: edited.len() as i64,
+        alignments: vec![aln.clone()],
+        ..Default::default()
+    };
+    libregene_core::align::realign_project_with(&mut project, AlignAlgorithm::SnapGene);
+    let realigned = &project.alignments[0];
+    assert!(realigned.segments[0].start.abs_diff(4900) <= 2);
+    assert_eq!(realigned.quality.as_deref(), Some(quality.as_slice()));
+
+    let raw = libregene_core::utils::reverse_complement(&read);
+    let mut raw_quality = quality.clone();
+    raw_quality.reverse();
+    let reverse = align_read_checked_with_quality(
+        &t,
+        &raw,
+        Some(&raw_quality),
+        false,
+        AlignAlgorithm::SnapGene,
+    )
+    .expect("reverse quality-aware alignment");
+    assert_eq!(reverse.strand, "-");
+    assert_eq!(reverse.seq, read);
+    assert_eq!(reverse.quality.as_deref(), Some(quality.as_slice()));
+    assert!(reverse.segments[0].start.abs_diff(5000) <= 2);
+}
+
+#[test]
+fn uniform_quality_profiles_do_not_trim_non_sanger_reads() {
+    let t = make_template(20_000, 47);
+    let read = &t[2000..5000];
+    for phred in [40, 10] {
+        let quality = vec![phred; read.len()];
+        let aln = align_read_checked_with_quality(
+            &t,
+            read,
+            Some(&quality),
+            false,
+            AlignAlgorithm::SnapGene,
+        )
+        .expect("uniform-quality alignment");
+        assert_eq!(rebuild_read(&aln), aln.seq);
+        assert_eq!((aln.segments[0].start, aln.segments[0].end), (2000, 4999));
+        assert_eq!(aln.identity, 1.0);
+    }
 }
 
 #[test]

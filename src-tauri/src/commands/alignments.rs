@@ -68,9 +68,10 @@ pub(crate) async fn add_alignment(
         }
         let mut p = project_clone;
         let circular = p.topology == "circular";
-        let mut aln = libregene_core::align::align_read_checked_with(
+        let mut aln = libregene_core::align::align_read_checked_with_quality(
             &p.sequence,
             &read_project.sequence,
+            read_project.read_quality.as_deref(),
             circular,
             algorithm,
         )
@@ -154,6 +155,7 @@ pub(crate) async fn add_alignment_seq(
         &project_id,
         name,
         seq,
+        None,
         None,
         algorithm,
     )

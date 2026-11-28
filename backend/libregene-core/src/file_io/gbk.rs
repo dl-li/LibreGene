@@ -110,6 +110,15 @@ fn relativize_trace_path(trace: &str, gbk_path: &Path) -> String {
 // ---------------------------------------------------------------------------
 
 /// Parse a GenBank file and return a [`ProjectData`].
+type AlignmentRead = (
+    String,
+    String,
+    Option<String>,
+    String,
+    String,
+    Option<Vec<u8>>,
+);
+
 pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
     let file = File::open(path)?;
     let reader = BufReader::new(file);
@@ -160,7 +169,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
     let mut features: Vec<Feature> = Vec::new();
     let mut primers: Vec<Primer> = Vec::new();
     // (name, oriented read, trace path, strand, algorithm)
-    let mut alignment_reads: Vec<(String, String, Option<String>, String, String)> = Vec::new();
+    let mut alignment_reads: Vec<AlignmentRead> = Vec::new();
     let mut lab_host = String::new();
     let mut text_colors_top: Vec<TextColorRange> = Vec::new();
     let mut text_colors_bottom: Vec<TextColorRange> = Vec::new();
@@ -217,7 +226,13 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
                     .next()
                     .unwrap_or("blast")
                     .to_string();
-                alignment_reads.push((name, cleaned, trace_path, strand, algorithm));
+                let quality = f
+                    .qualifier_values("libregene_align_quality")
+                    .next()
+                    .map(|q| q.lines().map(|l| l.trim()).collect::<String>())
+                    .map(|q| q.bytes().map(|b| b.saturating_sub(33)).collect::<Vec<_>>())
+                    .filter(|q| q.len() == cleaned.len());
+                alignment_reads.push((name, cleaned, trace_path, strand, algorithm, quality));
                 continue;
             }
         }
@@ -372,17 +387,28 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
 
     // Re-run with the saved engine and the read in its original orientation.
     let mut alignments = Vec::new();
-    for (name, read, trace_path, strand, algorithm) in &alignment_reads {
+    for (name, read, trace_path, strand, algorithm, quality) in &alignment_reads {
         let raw = if strand == "-" {
             crate::utils::reverse_complement(read)
         } else {
             read.clone()
         };
+        let raw_quality = quality.as_deref().map(|q| {
+            if strand == "-" {
+                q.iter().rev().copied().collect::<Vec<_>>()
+            } else {
+                q.to_vec()
+            }
+        });
         let algorithm = crate::align::AlignAlgorithm::parse(algorithm)
             .unwrap_or(crate::align::AlignAlgorithm::BlastN);
-        if let Some(mut aln) =
-            crate::align::align_read_with(&sequence, &raw, topology == "circular", algorithm)
-        {
+        if let Some(mut aln) = crate::align::align_read_with_quality(
+            &sequence,
+            &raw,
+            raw_quality.as_deref(),
+            topology == "circular",
+            algorithm,
+        ) {
             aln.name = name.clone();
             aln.id = crate::align::next_alignment_id(&alignments);
             aln.trace_path = trace_path.clone();
@@ -581,8 +607,8 @@ pub fn write_gbk(project: &ProjectData, path: &Path) -> io::Result<()> {
 }
 
 /// Serialize alignments as `misc_feature`s spanning the first segment
-/// (full length when there are no segments). The read sequence, strand and
-/// algorithm travel in custom qualifiers; position is recomputed on parse.
+/// (full length when there are no segments). The read sequence, optional Phred
+/// scores, strand and algorithm travel in custom qualifiers; position is recomputed on parse.
 fn serialize_alignments_gbk(project: &ProjectData, record: &mut Seq, gbk_path: &Path) {
     for a in &project.alignments {
         let (start, end) = match a.segments.first() {
@@ -603,6 +629,13 @@ fn serialize_alignments_gbk(project: &ProjectData, record: &mut Seq, gbk_path: &
             ),
             (Cow::Borrowed("libregene_align_seq"), Some(a.seq.clone())),
         ];
+        if let Some(quality) = a.quality.as_ref().filter(|q| q.len() == a.seq.len()) {
+            let encoded = quality
+                .iter()
+                .map(|&q| (q.min(93) + 33) as char)
+                .collect::<String>();
+            qualifiers.push((Cow::Borrowed("libregene_align_quality"), Some(encoded)));
+        }
         if let Some(path) = &a.trace_path {
             qualifiers.push((
                 Cow::Borrowed("libregene_trace_file"),
@@ -1363,6 +1396,49 @@ mod tests {
         );
     }
 
+    #[cfg(not(feature = "legacy-aligners"))]
+    #[test]
+    fn test_legacy_alignment_algorithm_migrates_on_read() {
+        let mut x = 42u64;
+        let sequence: String = (0..300)
+            .map(|_| {
+                x = x
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                b"ACGT"[(x >> 33) as usize & 3] as char
+            })
+            .collect();
+        let read = sequence[100..180].to_string();
+        let mut aln = crate::align::align_read_checked_with(
+            &sequence,
+            &read,
+            false,
+            crate::align::AlignAlgorithm::SnapGene,
+        )
+        .unwrap();
+        aln.algorithm = "blast".to_string();
+        aln.quality = Some(vec![40; read.len()]);
+        let project = ProjectData {
+            sequence: sequence.clone(),
+            length: sequence.len() as i64,
+            alignments: vec![aln],
+            ..Default::default()
+        };
+        let path = std::env::temp_dir().join(format!(
+            "libregene_aln_legacy_migration_{}.gbk",
+            std::process::id()
+        ));
+        write_gbk(&project, &path).unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let actual = &parsed.alignments[0];
+        assert_eq!(actual.algorithm, "snapgene");
+        assert_eq!(actual.quality, Some(vec![40; read.len()]));
+        assert_eq!(actual.segments[0].start, 100);
+        assert_eq!(actual.segments[0].end, 179);
+    }
+
+    #[cfg(feature = "legacy-aligners")]
     #[test]
     fn test_alignment_roundtrip() {
         let mut x = 42u64;
@@ -1383,6 +1459,7 @@ mod tests {
             ..Default::default()
         };
         let mut aln = crate::align::align_read(&sequence, &read, true).unwrap();
+        aln.quality = Some(vec![40; read.len()]);
         aln.id = "aln-1".to_string();
         aln.name = "read1".to_string();
         project.alignments.push(aln);
@@ -1401,6 +1478,7 @@ mod tests {
         assert_eq!(a.strand, "+");
         assert_eq!(a.algorithm, "smith-waterman");
         assert_eq!(a.seq, read);
+        assert_eq!(a.quality, Some(vec![40; read.len()]));
         assert_eq!(a.segments.len(), 1);
         assert_eq!(a.segments[0].start, 100);
         assert_eq!(a.segments[0].end, 179);
@@ -1411,6 +1489,7 @@ mod tests {
             .all(|f| !f.qualifiers.iter().any(|(k, _)| k == "libregene_align_seq")));
     }
 
+    #[cfg(feature = "legacy-aligners")]
     #[test]
     fn test_reverse_alignment_roundtrip_preserves_engine_and_stats() {
         let mut x = 43u64;
@@ -1428,11 +1507,13 @@ mod tests {
         let raw = crate::utils::reverse_complement(&read);
 
         for algorithm in [
+            crate::align::AlignAlgorithm::SnapGene,
             crate::align::AlignAlgorithm::BlastN,
             crate::align::AlignAlgorithm::SmithWaterman,
         ] {
             let mut aln =
                 crate::align::align_read_checked_with(&sequence, &raw, false, algorithm).unwrap();
+            aln.quality = Some(vec![40; aln.seq.len()]);
             aln.id = "aln-1".to_string();
             aln.name = "reverse-read".to_string();
             let expected = crate::align::alignment_diff(&aln, &sequence);
@@ -1457,6 +1538,7 @@ mod tests {
             assert_eq!(actual.strand, "-", "{}", algorithm.as_str());
             assert_eq!(actual.algorithm, algorithm.as_str());
             assert_eq!(actual.seq, aln.seq, "{}", algorithm.as_str());
+            assert_eq!(actual.quality, aln.quality, "{}", algorithm.as_str());
             assert_eq!(actual.identity, aln.identity, "{}", algorithm.as_str());
             assert_eq!(diff.aligned_length, expected.aligned_length);
             assert_eq!(diff.mismatches.len(), expected.mismatches.len());

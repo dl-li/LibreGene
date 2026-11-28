@@ -101,7 +101,6 @@ export default function App() {
     primerSeedLength,
     setPrimerSeedLength,
     alignmentAlgorithm,
-    onAlignmentAlgorithmChange,
     tmParams,
     setTmParams,
     primerTmMode,
@@ -958,8 +957,6 @@ export default function App() {
           onMaxEnzymeSitesChange={onMaxEnzymeSitesChange}
           primerSeedLength={primerSeedLength}
           setPrimerSeedLength={setPrimerSeedLength}
-          alignmentAlgorithm={alignmentAlgorithm}
-          onAlignmentAlgorithmChange={onAlignmentAlgorithmChange}
           tmParams={tmParams}
           setTmParams={setTmParams}
           primerTmMode={primerTmMode}

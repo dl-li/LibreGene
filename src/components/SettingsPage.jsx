@@ -181,8 +181,6 @@ export default function SettingsPage({
   onMaxEnzymeSitesChange,
   primerSeedLength,
   setPrimerSeedLength,
-  alignmentAlgorithm = 'snapgene',
-  onAlignmentAlgorithmChange,
   tmParams,
   setTmParams,
   primerTmMode = 'annealCore',
@@ -705,27 +703,11 @@ export default function SettingsPage({
               <div className="divide-y divide-border/60">
                 <SettingRow
                   label="Algorithm"
-                  hint="Seed chaining with local Smith-Waterman refinement handles large indels and circular reads; BLAST and Smith-Waterman are also available"
+                  hint="Fast seed chaining with local Smith-Waterman refinement for large indels and circular reads"
                 >
-                  <Select
-                    value={alignmentAlgorithm}
-                    onValueChange={(v) => onAlignmentAlgorithmChange?.(v)}
-                  >
-                    <SelectTrigger className="h-8 w-44 px-2 py-0 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="snapgene">
-                        <T>{'Seed-and-Extend (Recommended)'}</T>
-                      </SelectItem>
-                      <SelectItem value="blast">
-                        <T>{'BLAST'}</T>
-                      </SelectItem>
-                      <SelectItem value="smith-waterman">
-                        <T>{'Smith-Waterman'}</T>
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <span className="text-sm font-medium">
+                    <T>{'Seed-and-Extend'}</T>
+                  </span>
                 </SettingRow>
               </div>
             )}

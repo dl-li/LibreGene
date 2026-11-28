@@ -222,6 +222,7 @@ mod tests {
             methylation_overlap: 0,
             roi: None,
             trace_path: None,
+            read_quality: None,
         };
         refresh_feature_translations(&mut p);
         assert_eq!(p.features[0].translation, "MVS");
@@ -261,6 +262,7 @@ mod tests {
             methylation_overlap: 0,
             roi: None,
             trace_path: None,
+            read_quality: None,
         };
         refresh_feature_translations(&mut p);
         assert_eq!(p.features[0].translation, "VKF");
@@ -297,6 +299,7 @@ mod tests {
             methylation_overlap: 0,
             roi: None,
             trace_path: None,
+            read_quality: None,
         };
         refresh_feature_translations(&mut p);
         assert_eq!(p.features[0].translation, "VKF");
@@ -332,6 +335,7 @@ mod tests {
             methylation_overlap: 0,
             roi: None,
             trace_path: None,
+            read_quality: None,
         };
         refresh_feature_translations(&mut p);
         assert_eq!(p.features[0].translation, "keep");
