@@ -2732,6 +2732,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       {/* Selection length badge */}
       <SelectionLengthBadge
         selectionMode={selectionMode}
+        translationSel={translationSel}
+        cdsFeatureData={cdsFeatureData}
         isEnzymeSelection={isEnzymeSelection}
         selStart={selStart}
         selEnd={selEnd}

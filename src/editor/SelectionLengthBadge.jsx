@@ -10,6 +10,8 @@ import { primerTmForMode } from '../tmParams';
 // ---------------------------------------------------------------------------
 function getSelectionCapsule({
   selectionMode,
+  translationSel,
+  cdsFeatureData,
   isEnzymeSelection,
   selStart,
   selEnd,
@@ -67,6 +69,21 @@ function getSelectionCapsule({
         : 0);
     primerTms = [['', primerTmForMode(p.bindingSites?.[0], primerTmMode)]];
     bg = p.isFwd === false ? 'var(--primer-reverse)' : 'var(--primer-forward)';
+  } else if (selectionMode === 'translation' && translationSel) {
+    const cds = cdsFeatureData?.[translationSel.featureId];
+    if (!cds) return null;
+    const start = Math.min(translationSel.startCodon, translationSel.endCodon);
+    const end = Math.max(translationSel.startCodon, translationSel.endCodon);
+    const positions = new Set();
+    for (let i = start; i <= end; i++) {
+      for (const base of cds.trans[i]?.bases || []) positions.add(base);
+    }
+    seqToCopy = [...positions]
+      .sort((a, b) => a - b)
+      .map((position) => cleanSeq[position])
+      .join('');
+    len = positions.size;
+    bg = selectionColor;
   } else if (isEnzymeSelection) {
     if (selStart === null || selEnd === null) return null;
     len = rangeLen(selStart, selEnd, cleanSeq.length);

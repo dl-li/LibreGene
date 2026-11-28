@@ -38,6 +38,29 @@ describe('SelectionLengthBadge', () => {
     expect(html).toContain('z-30');
   });
 
+  it('shows the selected codon bases for translation selections', () => {
+    const html = renderToString(
+      <SelectionLengthBadge
+        {...textSelection}
+        selectionMode="translation"
+        selStart={null}
+        selEnd={null}
+        cleanSeq="ACGCCCCTAA"
+        translationSel={{ featureId: 'cds', startCodon: 1, endCodon: 0 }}
+        cdsFeatureData={{
+          cds: {
+            trans: [
+              { bases: [0, 1, 2] },
+              { bases: [7, 8, 9] },
+            ],
+          },
+        }}
+      />,
+    );
+    expect(html).toContain('6 bp · 33% GC');
+    expect(html).toContain('background-color:var(--editor-selection)');
+  });
+
   it.each([
     [true, 'var(--primer-forward)'],
     [false, 'var(--primer-reverse)'],
