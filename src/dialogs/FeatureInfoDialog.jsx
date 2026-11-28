@@ -447,6 +447,7 @@ export default function FeatureInfoDialog({
             <div className="flex items-center gap-3 min-w-0">
               <input
                 value={createName}
+                autoFocus
                 onChange={(e) => {
                   setCreateName(e.target.value);
                   setCreateError('');
@@ -492,7 +493,6 @@ export default function FeatureInfoDialog({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleCreateApply();
                 }}
-                autoFocus
                 className="h-8 w-full rounded-md border border-input bg-background px-2 font-mono text-[13px] font-semibold outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/40"
                 placeholder={t('1-based inclusive, e.g. 1..100')}
                 title={t(
