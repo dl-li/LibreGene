@@ -49,12 +49,15 @@ describe('SelectionLengthBadge', () => {
         translationSel={{ featureId: 'cds', startCodon: 1, endCodon: 0 }}
         cdsFeatureData={{
           cds: {
-            trans: [{ bases: [0, 1, 2] }, { bases: [7, 8, 9] }],
+            trans: [
+              { aa: 'M', bases: [0, 1, 2] },
+              { aa: '*', bases: [7, 8, 9] },
+            ],
           },
         }}
       />,
     );
-    expect(html).toContain('6 bp · 33% GC');
+    expect(html).toContain('6 bp · 33% GC · 0.15 kDa');
     expect(html).toContain('background-color:var(--editor-selection)');
   });
 

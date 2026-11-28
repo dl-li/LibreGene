@@ -29,6 +29,7 @@ function getSelectionCapsule({
   // Compute the display length + colour and the sequence for GC calculation.
   let len, bg, seqToCopy;
   let primerTms = [];
+  let peptideMassText = null;
 
   if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
     const fp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[0]);
@@ -83,6 +84,15 @@ function getSelectionCapsule({
       .map((position) => cleanSeq[position])
       .join('');
     len = positions.size;
+    const peptide = cds.trans
+      .slice(start, end + 1)
+      .map((codon) => codon?.aa || '')
+      .join('')
+      .replaceAll('*', '');
+    if (peptide) {
+      const kda = peptideMassKda(peptide);
+      peptideMassText = `${kda < 1 ? kda.toFixed(2) : kda.toFixed(1)} kDa`;
+    }
     bg = selectionColor;
   } else if (isEnzymeSelection) {
     if (selStart === null || selEnd === null) return null;
@@ -112,7 +122,7 @@ function getSelectionCapsule({
     .filter(([, tm]) => Number.isFinite(tm))
     .map(([direction, tm]) => `${direction ? `${direction} ` : ''}${Math.round(tm)}℃`)
     .join(' · ');
-  const text = `${len} ${unit}${line2 ? ` · ${line2}` : ''}${tmText ? ` · ${tmText}` : ''}`;
+  const text = `${len} ${unit}${line2 ? ` · ${line2}` : ''}${peptideMassText ? ` · ${peptideMassText}` : ''}${tmText ? ` · ${tmText}` : ''}`;
   return { key: `${bg}|${text}`, bg, text };
 }
 
