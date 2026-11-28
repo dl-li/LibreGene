@@ -309,7 +309,7 @@ function ProjectWorkspace({
     setTextColorsBottom,
   });
 
-  const { editDialog, setEditDialog, handleEditConfirm } = useEditDialog({
+  const { editDialog, setEditDialog, handleEditConfirm, handleConvertTToU } = useEditDialog({
     agentLockedRef,
     operationGenRef,
     projectIdRef,
@@ -1129,6 +1129,7 @@ function ProjectWorkspace({
               hidden={hidden}
               layoutParams={editorLayoutParams}
               onEditRequest={handleEditRequest}
+              onConvertTToU={handleConvertTToU}
               restoreState={restoreState}
               onSave={handleSave}
               onSaveAs={handleSaveAs}

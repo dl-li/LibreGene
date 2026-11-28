@@ -172,6 +172,8 @@ export default function EditorNavMenu({
   hasTranslationSelection,
   onToUppercase,
   onToLowercase,
+  canConvertTToU = false,
+  onConvertTToU,
   showFeatures,
   onToggleFeatures,
   // Per-plugin Features-menu checkbox state, keyed by plugin id:
@@ -506,6 +508,11 @@ export default function EditorNavMenu({
           <DropdownMenuItem disabled={!hasTextSelection} onSelect={onToLowercase}>
             <CaseLower /> <T>{'To Lowercase'}</T>
           </DropdownMenuItem>
+          {moleculeType === 'rna' && onConvertTToU && (
+            <DropdownMenuItem disabled={!canConvertTToU} onSelect={onConvertTToU}>
+              <ArrowRight /> T → U
+            </DropdownMenuItem>
+          )}
           {isDna && onOpenCodonOptimization && (
             <>
               <DropdownMenuSeparator />

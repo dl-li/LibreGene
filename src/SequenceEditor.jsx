@@ -116,6 +116,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   layoutParams = {},
   layoutKey,
   onEditRequest,
+  onConvertTToU,
   restoreState,
   onSave,
   onSaveAs,
@@ -2787,6 +2788,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
           onPaste={pasteFromClipboard}
           onToUppercase={toUppercase}
           onToLowercase={toLowercase}
+          canConvertTToU={moleculeType === 'rna' && /[Tt]/.test(sequence)}
+          onConvertTToU={onConvertTToU}
           showFeatures={showFeatures}
           onToggleFeatures={onToggleFeatures}
           pluginToggles={pluginToggles}

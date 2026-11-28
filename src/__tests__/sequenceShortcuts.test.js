@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  convertFastaThymineToUracil,
+  convertThymineToUracil,
   findInvalidSequenceCharacters,
   parseSequenceShortcuts,
   replaceSequenceShortcut,
@@ -12,6 +14,18 @@ const enzymes = [
 ];
 const zero = () => 0;
 const iupac = (ch) => /[ACGTURYSWKMBDHVN]/i.test(ch);
+
+describe('T to U conversion', () => {
+  it('converts uppercase and lowercase thymine without changing other bases', () => {
+    expect(convertThymineToUracil('AtTgCtu')).toBe('AuUgCuu');
+  });
+
+  it('preserves FASTA headers and line endings', () => {
+    expect(convertFastaThymineToUracil('>Template T\r\nAtTg\r\n>next\r\nttaa')).toBe(
+      '>Template T\r\nAuUg\r\n>next\r\nuuaa',
+    );
+  });
+});
 
 describe('sequence shortcuts', () => {
   it('creates random-base and case-insensitive enzyme badges', () => {

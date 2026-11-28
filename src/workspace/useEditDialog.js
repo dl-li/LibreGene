@@ -5,6 +5,7 @@ import { adjustEnzymesForEdit, adjustPrimersForEdit } from '../derivedEdit';
 import { adjustTextColorsForEdit } from '../editor/textColors';
 import { EMPTY_ARRAY } from './constants';
 import { applyProjectMutation } from './projectMutation';
+import { convertThymineToUracil } from '../sequenceShortcuts';
 
 // Pasted annotations supersede pre-existing features fully covered by the
 // replaced span (adjustAnnotations keeps them on equal-length replaces by
@@ -178,10 +179,10 @@ export default function useEditDialog({
 
   // --- Edit dialog confirmed (insert/delete/replace) ---
   const handleEditConfirm = useCallback(
-    async (result) => {
+    async (result, edit = editDialog) => {
       if (agentLockedRef.current) return;
       const gen = ++operationGenRef.current;
-      const { mode, cursorIndex, selStart, selEnd, previousSelection } = editDialog;
+      const { mode, cursorIndex, selStart, selEnd, previousSelection } = edit;
       let newSeq;
       const currentSeq = sequence || '';
       let editStart, editEnd, oldLen, newLen;
@@ -456,5 +457,19 @@ export default function useEditDialog({
     ],
   );
 
-  return { editDialog, setEditDialog, handleEditConfirm };
+  const handleConvertTToU = useCallback(() => {
+    if (!sequence || !/[Tt]/.test(sequence)) return;
+    return handleEditConfirm(
+      { type: 'replace', sequence: convertThymineToUracil(sequence) },
+      {
+        mode: 'replace',
+        cursorIndex: 0,
+        selStart: 0,
+        selEnd: sequence.length - 1,
+        previousSelection: null,
+      },
+    );
+  }, [sequence, handleEditConfirm]);
+
+  return { editDialog, setEditDialog, handleEditConfirm, handleConvertTToU };
 }

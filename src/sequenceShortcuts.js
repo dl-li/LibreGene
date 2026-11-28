@@ -5,6 +5,16 @@ const DNA_BASES = 'ACGT';
 const AMINO_ACIDS = new Set('ACDEFGHIKLMNPQRSTVWY*');
 const MAX_RANDOM_BASES = 10000;
 
+export function convertThymineToUracil(value) {
+  return value.replace(/T/g, 'U').replace(/t/g, 'u');
+}
+
+export function convertFastaThymineToUracil(value) {
+  return value.replace(/[^\r\n]+/g, (line) =>
+    line.trimStart().startsWith('>') ? line : convertThymineToUracil(line),
+  );
+}
+
 const CODONS_BY_AA = Object.entries(GENETIC_CODE).reduce((table, [codon, aa]) => {
   if (!table[aa]) table[aa] = [];
   table[aa].push(codon);

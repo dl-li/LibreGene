@@ -25,6 +25,7 @@ import { CircularMap, LinearMap } from '../MapView';
 import FornaView from '../plugins/builtin/rnaFold/FornaView';
 import useRnaFold, { countPairs, MAX_INTERACTIVE_NT } from '../plugins/builtin/rnaFold/useRnaFold';
 import { detectMsaMoleculeType, parseFastaRecords } from '../msa/msaAnalysis';
+import { convertFastaThymineToUracil } from '../sequenceShortcuts';
 import { T, useTranslation } from '@/i18n';
 
 const EMPTY_ARRAY = [];
@@ -342,9 +343,23 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
               </div>
             )}
             <div className="flex min-h-0 flex-1 flex-col">
-              <Label htmlFor="new-file-input" className="text-xs text-muted-foreground">
-                {isMsa ? <T>{'Sequence or FASTA'}</T> : <T>{'Sequence (FASTA or plain text)'}</T>}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="new-file-input" className="text-xs text-muted-foreground">
+                  {isMsa ? <T>{'Sequence or FASTA'}</T> : <T>{'Sequence (FASTA or plain text)'}</T>}
+                </Label>
+                {!isMsa && isRna && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    disabled={!parsed.includes('T')}
+                    onClick={() => setRaw(convertFastaThymineToUracil(raw))}
+                  >
+                    T → U
+                  </Button>
+                )}
+              </div>
               <textarea
                 id="new-file-input"
                 value={raw}
