@@ -1,7 +1,7 @@
-//! Smith–Waterman local alignment of a read against the project sequence,
-//! plus an NCBI blastn engine (`blastn`) the caller can select instead —
-//! SW returns one primary block (plus at most one flank), while blastn
-//! chains any number of colinear HSPs and handles multi-hit reads.
+//! Three read aligners: the default SnapGene-style seed-chain/local-SW hybrid,
+//! an NCBI blastn engine (`blastn`), and the original Smith–Waterman local
+//! aligner. The hybrid and blastn handle multi-block reads; SW returns one
+//! primary block plus at most one flank.
 //!
 //! SW scoring: match +2, mismatch −1, affine gaps (Gotoh): open −5, extend
 //! −1. An extra gap run costs more than the +3 swing of one spurious match,
@@ -12,6 +12,7 @@
 //! into non-wrapping segments at the origin.
 
 pub mod blastn;
+mod snapgene;
 
 use crate::models::{
     AlignDeletion, AlignInsertion, AlignInsertionDetail, AlignMismatch, AlignSegment, Alignment,
@@ -1058,21 +1059,22 @@ pub fn align_read(template: &str, read: &str, circular: bool) -> Option<Alignmen
     align_read_checked(template, read, circular).ok()
 }
 
-/// Alignment algorithm selectable by the user. `BlastN` is the BLAST engine
-/// ported from GenePad's blast module (modelled on the NCBI blastn
-/// algorithm); `SmithWaterman` is the original local aligner.
+/// Alignment algorithm selectable by the user. `SnapGene` chains exact seeds
+/// and applies local Smith–Waterman refinement; `BlastN` is the BLAST engine
+/// ported from GenePad; `SmithWaterman` is the original local aligner.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AlignAlgorithm {
-    SmithWaterman,
     #[default]
+    SnapGene,
+    SmithWaterman,
     BlastN,
 }
 
 impl AlignAlgorithm {
-    /// Parse the wire/UI spelling ("smith-waterman" | "blast"); accepts the
-    /// aliases "sw" and "blastn".
+    /// Parse the wire/UI spelling; accepts "hybrid", "sw" and "blastn" aliases.
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
+            "snapgene" | "hybrid" | "seed-and-extend" => Some(Self::SnapGene),
             "smith-waterman" | "sw" => Some(Self::SmithWaterman),
             "blast" | "blastn" => Some(Self::BlastN),
             _ => None,
@@ -1081,6 +1083,7 @@ impl AlignAlgorithm {
 
     pub fn as_str(&self) -> &'static str {
         match self {
+            Self::SnapGene => "snapgene",
             Self::SmithWaterman => "smith-waterman",
             Self::BlastN => "blast",
         }
@@ -1095,6 +1098,7 @@ pub fn align_read_checked_with(
     algorithm: AlignAlgorithm,
 ) -> Result<Alignment, AlignReject> {
     let mut alignment = match algorithm {
+        AlignAlgorithm::SnapGene => snapgene::align_read(template, read, circular),
         AlignAlgorithm::SmithWaterman => align_read_checked(template, read, circular),
         AlignAlgorithm::BlastN => blast_align_read(template, read, circular),
     }?;
@@ -1512,6 +1516,8 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
     }
     let circular = p.topology == "circular";
     let template = p.sequence.clone();
+    let hybrid = (algorithm == AlignAlgorithm::SnapGene)
+        .then(|| snapgene::SnapGeneAligner::new(&template, circular));
     for aln in &mut p.alignments {
         if aln.seq.is_empty() {
             continue;
@@ -1527,7 +1533,12 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
         } else {
             aln.seq.clone()
         };
-        let Ok(mut fresh) = align_read_checked_with(&template, &raw, circular, algorithm) else {
+        let result = if let Some(aligner) = &hybrid {
+            aligner.align(&raw)
+        } else {
+            align_read_checked_with(&template, &raw, circular, algorithm)
+        };
+        let Ok(mut fresh) = result else {
             continue;
         };
         fresh.id = aln.id.clone();
@@ -2140,6 +2151,7 @@ mod tests {
 
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
             let raw = match algo {
+                AlignAlgorithm::SnapGene => snapgene::align_read(&t, &read, false),
                 AlignAlgorithm::BlastN => blast_align_read_raw(&t, &read, false),
                 AlignAlgorithm::SmithWaterman => align_read_checked_raw(&t, &read, false),
             }

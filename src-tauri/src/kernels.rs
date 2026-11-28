@@ -1377,8 +1377,8 @@ pub(crate) fn alignment_reject_message(r: libregene_core::align::AlignReject) ->
     }
 }
 
-/// Resolve the user-selectable alignment algorithm ("smith-waterman" |
-/// "blast"); unknown or missing values fall back to the default.
+/// Resolve the user-selectable alignment algorithm; unknown or missing values
+/// fall back to the SnapGene-style hybrid.
 pub(crate) fn parse_align_algorithm(s: Option<&str>) -> libregene_core::align::AlignAlgorithm {
     s.and_then(libregene_core::align::AlignAlgorithm::parse)
         .unwrap_or_default()

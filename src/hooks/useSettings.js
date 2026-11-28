@@ -270,10 +270,10 @@ export default function useSettings() {
   const [primerSeedLength, setPrimerSeedLength] = useState(10);
   const [alignmentAlgorithm, setAlignmentAlgorithm] = useState(() => {
     const v = localStorage.getItem('alignmentAlgorithm');
-    return v === 'smith-waterman' ? 'smith-waterman' : 'blast';
+    return ['snapgene', 'smith-waterman', 'blast'].includes(v) ? v : 'snapgene';
   });
   const onAlignmentAlgorithmChange = useCallback((next) => {
-    if (next !== 'blast' && next !== 'smith-waterman') return;
+    if (!['snapgene', 'blast', 'smith-waterman'].includes(next)) return;
     setAlignmentAlgorithm(next);
     try {
       localStorage.setItem('alignmentAlgorithm', next);

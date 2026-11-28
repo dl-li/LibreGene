@@ -489,8 +489,12 @@ fn algorithm_parse_and_defaults() {
         AlignAlgorithm::parse("SW"),
         Some(AlignAlgorithm::SmithWaterman)
     );
+    assert_eq!(
+        AlignAlgorithm::parse("snapgene"),
+        Some(AlignAlgorithm::SnapGene)
+    );
     assert_eq!(AlignAlgorithm::parse("nonsense"), None);
-    assert_eq!(AlignAlgorithm::default(), AlignAlgorithm::BlastN);
+    assert_eq!(AlignAlgorithm::default(), AlignAlgorithm::SnapGene);
 }
 
 #[test]
@@ -501,7 +505,11 @@ fn align_read_with_selects_engine() {
     let t = String::from_utf8(template).unwrap();
     let r = String::from_utf8(read).unwrap();
 
-    for algorithm in [AlignAlgorithm::SmithWaterman, AlignAlgorithm::BlastN] {
+    for algorithm in [
+        AlignAlgorithm::SnapGene,
+        AlignAlgorithm::SmithWaterman,
+        AlignAlgorithm::BlastN,
+    ] {
         let aln = align_read_with(&t, &r, false, algorithm).unwrap();
         assert_eq!(aln.strand, "+");
         assert_eq!(aln.segments[0].start, 300);

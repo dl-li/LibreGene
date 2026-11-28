@@ -775,9 +775,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// Give exactly one of `path` (PREFERRED: .gbk/.gb/.genbank, .dna/.rna/.prot,
     /// .gpt, .fa/.fasta, .ab1 — for .ab1 the basecalled sequence is used), `seq`
     /// (short hand-authored reads only) or `hash` (a workspace hash, sequence only
-    /// — see list_workspace). `algorithm`: "blast" (default; chains any
-    /// number of colinear segments, so split/multi-hit reads align in full) or
-    /// "smith-waterman" (single local block plus at most one flank).
+    /// — see list_workspace). `algorithm`: "snapgene" (default; fast seed-chain
+    /// plus local SW refinement for large indels and circular reads), "blast",
+    /// or "smith-waterman" (single local block plus at most one flank).
     ///
     /// `region` or `featureId` (+`flank`) focus the response on a window: the detail
     /// lists are filtered to it, `window` reports the in-window counts, and

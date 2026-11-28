@@ -365,8 +365,8 @@ pub(crate) struct AddAlignmentRequest {
     /// Extra template bp on each side of the focus window (default 0; clamped
     /// at the sequence ends).
     pub(crate) flank: Option<i64>,
-    /// "blast" (default; chains any number of colinear segments) or
-    /// "smith-waterman" (single local block plus at most one flank).
+    /// "snapgene" (default; seed-chain plus local SW refinement), "blast",
+    /// or "smith-waterman" (single local block plus at most one flank).
     pub(crate) algorithm: Option<String>,
 }
 

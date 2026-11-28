@@ -181,7 +181,7 @@ export default function SettingsPage({
   onMaxEnzymeSitesChange,
   primerSeedLength,
   setPrimerSeedLength,
-  alignmentAlgorithm = 'blast',
+  alignmentAlgorithm = 'snapgene',
   onAlignmentAlgorithmChange,
   tmParams,
   setTmParams,
@@ -705,7 +705,7 @@ export default function SettingsPage({
               <div className="divide-y divide-border/60">
                 <SettingRow
                   label="Algorithm"
-                  hint="BLAST supports split and multi-hit reads; Smith-Waterman returns one local alignment"
+                  hint="Seed chaining with local Smith-Waterman refinement handles large indels and circular reads; BLAST and Smith-Waterman are also available"
                 >
                   <Select
                     value={alignmentAlgorithm}
@@ -715,6 +715,9 @@ export default function SettingsPage({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="snapgene">
+                        <T>{'Seed-and-Extend (Recommended)'}</T>
+                      </SelectItem>
                       <SelectItem value="blast">
                         <T>{'BLAST'}</T>
                       </SelectItem>
