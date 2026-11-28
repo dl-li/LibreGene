@@ -3150,6 +3150,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               currentSelColor={currentSelColor}
               selectionTm={selectionTm}
               seqUnit={seqUnit}
+              seqLength={cleanSeq.length}
               isDna={isDna}
               rowOf={rowOf}
               colOfAbs={colOfAbs}

@@ -7,6 +7,8 @@ import {
   measureWidth,
   amplimerGreen,
   complement,
+  rangeLen,
+  rangeLocString1based,
 } from '../../editorConstants';
 
 // Read-only selection-state render layers. Each is React.memo'd and takes
@@ -364,7 +366,7 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
   );
 });
 
-// Selection length (+ Tm while dragging) badge following the cursor column
+// Selection location and length (+ Tm while dragging) following the cursor column
 export const SelectionInfoLayer = React.memo(function SelectionInfoLayer({
   isDragging,
   hasSelection,
@@ -375,6 +377,7 @@ export const SelectionInfoLayer = React.memo(function SelectionInfoLayer({
   currentSelColor,
   selectionTm,
   seqUnit,
+  seqLength,
   isDna,
   rowOf,
   colOfAbs,
@@ -385,7 +388,8 @@ export const SelectionInfoLayer = React.memo(function SelectionInfoLayer({
 }) {
   if (!isDragging || !hasSelection || cursorIndex === null) return null;
   if (selectionMode !== 'text') return null;
-  const len = selEnd - selStart + 1;
+  const len = rangeLen(selStart, selEnd, seqLength);
+  const locationLabel = rangeLocString1based(selStart, selEnd, seqLength);
   const tm = selectionTm;
   const showTm = tm !== null && tm >= 40 && tm <= 75;
   const row = rowOf(cursorIndex);
@@ -397,8 +401,25 @@ export const SelectionInfoLayer = React.memo(function SelectionInfoLayer({
   let label = `${len} ${seqUnit}`;
   if (isDna && showTm) label += `, ${Math.round(tm)}°C`;
   const tw = measureWidth(label, fontStr);
+  const locationWidth = measureWidth(locationLabel, fontStr);
   return (
     <g style={{ pointerEvents: 'none' }}>
+      <text
+        dominantBaseline="text-after-edge"
+        x={x - 8 - locationWidth}
+        y={botY - 14}
+        fontFamily={monoFont}
+        fontSize={fontSize}
+        fontWeight="600"
+        fill={currentSelColor}
+        stroke={bgColor}
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+        paintOrder="stroke"
+        style={{ userSelect: 'none', whiteSpace: 'nowrap' }}
+      >
+        {locationLabel}
+      </text>
       <text
         dominantBaseline="text-after-edge"
         x={x - 8 - tw}
