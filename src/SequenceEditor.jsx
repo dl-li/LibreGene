@@ -1869,6 +1869,16 @@ const SequenceEditor = React.memo(function SequenceEditor({
         }
       }
 
+      // --- Ctrl/Cmd+A: Select the whole sequence ---
+      if ((e.ctrlKey || e.metaKey) && commandKey === 'a') {
+        if (cleanSeq.length > 0) {
+          e.preventDefault();
+          featureSelRef.current = null;
+          selectTextRange(0, cleanSeq.length - 1);
+        }
+        return;
+      }
+
       // --- Ctrl/Cmd+C: Copy ---
       if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
         if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
@@ -1963,6 +1973,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     onPrimerDeleteRequest,
     features,
     copySelection,
+    selectTextRange,
     translationSel,
     hasTranslationSelection,
     translationBaseRange,
