@@ -313,9 +313,14 @@ export default function EditorNavMenu({
     [onSearchOpenChange],
   );
 
+  const focusSearchInput = useCallback(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
   useEffect(() => {
-    if (searchOpen) inputRef.current?.focus();
-  }, [searchOpen]);
+    if (searchOpen) focusSearchInput();
+  }, [searchOpen, focusSearchInput]);
 
   // Close the search bar with Esc even when focus has left the input.
   useEffect(() => {
@@ -332,11 +337,14 @@ export default function EditorNavMenu({
 
   useEffect(() => {
     if (!openSearchRef) return;
-    openSearchRef.current = () => setSearchVisibility(true);
+    openSearchRef.current = () => {
+      setSearchVisibility(true);
+      focusSearchInput();
+    };
     return () => {
       openSearchRef.current = null;
     };
-  }, [openSearchRef, setSearchVisibility]);
+  }, [openSearchRef, setSearchVisibility, focusSearchInput]);
 
   const toggleSearch = useCallback(() => {
     setSearchVisibility(!searchOpen);
