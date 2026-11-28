@@ -1716,7 +1716,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
         e.target?.closest?.('[data-editor-search]') &&
         (e.ctrlKey || e.metaKey) &&
         (commandKey === 'r' || commandKey === 't');
-      if ((tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) && !isSearchCommand)
+      if (
+        (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) &&
+        !isSearchCommand
+      )
         return;
 
       // --- Escape: cancel primer design pick mode ---

@@ -49,10 +49,7 @@ describe('SelectionLengthBadge', () => {
         translationSel={{ featureId: 'cds', startCodon: 1, endCodon: 0 }}
         cdsFeatureData={{
           cds: {
-            trans: [
-              { bases: [0, 1, 2] },
-              { bases: [7, 8, 9] },
-            ],
+            trans: [{ bases: [0, 1, 2] }, { bases: [7, 8, 9] }],
           },
         }}
       />,
