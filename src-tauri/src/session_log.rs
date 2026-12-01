@@ -356,6 +356,10 @@ impl SessionEditLogStore {
         self.projects.retain(|id, _| project_ids.contains(id));
     }
 
+    pub fn remove_project(&mut self, project_id: &str) {
+        self.projects.remove(project_id);
+    }
+
     pub fn record(
         &mut self,
         project_id: &str,
@@ -586,6 +590,14 @@ pub(crate) async fn record_project_change<R: Runtime>(
     if log.record(project_id, after, origin).is_some() {
         emit_history(app_handle, &log, project_id);
     }
+}
+
+pub(crate) async fn remove_project<R: Runtime>(app_handle: &AppHandle<R>, project_id: &str) {
+    let Some(state) = app_handle.try_state::<crate::AppState>() else {
+        return;
+    };
+    let mut log = state.session_edit_log.write().await;
+    log.remove_project(project_id);
 }
 
 pub(crate) async fn sync_projects<R: Runtime>(
@@ -866,5 +878,17 @@ mod history_cursor_tests {
             .unwrap();
         assert!(!store.can_redo("p"));
         assert_eq!(store.entries("p").len(), 2);
+    }
+
+    #[test]
+    fn closing_a_project_drops_only_its_own_history() {
+        let mut store = SessionEditLogStore::default();
+        store.register("closed", &project("AAAA"), false);
+        store.register("open", &project("CCCC"), false);
+
+        store.remove_project("closed");
+
+        assert!(!store.projects.contains_key("closed"));
+        assert!(store.projects.contains_key("open"));
     }
 }

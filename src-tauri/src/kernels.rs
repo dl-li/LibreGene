@@ -15,8 +15,8 @@ use libregene_core::primer;
 use libregene_core::project::ProjectManager;
 
 use crate::payload::{
-    broadcast_project_arcs, broadcast_project_change_arcs,
-    broadcast_project_change_arcs_excluding_source, feature_mutation_response, filter_project,
+    broadcast_project_change_arcs, broadcast_project_change_arcs_excluding_source,
+    broadcast_project_list_arcs, feature_mutation_response, filter_project,
     filter_project_without_enzymes, prune_orphan_bindings, sidebar_project_list,
     with_mutation_meta, with_projects_list, MutationField, ProjectParams,
 };
@@ -786,7 +786,8 @@ pub(crate) async fn do_delete_project<R: Runtime>(
             }
             // Workspace fragments extracted from this project die with it.
             crate::mcp::remove_fragments_of(workspace, &id).await;
-            broadcast_project_arcs(app_handle, pm, agent_tabs, source).await;
+            crate::session_log::remove_project(app_handle, &id).await;
+            broadcast_project_list_arcs(app_handle, pm, agent_tabs, source).await;
             Ok(serde_json::json!({"status": "ok"}))
         }
         Outcome::Dirty => Ok(serde_json::json!({

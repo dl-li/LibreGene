@@ -337,6 +337,24 @@ pub(crate) async fn broadcast_project_arcs<R: Runtime>(
     broadcast_project_arcs_impl(app_handle, pm, agent_tabs, None, source, false).await;
 }
 
+/// Closing a project only changes the sidebar; every remaining workspace is
+/// already mounted, so avoid serializing all remaining project data.
+pub(crate) async fn broadcast_project_list_arcs<R: Runtime>(
+    app_handle: &AppHandle<R>,
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    source: Option<&str>,
+) {
+    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
+    let payload = serde_json::json!({
+        "projects": projects,
+        "activeId": active_id,
+        "source": source,
+        "changedProjectId": null,
+    });
+    let _ = app_handle.emit("project-update", payload);
+}
+
 /// Mutation synchronization: project summaries stay complete, but only the
 /// changed project's sequence and derived data cross the IPC boundary.
 pub(crate) async fn broadcast_project_change_arcs<R: Runtime>(
