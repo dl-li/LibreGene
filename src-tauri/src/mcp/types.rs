@@ -52,8 +52,8 @@ pub(crate) struct RegionRequest {
     pub(crate) compact: Option<bool>,
     /// Also return the human-readable digest as `text` (default false).
     pub(crate) include_text: Option<bool>,
-    /// Also emit the per-read ALIGNMENT VIEW column block (template / match
-    /// mask / read rows) in `text`; implies includeText. Structured alignment
+    /// Also emit the per-alignment ALIGNMENT VIEW column block (template / match
+    /// mask / query rows) in `text`; implies includeText. Structured alignment
     /// differences are always included. The block is capped: a window whose
     /// covered columns exceed 500 bp gets an omission note instead of rows.
     pub(crate) show_alignment_columns: Option<bool>,
@@ -136,7 +136,7 @@ pub(crate) struct SaveFileRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EditSequenceRequest {
-    /// Required: the project to edit (must be bound as your agent tab).
+    /// Required: the project to edit; the call locks it for agent access.
     pub(crate) project_id: String,
     /// First base of the replaced range, 1-based inclusive. Ranges must not
     /// wrap; a pure insertion before base N is start=N, end=N-1.
@@ -282,7 +282,7 @@ pub(crate) struct FeatureOperation {
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateFeaturesRequest {
-    /// Required: the project to modify (must be bound as your agent tab).
+    /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
     /// 1–256 create/update/delete operations. All succeed or none is applied.
     pub(crate) operations: Vec<FeatureOperation>,
@@ -293,7 +293,7 @@ pub(crate) struct UpdateFeaturesRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AddPrimerRequest {
-    /// Required: the project to modify (must be bound as your agent tab).
+    /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
     /// Unique in the project's primer AND feature namespace.
     pub(crate) name: String,
@@ -312,8 +312,8 @@ pub(crate) struct AddPrimerRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AddToWorkspaceRequest {
-    /// Required: the project to extract from (see list_workspace). Read-only —
-    /// the project does NOT need to be bound as your agent tab.
+    /// Required: the project to extract from (see list_workspace). This does not
+    /// modify the project's sequence or annotations.
     pub(crate) project_id: String,
     /// Selector: add this feature's sequence (segments joined 5'→3',
     /// reverse-complemented for a minus-strand DNA feature).
@@ -337,11 +337,11 @@ pub(crate) struct AddToWorkspaceRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AddAlignmentRequest {
-    /// Required: the project to modify (must be bound as your agent tab).
+    /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
     /// Name for the new alignment.
     pub(crate) name: String,
-    /// Read sequence as plain text — accepts a short hand-authored sequence
+    /// Query sequence as plain text — accepts a short hand-authored sequence
     /// only; prefer `path` or a workspace `hash`. (Legacy alias: `bases`.)
     #[serde(alias = "bases")]
     pub(crate) seq: Option<String>,

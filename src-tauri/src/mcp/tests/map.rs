@@ -10,7 +10,7 @@ fn map_project() -> ProjectData {
 }
 
 #[tokio::test]
-async fn render_map_returns_inline_jpg_rejects_svg_and_relocks_agent_tab() {
+async fn render_map_returns_inline_jpg_rejects_svg_and_relocks_project() {
     let server = handler_with_project(map_project()).await;
     server
         .agent_tabs
@@ -133,8 +133,8 @@ async fn render_map_linear_can_hide_feature_labels() {
 }
 
 #[tokio::test]
-async fn render_map_is_read_only_for_user_projects() {
-    let server = handler_with_unbound_project(map_project()).await;
+async fn render_map_locks_user_project_without_modifying_data() {
+    let server = handler_with_user_project(map_project()).await;
     let out = server
         .render_map(Parameters(RenderMapRequest {
             project_id: "feat".to_string(),
@@ -152,7 +152,7 @@ async fn render_map_is_read_only_for_user_projects() {
         .unwrap();
     assert!(bytes.starts_with(&[0xff, 0xd8, 0xff]));
     assert!(bytes.ends_with(&[0xff, 0xd9]));
-    assert!(!server.agent_tabs.read().await.contains_key("feat"));
+    assert!(server.agent_tabs.read().await["feat"].locked);
 }
 
 #[tokio::test]

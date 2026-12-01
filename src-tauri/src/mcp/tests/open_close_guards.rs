@@ -27,9 +27,9 @@ fn project_id_is_required_on_project_tools() {
 }
 
 #[tokio::test]
-async fn mutating_tools_require_agent_tab() {
-    let server = handler_with_unbound_project(edit_test_project()).await;
-    let err = server
+async fn project_tools_lock_and_modify_user_opened_projects_directly() {
+    let server = handler_with_user_project(edit_test_project()).await;
+    let edited = server
         .edit_sequence(Parameters(EditSequenceRequest {
             project_id: "edit_test".to_string(),
             start: 1,
@@ -38,12 +38,12 @@ async fn mutating_tools_require_agent_tab() {
             ..Default::default()
         }))
         .await
-        .err()
-        .expect("expected agent-tab gate error");
-    assert!(err.message.contains("not bound"), "{err}");
-    assert!(err.message.contains("open_project"), "{err}");
-    assert!(err.message.contains("cp"), "{err}");
-    let err = server
+        .unwrap()
+        .0;
+    assert_eq!(edited["ok"], true, "{edited}");
+    assert!(server.agent_tabs.read().await["edit_test"].locked);
+
+    let updated = server
         .update_features(Parameters(UpdateFeaturesRequest {
             project_id: "edit_test".to_string(),
             operations: vec![FeatureOperation {
@@ -61,10 +61,10 @@ async fn mutating_tools_require_agent_tab() {
             include_text: None,
         }))
         .await
-        .err()
-        .expect("expected agent-tab gate error");
-    assert!(err.message.contains("not bound"), "{err}");
-    // Read-only tools stay usable without an agent tab.
+        .unwrap()
+        .0;
+    assert_eq!(updated["ok"], true, "{updated}");
+
     server
         .read_sequence(Parameters(SequenceRequest {
             project_id: "edit_test".to_string(),
@@ -77,7 +77,24 @@ async fn mutating_tools_require_agent_tab() {
 }
 
 #[tokio::test]
-async fn tool_call_relocks_unlocked_agent_tab() {
+async fn unknown_project_does_not_create_a_lock() {
+    let server = handler_with_user_project(edit_test_project()).await;
+    let err = server
+        .read_sequence(Parameters(SequenceRequest {
+            project_id: "missing".to_string(),
+            start: Some(1),
+            end: Some(10),
+            ..Default::default()
+        }))
+        .await
+        .err()
+        .expect("unknown project must fail");
+    assert!(err.message.contains("Project not found"), "{err}");
+    assert!(server.agent_tabs.read().await.is_empty());
+}
+
+#[tokio::test]
+async fn tool_call_relocks_unlocked_project() {
     let app = mock_builder()
         .build(mock_context(noop_assets()))
         .expect("mock app builds");
@@ -111,7 +128,7 @@ async fn tool_call_relocks_unlocked_agent_tab() {
 }
 
 #[tokio::test]
-async fn open_project_binds_fresh_file_as_agent_tab() {
+async fn open_project_loads_and_locks_fresh_file() {
     let (dir, path) = write_temp_gbk("open", "fresh.gbk");
     let server = test_handler();
     let out = server
@@ -133,7 +150,7 @@ async fn open_project_binds_fresh_file_as_agent_tab() {
     }
     assert!(
         server.agent_tabs.read().await[&id].locked,
-        "fresh open binds a locked agent tab"
+        "fresh open locks the project for agent access"
     );
     // The bound project accepts mutations.
     let out = server
@@ -151,7 +168,7 @@ async fn open_project_binds_fresh_file_as_agent_tab() {
 }
 
 #[tokio::test]
-async fn open_project_reuses_existing_agent_tab() {
+async fn open_project_reuses_and_locks_existing_project() {
     // handler_with_project pre-loads AND pre-binds the project; the id
     // doubles as the "path" key here.
     let server = handler_with_project(edit_test_project()).await;
@@ -168,25 +185,25 @@ async fn open_project_reuses_existing_agent_tab() {
 }
 
 #[tokio::test]
-async fn open_project_rejects_user_opened_project() {
-    // Loaded but not bound = opened by the user; open_project refuses and
-    // points at the bash-cp-copy workflow.
-    let server = handler_with_unbound_project(edit_test_project()).await;
-    let err = server
+async fn open_project_reuses_and_locks_user_opened_project() {
+    let server = handler_with_user_project(edit_test_project()).await;
+    let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: "edit_test".to_string(),
         }))
         .await
-        .err()
-        .expect("expected refusal for a user-opened project");
-    assert!(err.message.contains("cp"), "{err}");
-    assert!(err.message.contains("open_project"), "{err}");
+        .unwrap()
+        .0;
+    assert_eq!(out["ok"], true, "{out}");
+    assert_eq!(out["reused"], true, "{out}");
+    assert_eq!(out["locked"], true, "{out}");
+    assert!(server.agent_tabs.read().await["edit_test"].locked);
 }
 
 #[tokio::test]
 async fn open_project_binds_path_with_parens_and_spaces() {
-    // Agent tabs are keyed by the raw project id (= path), so paths with
-    // parens/spaces bind without sanitization.
+    // Project locks are keyed by the raw project id (= path), so paths with
+    // parens/spaces work without sanitization.
     let (dir, path) = write_temp_gbk("open-parens", "my project (v2).gbk");
     let server = test_handler();
     let out = server

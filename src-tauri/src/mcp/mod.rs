@@ -25,8 +25,8 @@
 //! - `warnings` / `notes` — arrays of strings flagging something possibly
 //!   wrong / informing, present only when non-empty.
 //! - Only "the request cannot be executed at all" failures (unknown project,
-//!   project not bound as an agent tab, DNA-only tool on another molecule
-//!   type, internal errors) are MCP protocol errors instead.
+//!   DNA-only tool on another molecule type, internal errors) are MCP protocol
+//!   errors instead.
 //! - `convert_sequence` is a batch tool: its top-level `ok` means at least one
 //!   item succeeded, and each item in `results[]` is its own mini-envelope
 //!   whose `sequenceHash`/`revCompHash` hash the item's OUTPUT sequence
@@ -83,7 +83,7 @@ use rmcp::{
     handler::server::wrapper::{Json, Parameters},
     tool, tool_handler, tool_router, ErrorData, ServerHandler,
 };
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Runtime};
 use tokio::sync::RwLock;
 
 use libregene_core::digest::{project_digest, DigestOptions};
@@ -150,15 +150,23 @@ impl<R: Runtime> LibreGeneMcp<R> {
         }
     }
 
-    /// Resolving a project also re-locks any agent tab bound to it — the user
-    /// may unlock the tab, but the next tool call on the project locks it
-    /// again.
+    /// Resolving any existing project locks it for agent access, including a
+    /// project originally opened by the user.
     async fn resolve_project_id(&self, project_id: String) -> Result<String, ErrorData> {
+        {
+            let pm = self.pm.read().await;
+            if pm.get_project_by_id(&project_id).is_none() {
+                return Err(ErrorData::invalid_params(
+                    format!("Project not found: {}", project_id),
+                    None,
+                ));
+            }
+        }
         crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, &project_id).await;
         Ok(project_id)
     }
 
-    /// Clone the project's data out of the lock (and re-lock its agent tab).
+    /// Clone the project's data out of the lock and lock it for agent access.
     async fn resolve_project(
         &self,
         project_id: String,
@@ -199,86 +207,29 @@ impl<R: Runtime> LibreGeneMcp<R> {
         Ok((project_id, project))
     }
 
-    /// Mutating tools may only operate on projects bound as MCP agent tabs,
-    /// so the user's own projects stay untouched. Read-only tools are
-    /// unrestricted; `open_project` performs the binding.
-    async fn require_agent_tab(&self, project_id: &str) -> Result<(), ErrorData> {
-        let at = self.agent_tabs.read().await;
-        if at.contains_key(project_id) {
-            return Ok(());
-        }
-        Err(ErrorData::invalid_params(
-            format!(
-                "Project '{}' is not bound as an MCP agent tab (it was opened by the user, not via MCP open_project). Mutating tools refuse to operate on projects the user opened — copy the file (e.g. bash `cp`) to a new path and open_project the copy.",
-                project_id
-            ),
-            None,
-        ))
-    }
-
-    /// Reuse the agent tab binding of an already-loaded project (re-locking
-    /// it), or reject when the project is loaded but NOT bound — that means
-    /// the user opened it, and their projects stay under user control.
-    /// Shared by open_project's fast path and the lost-race path after its
-    /// atomic check-and-load.
-    async fn reuse_agent_tab_or_reject(
-        &self,
-        id: &str,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        // Emit agent-tab-lock only on an unlocked → locked transition
-        // (same semantics as lock_agent_tab_for_project).
-        enum Reuse {
-            Relocked,
-            AlreadyLocked,
-            NotBound,
-        }
-        let reuse = {
-            let mut at = self.agent_tabs.write().await;
-            match at.get_mut(id) {
-                Some(meta) if meta.locked => Reuse::AlreadyLocked,
-                Some(meta) => {
-                    meta.locked = true;
-                    Reuse::Relocked
-                }
-                None => Reuse::NotBound,
-            }
+    /// Reuse and lock any already-loaded project, regardless of whether it was
+    /// opened by the user or through MCP.
+    async fn reuse_open_project(&self, id: &str) -> Result<Json<serde_json::Value>, ErrorData> {
+        crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, id).await;
+        let mut v = serde_json::json!({
+            "ok": true,
+            "message": format!("Project '{}' is already open and locked for agent access", id),
+            "projectId": id,
+            "locked": true,
+            "reused": true,
+        });
+        let unit = {
+            let pm = self.pm.read().await;
+            pm.get_project_by_id(id)
+                .map(|p| support::unit_for(&p.molecule_type))
         };
-        match reuse {
-            Reuse::Relocked | Reuse::AlreadyLocked => {
-                if matches!(reuse, Reuse::Relocked) {
-                    let _ = self.app_handle.emit(
-                        "agent-tab-lock",
-                        serde_json::json!({ "projectId": id, "locked": true }),
-                    );
-                }
-                let mut v = serde_json::json!({
-                    "ok": true,
-                    "message": format!("Project '{}' is already open and bound as your agent tab (re-locked)", id),
-                    "projectId": id,
-                    "locked": true,
-                    "reused": true,
-                });
-                let unit = {
-                    let pm = self.pm.read().await;
-                    pm.get_project_by_id(id)
-                        .map(|p| support::unit_for(&p.molecule_type))
-                };
-                if let Some(u) = unit {
-                    v["unit"] = serde_json::json!(u);
-                }
-                if let Some(h) = self.project_seq_hashes(id).await {
-                    insert_seq_hashes(&mut v, &h);
-                }
-                Ok(Json(v))
-            }
-            Reuse::NotBound => Err(ErrorData::invalid_params(
-                format!(
-                    "Project '{}' is already open and was NOT opened via MCP open_project (it was opened by the user). To work on a copy, copy the file with bash `cp` to a new path and open_project the copy.",
-                    id
-                ),
-                None,
-            )),
+        if let Some(u) = unit {
+            v["unit"] = serde_json::json!(u);
         }
+        if let Some(h) = self.project_seq_hashes(id).await {
+            insert_seq_hashes(&mut v, &h);
+        }
+        Ok(Json(v))
     }
 
     async fn project_summary(&self, project_id: &str) -> Option<String> {
@@ -329,7 +280,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// circular) or the whole project when `None`. `compact` collapses the
     /// enzyme cut list into a count line (mutation tools use it to keep
     /// the response `text` small). `alignment_columns` additionally emits the
-    /// per-read ALIGNMENT VIEW column block (add_alignment's deliverable);
+    /// per-alignment ALIGNMENT VIEW column block (add_alignment's deliverable);
     /// other callers get the structured ALIGNMENT DIFFS lines only.
     /// Rendered coordinates are 1-based inclusive.
     /// The project is cloned out of the lock and rendered on a blocking
@@ -415,8 +366,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
         self.list_workspace_impl().await
     }
 
-    /// Stage a fragment of a project in the session workspace (read-only on the
-    /// project — it does NOT need to be your agent tab), keeping the annotations
+    /// Stage a fragment of a project in the session workspace (without modifying
+    /// the project), keeping the annotations
     /// that overlap the fragment (features/primers rebased to the fragment
     /// coordinates). Returns {ok, message, projectId, unit, added: [entry],
     /// workspaceCount, sequenceHash, revCompHash}; each `added` entry has the
@@ -462,14 +413,14 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// keeps features by name (case-insensitive substring) or exact ftype;
     /// `maxFeatures` caps the returned array while featureCount reports all matches.
     /// Primers include sequence and binding sites; alignment summaries include
-    /// the saved algorithm, coverage and whole-read difference counts, not read
+    /// the saved algorithm, coverage and full-query difference counts, not query
     /// sequences. Indel counts are base counts, not numbers of indel runs. `includeEnzymes`
     /// defaults to false and controls both the enzymes array and the optional text's
     /// enzyme section. enzymeCount always counts all cutters; featureFilter never
     /// filters enzymes. Use find_restriction_sites for selected enzymes/full geometry.
     ///
     /// `includeText: true` adds the human-readable digest, including translation
-    /// warnings, shared read mismatches and auto-annotated common features. The
+    /// warnings, mismatches shared by multiple alignments and auto-annotated common features. The
     /// optional text is a supplement, not the machine-readable result.
     #[tool]
     async fn get_project_overview(
@@ -491,12 +442,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// cuts and the other cut-geometry fields.
     ///
     /// Each overlapping alignment has structured mismatch/deletion/insertion
-    /// details filtered to the window plus whole-read counts and in-window counts.
+    /// details filtered to the window plus full-query counts and in-window counts.
     /// `includeText: true` adds the human-readable digest. Its enzyme section is
     /// present only with `includeEnzymes: true`; then `compact` selects one count
     /// line (true) or detailed grouped sites (false).
     /// `showAlignmentColumns: true` implies includeText and adds the ALIGNMENT VIEW
-    /// block (template, match mask and read rows, capped at 500 covered bp).
+    /// block (template, match mask and query rows, capped at 500 covered bp).
     #[tool]
     async fn get_region_view(
         &self,
@@ -506,8 +457,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
     }
 
     /// Render the project's plasmid/feature map using the desktop Map view's
-    /// circular/linear geometry, arrows, colors and labels. READ-ONLY; no agent-tab
-    /// binding is required. `view` optionally overrides topology; `includeLabels`
+    /// circular/linear geometry, arrows, colors and labels. READ-ONLY on project
+    /// data. `view` optionally overrides topology; `includeLabels`
     /// defaults to true. Output is ALWAYS JPG; optional `format` accepts "jpg"
     /// (default) or "jpeg". SVG output is not supported.
     ///
@@ -616,18 +567,18 @@ impl<R: Runtime> LibreGeneMcp<R> {
     // Mutations
     // -----------------------------------------------------------------------
 
-    /// Open a sequence file, load it as a project AND bind it as your agent tab in
-    /// one step (the project id IS the file path). This is the entry point for every
-    /// sequence that already exists as a file — do not paste file contents into
-    /// other tools. The bound project stays in the sidebar marked as an agent tab
-    /// and LOCKED against user input; every later tool call on it re-locks it.
+    /// Open a sequence file as a project, or reuse the project when its path is
+    /// already open (the project id IS the file path). This is the entry point for
+    /// every sequence that already exists as a file — do not paste file contents
+    /// into other tools. The project is LOCKED against user input whether it was
+    /// freshly opened or already present; every later project-targeting tool call
+    /// re-locks it. No separate acquisition step or file copy is needed.
     ///
     /// A fresh open returns {ok, message, projectId, unit, locked, text,
-    /// sequenceHash, revCompHash} with `text` = the compact overview digest. A path
-    /// already bound to you is re-locked and returns {..., locked: true, reused:
-    /// true} without `text`. A path the USER opened is refused: copy the file with
-    /// bash `cp` and open the copy. Mutating tools refuse every project that is not
-    /// bound as an agent tab.
+    /// sequenceHash, revCompHash} with `text` = the compact overview digest. An
+    /// already-open path is locked and returns {..., locked: true, reused: true}
+    /// without `text`. Other tools may directly address any project from
+    /// list_workspace; resolving the project applies the same automatic lock.
     #[tool]
     async fn open_project(
         &self,
@@ -698,7 +649,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// the failure carries the authoritative `currentContent` (copy it as
     /// `expectedOld` and retry; there are no other diagnostics).
     ///
-    /// Enzymes, primer sites, translations AND stored read alignments are
+    /// Enzymes, primer sites, translations AND stored alignments are
     /// recomputed, so alignment data read earlier may be superseded.
     /// Returns {ok, message, projectId, unit, oldLength, newLength,
     /// contextBefore?, contextAfter?, removedFeatures, clippedFeatures,
@@ -769,13 +720,15 @@ impl<R: Runtime> LibreGeneMcp<R> {
         self.add_primer_impl(request).await
     }
 
-    /// Align a read against the project template and APPEND it as a new alignment
-    /// (ids aln-1, aln-2, ...; existing alignments are never touched).
+    /// Align a query sequence against the project template and APPEND it as a new
+    /// alignment (ids aln-1, aln-2, ...; existing alignments are never touched).
+    /// Queries may come from any supported sequence source; no particular input
+    /// format or comparison workflow is assumed.
     ///
     /// Give exactly one of `path` (PREFERRED: .gbk/.gb/.genbank, .dna/.rna/.prot,
     /// .gpt, .fa/.fasta, .ab1 — for .ab1 the basecalled sequence is used), `seq`
-    /// (short hand-authored reads only) or `hash` (a workspace hash, sequence only
-    /// — see list_workspace). All alignments use fast seed-chain plus local SW
+    /// (short hand-authored sequences only) or `hash` (a workspace hash, sequence
+    /// only — see list_workspace). All alignments use fast seed-chain plus local SW
     /// refinement. `algorithm` is accepted for backward compatibility; legacy
     /// values migrate to "snapgene" in distribution builds.
     ///
@@ -785,18 +738,18 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// `text` entirely.
     ///
     /// Returns {ok, message, projectId, unit, significant, alignmentId, name,
-    /// identity, strand, algorithm, segmentCount, alignedLength, readLength,
+    /// identity, strand, algorithm, segmentCount, alignedLength, queryLength,
     /// mismatchCount, insertionCount, deletionCount, mismatchDetails, deletionDetails,
     /// insertionDetails, coverage, orientedSequence?, window?,
     /// notes?, alignments, text, sequenceHash, revCompHash}.
     /// `identity` is a 0-1 fraction; `alignedLength` is the covered template span
-    /// while `readLength` is the read's own length; the mismatch/insertion/deletion
-    /// counts describe the WHOLE read and are BASE counts (each indel run
+    /// while `queryLength` is the query's own length; the mismatch/insertion/deletion
+    /// counts describe the WHOLE query and are BASE counts (each indel run
     /// contributes its length, not 1). An insertion sits between bases `position`
-    /// and `position+1`; `orientedSequence` is the full read oriented to the
+    /// and `position+1`; `orientedSequence` is the full query oriented to the
     /// template (rev-comp'd when strand is "-"); every `alignments` entry has the
-    /// same shape, older reads stats-only. No significant hit returns {ok: false,
-    /// significant: false} with the reason (identity < 0.60 or span < 50 bp).
+    /// same shape, with existing alignments stats-only. No significant hit returns
+    /// {ok: false, significant: false} with the reason (identity < 0.60 or span < 50 bp).
     #[tool]
     async fn add_alignment(
         &self,
@@ -943,7 +896,7 @@ pub(crate) fn splice_species_keys(tools: &mut [rmcp::model::Tool]) {
 
 #[tool_handler(
     name = "LibreGene",
-    instructions = "LibreGene is a plasmid editor; you drive the open project like a user. AGENT TABS: open_project loads a sequence file AND binds it as your agent tab in one step (locked against user input; every call on it re-locks it). Mutating tools refuse any project you did not open — if a path is already open but not bound, it belongs to the user: copy the file with bash `cp` to a new path and open the copy. A path already bound to you is reused (locked, reused: true). RESPONSES: every tool returns {ok, message, projectId?, unit?, text?, sequenceHash?, revCompHash?, ...}; ok:false is a domain rejection with the same keys plus diagnostics, while unknown-project / not-an-agent-tab / wrong-molecule-type / internal failures come back as MCP errors. Coordinates are 1-based inclusive everywhere; compare sequenceHash/revCompHash across calls to detect sequence changes. STRUCTURED RESULTS: get_project_overview/get_region_view return arrays/objects by default (features, primers, restriction sites and alignments), and update_features returns only affected features; pass includeText:true only when a human-readable digest is also needed. Feature create/update/delete operations all use update_features as one atomic batch. FEATURE TRANSLATIONS: feature.translation is always computed by LibreGene from current DNA and is authoritative; sourceTranslation is only the imported annotation qualifier for reference, and translation qualifiers are not written to GenBank. OUTPUT FORMATS: writes are intentionally limited to open plaintext formats; SnapGene .dna/.rna/.prot are read-only. NATIVE SAVES: whole-project save_file paths must end in .libregene.gbk (DNA/RNA) or .libregene.gpt (protein); plain .gbk/.gb/.genbank/.gpt remain available for region exports and convert_sequence. FILE-FIRST I/O: whenever a sequence exists as a file (or can be written to one), pass the path — open_project, edit_sequence's replacementPath, add_alignment's path, convert_sequence's inputPath/outputPath, render_map's outputPath, save_file's `region` export — instead of pasting sequence text; plain-text sequence parameters are only for short hand-authored input (primers ~20-60 nt, point mutations, short inserts). read_sequence is for inspecting bases, not for moving sequences between tools. list_workspace's activeId is the project the user is viewing (informational) — avoid it when several agents work in parallel, and prefer one working copy per agent. WORKSPACE: add_to_workspace stages a project fragment (feature / start+end region / enzyme-digest fragment, annotations kept) in an in-memory workspace (fragments are removed when their source project closes; closing the main window removes them all); open projects are implicit members. Sequence-taking tools accept a workspace hash — `hash` (edit_sequence: `replacementHash`) as '<sequenceHash>' or '<sequenceHash>/<revCompHash>' from list_workspace; a swapped pair means the entry's reverse complement (annotations flip with it)."
+    instructions = "LibreGene is a plasmid editor; you drive the open project like a user. PROJECT LOCKING: open_project loads a sequence file or reuses an already-open path (locked, reused: true). Every tool call addressed to a project automatically locks that project against user edits, whether it was opened by the user or through MCP; no separate acquisition step or file copy is required. The user can unlock it, and the next project-targeting call locks it again. RESPONSES: every tool returns {ok, message, projectId?, unit?, text?, sequenceHash?, revCompHash?, ...}; ok:false is a domain rejection with the same keys plus diagnostics, while unknown-project / wrong-molecule-type / internal failures come back as MCP errors. Coordinates are 1-based inclusive everywhere; compare sequenceHash/revCompHash across calls to detect sequence changes. STRUCTURED RESULTS: get_project_overview/get_region_view return arrays/objects by default (features, primers, restriction sites and alignments), and update_features returns only affected features; pass includeText:true only when a human-readable digest is also needed. Feature create/update/delete operations all use update_features as one atomic batch. FEATURE TRANSLATIONS: feature.translation is always computed by LibreGene from current DNA and is authoritative; sourceTranslation is only the imported annotation qualifier for reference, and translation qualifiers are not written to GenBank. OUTPUT FORMATS: writes are intentionally limited to open plaintext formats; SnapGene .dna/.rna/.prot are read-only. NATIVE SAVES: whole-project save_file paths must end in .libregene.gbk (DNA/RNA) or .libregene.gpt (protein); plain .gbk/.gb/.genbank/.gpt remain available for region exports and convert_sequence. FILE-FIRST I/O: whenever a sequence exists as a file (or can be written to one), pass the path — open_project, edit_sequence's replacementPath, add_alignment's path, convert_sequence's inputPath/outputPath, render_map's outputPath, save_file's `region` export — instead of pasting sequence text; plain-text sequence parameters are only for short hand-authored input (primers ~20-60 nt, point mutations, short inserts). read_sequence is for inspecting bases, not for moving sequences between tools. list_workspace's activeId is the project the user is viewing (informational) — avoid selecting it implicitly when several agents work in parallel. WORKSPACE: add_to_workspace stages a project fragment (feature / start+end region / enzyme-digest fragment, annotations kept) in an in-memory workspace (fragments are removed when their source project closes; closing the main window removes them all); open projects are implicit members. Sequence-taking tools accept a workspace hash — `hash` (edit_sequence: `replacementHash`) as '<sequenceHash>' or '<sequenceHash>/<revCompHash>' from list_workspace; a swapped pair means the entry's reverse complement (annotations flip with it)."
 )]
 impl<R: Runtime> ServerHandler for LibreGeneMcp<R> {
     // Tools return Json<serde_json::Value>, so the generated outputSchema has

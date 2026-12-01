@@ -600,7 +600,7 @@ export default function App() {
 
   const activeAgentLocked = !!activeId && agentTabs[activeId] === true;
 
-  // While the active project is a locked agent tab, the workspace stays
+  // While an MCP agent holds the active project's edit lock, the workspace stays
   // interactive (scroll/select/copy all work) and dirty-producing operations
   // are refused instead: ProjectWorkspace guards its own mutation handlers
   // before any optimistic update, and tauriApi rejects dirty-producing
@@ -657,6 +657,7 @@ export default function App() {
     setQuitRequest,
     openExternalPath,
     setAgentTabs,
+    projectsRef,
     handleDroppedPaths,
   });
 
@@ -825,7 +826,7 @@ export default function App() {
       <SidebarProvider open={sidebarHover} style={{ '--sidebar-width': '14rem' }}>
         <div className="relative flex h-screen w-full flex-col overflow-hidden bg-background">
           <TitleBar title={activeTitle} dirty={activeDirty} />
-          {/* Locked agent tab: the bottom nav menu is replaced by a
+          {/* MCP agent edit lock: the bottom nav menu is replaced by a
               teal-outlined control pill (SequenceEditor), which also blocks
               nav-level misoperation. The workspace itself stays interactive —
               scrolling, selecting and copying work; only dirty-producing

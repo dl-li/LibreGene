@@ -395,11 +395,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
             .resolve_project_id(project_id)
             .await
             .map_err(|e| e.message.to_string())?;
-        if apply {
-            self.require_agent_tab(&id)
-                .await
-                .map_err(|e| e.message.to_string())?;
-        }
         let project = {
             let pm = self.pm.read().await;
             pm.get_project_by_id(&id)

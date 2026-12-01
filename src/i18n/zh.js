@@ -493,7 +493,7 @@ export const zh = {
   'No changes match this filter.': '没有符合此筛选条件的更改。',
   'No edits in this session.': '本次会话没有编辑。',
   User: '用户',
-  'Unlock the agent tab to roll back changes': '解锁 Agent 标签页后可回退更改',
+  'Unlock the project to roll back changes': '解锁项目后可回退更改',
   'Rolling back…': '回退中…',
   'Roll back': '回退',
   'Restore the state before this change? This also rolls back {count} newer change(s).':

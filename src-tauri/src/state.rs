@@ -112,21 +112,20 @@ pub(crate) const CONVERT_OUTPUT_EXTS: &[&str] =
 // Application state
 // ---------------------------------------------------------------------------
 
-/// Per-agent-tab metadata. Agent tabs (projects bound by the MCP
-/// `open_project` tool) stay in the main window's sidebar; this map adds
-/// the lock state.
+/// Edit-lock metadata for a project addressed by an MCP agent. The historical
+/// type name refers to a lock registry, not a separate kind of sidebar tab.
 #[derive(Clone)]
 pub struct AgentTabMeta {
     pub locked: bool,
 }
 
-/// Agent-bound projects, keyed by project id.
+/// MCP project edit locks, keyed by project id.
 pub type AgentTabs = Arc<RwLock<HashMap<String, AgentTabMeta>>>;
 
 pub struct AppState {
     pub pm: Arc<RwLock<ProjectManager>>,
-    /// MCP-agent-bound projects, keyed by project id. Never take this lock
-    /// while holding `pm`.
+    /// MCP-controlled project edit locks, keyed by project id. Never take this
+    /// lock while holding `pm`.
     pub agent_tabs: AgentTabs,
     /// Agent-only MCP sequence workspace (in-memory): a fragment is removed
     /// when its source project closes, closing the main window removes them

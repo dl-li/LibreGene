@@ -31,9 +31,9 @@ import type {
 // Detect if running inside Tauri
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-// --- Agent-tab edit lock -----------------------------------------------------
-// While the active project is bound to an MCP agent tab and locked, commands
-// that would dirty the project are refused before reaching the backend
+// --- MCP agent edit lock ------------------------------------------------------
+// While an MCP agent holds the active project's edit lock, commands that would
+// dirty the project are refused before reaching the backend
 // (ProjectWorkspace also guards its own handlers ahead of optimistic UI
 // updates; this is the catch-all for direct callers such as dialogs).
 // Read-only commands, scrolling and selection are never affected.
@@ -455,14 +455,14 @@ export async function deleteProject(id) {
   return tauriInvoke('delete_project', { id });
 }
 
-// --- Agent tabs (MCP-controlled, user-locked) ---
+// --- MCP agent project locks ---
 
-/** Unlock/lock the agent tab bound to the project (the on-screen button). */
+/** Unlock/lock the project for MCP agent access (the on-screen button). */
 export async function setAgentTabLocked(projectId, locked) {
   return tauriInvoke('set_agent_tab_locked', { projectId, locked });
 }
 
-/** Listen for agent-tab lock-state changes (app-wide, payload {projectId, locked}). */
+/** Listen for MCP project lock-state changes (app-wide, payload {projectId, locked}). */
 export function listenAgentTabLock(callback) {
   let closed = false;
   const ready = tauriListen('agent-tab-lock', (event) => {

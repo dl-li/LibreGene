@@ -13,8 +13,8 @@
 /// Cap for `read_sequence` windows — protects LLM context from accidental dumps.
 pub const MAX_READ_BASES: usize = 10_000;
 
-/// Column-view line width (bp per template/read row) and per-read cap: reads
-/// whose covered window exceeds the cap get an omission note instead of rows.
+/// Column-view line width (bp per template/query row) and per-alignment cap:
+/// wider covered windows get an omission note instead of rows.
 const ALIGNMENT_VIEW_LINE: usize = 60;
 const ALIGNMENT_VIEW_MAX_COLS: usize = 500;
 
@@ -39,8 +39,8 @@ pub struct DigestOptions {
     /// The section itself is already compact, so it is independent of
     /// `compact_enzymes`.
     pub include_auto_annotation: bool,
-    /// Region views only: emit the per-read ALIGNMENT VIEW column block
-    /// (template / match mask / read rows). Off by default — the structured
+    /// Region views only: emit the per-alignment ALIGNMENT VIEW column block
+    /// (template / match mask / query rows). Off by default — the structured
     /// ALIGNMENT DIFFS lines carry the coordinates, and the column block is
     /// capped at `ALIGNMENT_VIEW_MAX_COLS` (an over-cap window only gets an
     /// omission note). Callers that want the bases opt in explicitly.

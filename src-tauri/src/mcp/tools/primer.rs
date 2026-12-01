@@ -175,7 +175,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
         request: AddPrimerRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
         let id = self.require_dna_project(request.project_id).await?;
-        self.require_agent_tab(&id).await?;
         let seq_hashes = self.project_seq_hashes(&id).await;
         let primer_id = next_id("primer");
         let name = request.name.clone();

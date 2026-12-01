@@ -98,8 +98,8 @@ function ProjectWorkspace({
   onMyEnzymesChange,
   autoAddPrimers = false,
   onToggleAutoAddPrimers,
-  // True while this project is bound to an MCP agent tab and locked: only
-  // dirty-producing edits are refused; viewing/scrolling/selection stay live.
+  // True while an MCP agent holds this project's edit lock: dirty-producing
+  // edits are refused; viewing/scrolling/selection stay live.
   agentLocked = false,
   // Open a SnapGene history snapshot as a new project (App owns project
   // switching; returns {ok} or {ok: false, error}).

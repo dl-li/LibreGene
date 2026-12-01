@@ -2,7 +2,7 @@
 //! export engine.
 
 use rmcp::{handler::server::wrapper::Json, ErrorData};
-use tauri::{Emitter, Runtime};
+use tauri::Runtime;
 
 use libregene_core::digest::cut_notation;
 use libregene_core::models::{Feature, Primer, ProjectData, Segment};
@@ -398,20 +398,20 @@ impl<R: Runtime> LibreGeneMcp<R> {
             .get_project_by_id(&request.path)
             .is_some()
         {
-            return self.reuse_agent_tab_or_reject(&request.path).await;
+            return self.reuse_open_project(&request.path).await;
         }
         crate::validate_user_path(&request.path, crate::SEQ_EXTS)
             .map_err(|e| ErrorData::invalid_params(format!("invalid path: {}", e), None))?;
         let id = crate::normalize_project_path(&request.path)
             .map_err(|e| ErrorData::invalid_params(format!("invalid path: {}", e), None))?;
-        // Fast path: already loaded → reuse the binding or reject. No load
-        // happens on this path, so there is nothing to race with.
+        // Fast path: already loaded → reuse and lock it. No load happens on
+        // this path, so there is nothing to race with.
         let already_loaded = {
             let pm = self.pm.read().await;
             pm.get_project_by_id(&id).is_some()
         };
         if already_loaded {
-            return self.reuse_agent_tab_or_reject(&id).await;
+            return self.reuse_open_project(&id).await;
         }
         // Parse + recompute off the executor with no locks held (the same
         // pipeline do_open_file runs for the frontend open_file command).
@@ -432,8 +432,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
         // Atomic check-and-load under the pm write lock: the frontend's
         // open_file loads under the same write lock, so whoever takes it
         // first wins — if the user opened this file while we were parsing,
-        // we see "already loaded" here and take the reuse/reject path
-        // instead of clobbering their project and binding it as ours.
+        // we see "already loaded" here and reuse it instead of clobbering the
+        // user's in-memory project.
         let loaded = {
             let mut pm = self.pm.write().await;
             if pm.get_project_by_id(&id).is_some() {
@@ -451,21 +451,13 @@ impl<R: Runtime> LibreGeneMcp<R> {
             }
         };
         if !loaded {
-            return self.reuse_agent_tab_or_reject(&id).await;
+            return self.reuse_open_project(&id).await;
         }
         // The load may have evicted another project; drop its bindings.
         crate::prune_orphan_bindings(&self.pm, &self.agent_tabs, &self.workspace).await;
-        // Bind the freshly opened project as this agent's tab (locked).
-        {
-            let mut at = self.agent_tabs.write().await;
-            at.insert(id.clone(), crate::AgentTabMeta { locked: true });
-        }
-        let _ = self.app_handle.emit(
-            "agent-tab-lock",
-            serde_json::json!({ "projectId": id, "locked": true }),
-        );
-        // A concurrent load between our load and the bind above could have
-        // evicted this project; never leave a binding to a ghost behind.
+        crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, &id).await;
+        // A concurrent load between our load and the lock above could have
+        // evicted this project; never leave a lock to a ghost behind.
         let still_loaded = {
             let pm = self.pm.read().await;
             pm.get_project_by_id(&id).is_some()
@@ -474,7 +466,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             self.agent_tabs.write().await.remove(&id);
             return Err(ErrorData::internal_error(
                 format!(
-                    "Project '{}' was evicted before it could be bound as an agent tab; retry open_project",
+                    "Project '{}' was evicted before it could be locked for agent access; retry open_project",
                     id
                 ),
                 None,
@@ -509,7 +501,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
         request: SaveFileRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
         let (id, project) = self.resolve_project(request.project_id).await?;
-        self.require_agent_tab(&id).await?;
         let seq_hashes =
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
         let fail = |msg: String| -> Json<serde_json::Value> {

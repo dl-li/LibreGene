@@ -302,8 +302,8 @@ pub(crate) fn show_window(window: tauri::WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-/// Set an agent tab's lock state (the unlock/lock button in the UI). The next
-/// MCP tool call on the bound project re-locks it via
+/// Set a project's MCP agent edit lock (the unlock/lock button in the UI). The
+/// next MCP tool call on the project re-locks it via
 /// `lock_agent_tab_for_project`.
 #[tauri::command]
 pub(crate) async fn set_agent_tab_locked(

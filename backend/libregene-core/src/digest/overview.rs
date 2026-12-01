@@ -76,10 +76,10 @@ pub fn project_digest(
     }
     if is_dna {
         out.push_str(
-            "COORDS: 1-based inclusive (features, primers, read ranges); enzyme cuts shown as N^N+1 = between bases N and N+1\n",
+            "COORDS: 1-based inclusive (features, primers, alignment ranges); enzyme cuts shown as N^N+1 = between bases N and N+1\n",
         );
     } else {
-        out.push_str("COORDS: 1-based inclusive (features, read ranges)\n");
+        out.push_str("COORDS: 1-based inclusive (features, alignment ranges)\n");
     }
 
     // Features
@@ -166,7 +166,7 @@ pub fn project_digest(
         out.push_str("PRIMERS (none)\n");
     }
 
-    // Alignments: one line per stored read overlapping the region.
+    // Alignments: one line per stored alignment overlapping the region.
     // Stored alignments always passed the significant-match thresholds.
     let alignments: Vec<&crate::models::Alignment> = project
         .alignments
@@ -179,8 +179,8 @@ pub fn project_digest(
             out.push_str(&alignment_line(a));
             out.push('\n');
         }
-        // Overview only: template positions where ≥2 reads share the same
-        // mismatch — a hint that the template may be outdated.
+        // Overview only: template positions where ≥2 alignments share the same
+        // mismatch — a hint that the template may differ from the queries.
         if region.is_none() {
             let mut counts: BTreeMap<(i64, String, String), usize> = BTreeMap::new();
             for a in &alignments {
@@ -200,11 +200,13 @@ pub fn project_digest(
             if !consensus.is_empty() {
                 let parts: Vec<String> = consensus
                     .iter()
-                    .map(|((pos, tb, rb), n)| format!("{} {}>{} ({} reads)", pos + 1, tb, rb, n))
+                    .map(|((pos, tb, qb), n)| {
+                        format!("{} {}>{} ({} alignments)", pos + 1, tb, qb, n)
+                    })
                     .collect();
                 let _ = writeln!(
                     out,
-                    "SHARED MISMATCHES (positions where ≥2 stored reads carry the same mismatch; may be biological, clonal or template differences): {}",
+                    "SHARED MISMATCHES (positions where ≥2 stored alignments carry the same mismatch; may reflect query, biological or template differences): {}",
                     parts.join(", ")
                 );
             }
@@ -212,7 +214,7 @@ pub fn project_digest(
     }
 
     // Region views only: per-alignment differences inside the window, so an
-    // agent can check whether a site is mutated without eyeballing raw reads.
+    // agent can inspect sequence differences without decoding raw alignments.
     if let Some((s, e)) = region {
         let mut section = String::new();
         for a in &alignments {
@@ -271,9 +273,9 @@ pub fn project_digest(
         out.push_str(&section);
     }
 
-    // Region views only, and only on request: per-read column view (template /
-    // mask / read rows), so an agent can read the actual read bases in a window
-    // without unwinding circular wraps and gap offsets from orientedSequence.
+    // Region views only, and only on request: per-alignment column view
+    // (template / mask / query rows), so an agent can inspect query bases in a
+    // window without unwinding circular wraps and gap offsets from orientedSequence.
     // The structured ALIGNMENT DIFFS lines above carry the coordinates either way.
     if let Some((s, e)) = region.filter(|_| opts.include_alignment_view) {
         let mut view = String::new();
@@ -283,7 +285,7 @@ pub fn project_digest(
         if !view.is_empty() {
             view.insert_str(
                 0,
-                "ALIGNMENT VIEW IN REGION (per-read column view; rows: template / match mask / read; mask: | match, . mismatch, - read gap; insertions and uncovered template listed below; 1-based inclusive):\n",
+                "ALIGNMENT VIEW IN REGION (per-alignment column view; rows: template / match mask / query; mask: | match, . mismatch, - query gap; insertions and uncovered template listed below; 1-based inclusive):\n",
             );
             out.push_str(&view);
         }

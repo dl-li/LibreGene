@@ -403,7 +403,7 @@ async fn hash_inputs_resolve_open_projects_and_fail_cleanly() {
         .0;
     assert_eq!(v["ok"], true, "{v}");
     assert_eq!(v["significant"], true, "{v}");
-    assert_eq!(v["readLength"], 200, "{v}");
+    assert_eq!(v["queryLength"], 200, "{v}");
     assert_eq!(seq.len(), 200);
 
     // Unknown hash → ok:false, not a protocol error.

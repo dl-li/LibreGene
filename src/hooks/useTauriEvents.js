@@ -18,6 +18,7 @@ export default function useTauriEvents({
   setQuitRequest,
   openExternalPath,
   setAgentTabs,
+  projectsRef,
   handleDroppedPaths,
 }) {
   // Main window: load project list + listen for project list updates.
@@ -91,17 +92,15 @@ export default function useTauriEvents({
   useEffect(() => {
     const listener = listenAgentTabLock((payload) => {
       if (payload?.projectId) {
-        // Ignore events for projects no longer in the list — writing them
-        // would leave stale entries until the next project-list merge.
         setAgentTabs((prev) => {
-          if (!(payload.projectId in prev)) return prev;
+          if (!projectsRef.current.some((p) => p.id === payload.projectId)) return prev;
           if (prev[payload.projectId] === !!payload.locked) return prev;
           return { ...prev, [payload.projectId]: !!payload.locked };
         });
       }
     });
     return () => listener.close();
-  }, [setAgentTabs]);
+  }, [setAgentTabs, projectsRef]);
 
   useEffect(() => {
     if (!isTauri) return;

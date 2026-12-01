@@ -33,8 +33,8 @@ export default function useProjects() {
   useEffect(() => {
     orderedProjectsRef.current = orderedProjects;
   }, [orderedProjects]);
-  // Agent tabs live in the main window; their lock state lives in agentTabs.
-  const [agentTabs, setAgentTabs] = useState({}); // { [projectId]: locked }
+  // MCP-controlled project lock state: { [projectId]: locked }.
+  const [agentTabs, setAgentTabs] = useState({});
   const activeIdRef = useRef(null);
   const switchTargetRef = useRef(null);
   // Per-project dirty state reported by workspaces: { [projectId]: bool }

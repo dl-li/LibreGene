@@ -159,8 +159,7 @@ pub(crate) fn feature(id: &str, name: &str, start: i64, end: i64, strand: &str) 
 }
 
 /// Handler whose project manager holds one project (id = name, active).
-/// The project is bound as an MCP agent tab so mutating tools pass the
-/// agent-tab gate.
+/// The project starts locked for agent access.
 pub(crate) async fn handler_with_project(project: ProjectData) -> LibreGeneMcp<MockRuntime> {
     let app = mock_builder()
         .build(mock_context(noop_assets()))
@@ -181,11 +180,9 @@ pub(crate) async fn handler_with_project(project: ProjectData) -> LibreGeneMcp<M
     )
 }
 
-/// Same as handler_with_project but WITHOUT an agent tab — for testing
-/// that mutating tools refuse projects not bound as an agent tab.
-pub(crate) async fn handler_with_unbound_project(
-    project: ProjectData,
-) -> LibreGeneMcp<MockRuntime> {
+/// Same as handler_with_project but initially unlocked, as for a project the
+/// user opened before any MCP tool addressed it.
+pub(crate) async fn handler_with_user_project(project: ProjectData) -> LibreGeneMcp<MockRuntime> {
     let app = mock_builder()
         .build(mock_context(noop_assets()))
         .expect("mock app builds");

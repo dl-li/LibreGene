@@ -48,28 +48,26 @@ pub(crate) async fn resolve_project_id(state: &State<'_, AppState>) -> Result<St
         .ok_or_else(|| "No project loaded".to_string())
 }
 
-/// Lock the agent tab bound to `project_id` and notify the main window.
-/// Called whenever an MCP tool touches the project, so a tab the user
-/// unlocked snaps back to locked as soon as the agent acts again.
-/// Emits only on an unlocked → locked transition.
+/// Mark a project as agent-controlled and locked against user edits. Any MCP
+/// tool that resolves a project calls this, including ordinary user-opened
+/// projects; no separate lock acquisition step is required.
 pub(crate) async fn lock_agent_tab_for_project<R: Runtime>(
     app_handle: &AppHandle<R>,
     agent_tabs: &AgentTabs,
     project_id: &str,
 ) {
     let mut at = agent_tabs.write().await;
-    if let Some(meta) = at.get_mut(project_id) {
-        if !meta.locked {
-            meta.locked = true;
-            let _ = app_handle.emit(
-                "agent-tab-lock",
-                serde_json::json!({
-                    "projectId": project_id,
-                    "locked": true,
-                }),
-            );
-        }
+    if at.get(project_id).is_some_and(|meta| meta.locked) {
+        return;
     }
+    at.insert(project_id.to_string(), crate::AgentTabMeta { locked: true });
+    let _ = app_handle.emit(
+        "agent-tab-lock",
+        serde_json::json!({
+            "projectId": project_id,
+            "locked": true,
+        }),
+    );
 }
 
 /// Tell agent-locked windows where an MCP mutation landed so they can scroll

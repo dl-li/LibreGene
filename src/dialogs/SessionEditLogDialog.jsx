@@ -175,7 +175,7 @@ export default function SessionEditLogDialog({
                           className="shrink-0"
                           disabled={agentLocked || busyId !== null}
                           title={
-                            agentLocked ? t('Unlock the agent tab to roll back changes') : undefined
+                            agentLocked ? t('Unlock the project to roll back changes') : undefined
                           }
                           onClick={() => {
                             if (isLatest) rollback(entry);

@@ -613,8 +613,19 @@ fn tool_descriptions_are_concise_and_state_their_response() {
         );
         let d = t.description.as_deref().unwrap_or_default();
         assert!(!d.is_empty(), "{} has no description", t.name);
+        let lower = d.to_lowercase();
         assert!(
-            d.to_lowercase().contains("returns"),
+            !lower.contains("agent tab"),
+            "{} uses obsolete agent-tab semantics",
+            t.name
+        );
+        assert!(
+            !d.contains("readLength") && !d.contains("readBase"),
+            "{} uses sequencing-specific response fields",
+            t.name
+        );
+        assert!(
+            lower.contains("returns"),
             "{} does not state its response shape",
             t.name
         );

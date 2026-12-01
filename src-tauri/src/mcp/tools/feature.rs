@@ -335,7 +335,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
         request: UpdateFeaturesRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
         let (id, project) = self.resolve_project_light(request.project_id).await?;
-        self.require_agent_tab(&id).await?;
         let seq_hashes =
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
         let unit = unit_for(&project.molecule_type);

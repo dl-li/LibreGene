@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 export const MAX_INTERACTIVE_NT = 1500;
 // foldSeq is a synchronous main-thread WASM call (Zuker DP, O(n³) time /
 // O(n²) memory). A multi-kb RNA freezes the whole webview — including any
-// agent tabs sharing the process — and tens of kb can OOM it. Cap the fold
+// agent-controlled projects sharing the process — and tens of kb can OOM it. Cap the fold
 // itself; anything longer should go to an external tool.
 export const MAX_FOLD_NT = 3000;
 

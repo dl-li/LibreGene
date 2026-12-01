@@ -13,7 +13,7 @@ use crate::mcp::LibreGeneMcp;
 
 /// Per-alignment JSON for add_alignment responses, with every template
 /// coordinate converted to 1-based inclusive. An insertion at internal
-/// 0-based `pos` (extra read bases before base `pos`) is reported as the
+/// 0-based `pos` (extra query bases before base `pos`) is reported as the
 /// 1-based base BEFORE the break — the bases sit between `pos` and `pos + 1`
 /// (`pos = len` on circular templates means between the last and the first
 /// base).
@@ -33,14 +33,14 @@ pub(crate) fn alignment_json_1based(
         "algorithm": a.algorithm,
         "segmentCount": a.segments.len(),
         "alignedLength": diff.aligned_length,
-        "readLength": a.seq.len(),
+        "queryLength": a.seq.len(),
         "mismatchCount": diff.mismatches.len(),
         "insertionCount": diff.insertions.iter().map(|i| i.length).sum::<usize>(),
         "deletionCount": diff.deletions.iter().map(|d| d.length).sum::<usize>(),
         "mismatchDetails": diff.mismatches.iter().map(|m| serde_json::json!({
             "position": to1(m.pos as i64),
             "templateBase": m.template_base,
-            "readBase": m.read_base,
+            "queryBase": m.read_base,
         })).collect::<Vec<_>>(),
         "deletionDetails": diff.deletions.iter().map(|d| serde_json::json!({
             "position": to1(d.pos as i64),
@@ -65,7 +65,7 @@ pub(crate) fn alignment_json_1based(
 
 /// Stats-only per-alignment JSON (no orientedSequence, no mismatch/deletion/
 /// insertion details) — used for every alignment EXCEPT the one just added,
-/// so multi-read responses stay small. Counts only: the diff detail vectors
+/// so multi-alignment responses stay small. Counts only: the diff detail vectors
 /// are never serialized.
 pub(crate) fn alignment_stats_json_1based(
     a: &libregene_core::models::Alignment,
@@ -82,7 +82,7 @@ pub(crate) fn alignment_stats_json_1based(
         "algorithm": a.algorithm,
         "segmentCount": a.segments.len(),
         "alignedLength": diff.aligned_length,
-        "readLength": a.seq.len(),
+        "queryLength": a.seq.len(),
         "mismatchCount": diff.mismatches.len(),
         "insertionCount": diff.insertions.iter().map(|i| i.length).sum::<usize>(),
         "deletionCount": diff.deletions.iter().map(|d| d.length).sum::<usize>(),
@@ -109,7 +109,7 @@ fn in_window_1based(p: i64, s: i64, e: i64) -> bool {
 /// flanking base is inside the window; a `position + 1` past the last base
 /// wraps to 1 on circular templates. Returns the in-window base counts
 /// `(mismatchCount, insertionCount, deletionCount)` so the caller can report
-/// them next to the whole-read totals.
+/// them next to the full-query totals.
 pub(crate) fn filter_alignment_json_focus(
     v: &mut serde_json::Value,
     s1: i64,
@@ -203,8 +203,8 @@ pub(crate) fn filter_alignment_json_focus(
 }
 
 /// Total template columns not covered by any segment, summed over the gaps
-/// between consecutive segments. 0 for single-segment reads and for
-/// origin-spanning circular reads whose segments are adjacent at the wrap.
+/// between consecutive segments. 0 for single-segment alignments and for
+/// origin-spanning circular alignments whose segments are adjacent at the wrap.
 pub(crate) fn uncovered_between_segments(
     a: &libregene_core::models::Alignment,
     tlen: usize,
@@ -232,7 +232,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
         request: AddAlignmentRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
         let id = self.require_dna_project(request.project_id).await?;
-        self.require_agent_tab(&id).await?;
         let seq_hashes = self.project_seq_hashes(&id).await;
         let unit = {
             let pm = self.pm.read().await;
@@ -435,7 +434,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
                         let gap = uncovered_between_segments(a, p.sequence.len(), circular);
                         (gap > 0).then(|| {
                             format!(
-                                "{} template bp uncovered between the read's coverage segments",
+                                "{} template bp uncovered between the query's coverage segments",
                                 gap
                             )
                         })
@@ -466,7 +465,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         env["alignments"] = serde_json::json!(alignments);
         // Window block: the detail lists above are filtered to it, while the
         // total mismatchCount/insertionCount/deletionCount still describe the
-        // whole read.
+        // whole query.
         if let Some((s, e)) = focus {
             let (m, i, d) = in_window.unwrap_or((0, 0, 0));
             env["window"] = serde_json::json!({
@@ -477,7 +476,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 "mismatchCount": m,
                 "insertionCount": i,
                 "deletionCount": d,
-                "note": "mismatchDetails/deletionDetails/insertionDetails are filtered to this window; total mismatchCount/insertionCount/deletionCount still describe the whole read",
+                "note": "mismatchDetails/deletionDetails/insertionDetails are filtered to this window; total mismatchCount/insertionCount/deletionCount still describe the whole query",
             });
         }
         if let Some(note) = coverage_note {

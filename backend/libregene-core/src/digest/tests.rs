@@ -826,7 +826,7 @@ fn region_view_shows_alignment_column_view() {
     let out = project_digest(&p, &opts, Some((10, 29))).unwrap();
     assert!(
         out.contains(
-            "ALIGNMENT VIEW IN REGION (per-read column view; rows: template / match mask / read; mask: | match, . mismatch, - read gap; insertions and uncovered template listed below; 1-based inclusive):\n"
+            "ALIGNMENT VIEW IN REGION (per-alignment column view; rows: template / match mask / query; mask: | match, . mismatch, - query gap; insertions and uncovered template listed below; 1-based inclusive):\n"
         ),
         "{out}"
     );
@@ -1015,7 +1015,7 @@ fn overview_notes_consensus_mismatches() {
     }
     let out = project_digest(&p, &DigestOptions::default(), None).unwrap();
     assert!(
-        out.contains("SHARED MISMATCHES (positions where ≥2 stored reads carry the same mismatch; may be biological, clonal or template differences): 16 T>A (2 reads)"),
+        out.contains("SHARED MISMATCHES (positions where ≥2 stored alignments carry the same mismatch; may reflect query, biological or template differences): 16 T>A (2 alignments)"),
         "{out}"
     );
     assert!(!out.contains("21 A>C"), "{out}");

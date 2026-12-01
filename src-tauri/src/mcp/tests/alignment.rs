@@ -38,7 +38,7 @@ async fn add_alignment_returns_oriented_sequence_and_coverage() {
         serde_json::json!([{
             "position": 111,
             "templateBase": (orig as char).to_string(),
-            "readBase": (flipped as char).to_string(),
+            "queryBase": (flipped as char).to_string(),
         }]),
         "{v}"
     );
@@ -166,7 +166,7 @@ async fn add_alignment_focus_region_filters_diffs_and_omits_oriented_sequence() 
             "mismatchCount": 1,
             "insertionCount": 0,
             "deletionCount": 0,
-            "note": "mismatchDetails/deletionDetails/insertionDetails are filtered to this window; total mismatchCount/insertionCount/deletionCount still describe the whole read",
+            "note": "mismatchDetails/deletionDetails/insertionDetails are filtered to this window; total mismatchCount/insertionCount/deletionCount still describe the whole query",
         }),
         "{v}"
     );
@@ -410,7 +410,7 @@ async fn add_alignment_slims_existing_alignments_in_full_responses() {
     // The new read is fully expanded.
     assert_eq!(v["alignments"][1]["name"], "read2", "{v}");
     assert!(v["alignments"][1].get("orientedSequence").is_some(), "{v}");
-    // The previously stored read is stats-only.
+    // The previously stored alignment is stats-only.
     assert_eq!(v["alignments"][0]["name"], "read1", "{v}");
     assert!(v["alignments"][0].get("orientedSequence").is_none(), "{v}");
     assert!(v["alignments"][0].get("mismatchDetails").is_none(), "{v}");
@@ -590,7 +590,7 @@ async fn add_alignment_compact_slims_history_and_focuses_new_diffs() {
     assert!(new.get("orientedSequence").is_none(), "{new}");
     assert_eq!(v["window"]["start"], 100, "{v}");
     assert_eq!(v["window"]["mismatchCount"], 1, "{v}");
-    assert_eq!(v["mismatchCount"], 2, "total stays whole-read: {v}");
+    assert_eq!(v["mismatchCount"], 2, "total stays whole-query: {v}");
     assert!(v.get("text").is_none(), "compact suppresses text: {v}");
 }
 
