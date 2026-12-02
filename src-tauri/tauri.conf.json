@@ -41,6 +41,9 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": "all",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "externalBin": ["binaries/muscle"],
     "icon": [
       "icons/32x32.png",

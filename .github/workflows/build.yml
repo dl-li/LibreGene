@@ -161,6 +161,16 @@ jobs:
           # behind restricted networks locally.
           args: ${{ matrix.tauriArgs }}
 
+      - name: Verify macOS app bundle
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          APP=src-tauri/target/release/bundle/macos/LibreGene.app
+          test "$(plutil -extract CFBundleDisplayName raw "$APP/Contents/Info.plist")" = LibreGene
+          test "$(plutil -extract CFBundleName raw "$APP/Contents/Info.plist")" = LibreGene
+          test "$(plutil -extract CFBundleExecutable raw "$APP/Contents/Info.plist")" = LibreGene
+          codesign --verify --deep --strict --verbose=4 "$APP"
+
       - name: Inject README into macOS dmg
         # Tauri dmg config has no "extra files" option, so repack the
         # (compressed, read-only) dmg: convert to read-write, mount,
@@ -172,6 +182,7 @@ jobs:
           hdiutil convert "$DMG" -format UDRW -o /tmp/libregene-rw.dmg
           hdiutil attach -readwrite -noverify -mountpoint /tmp/dmg-mnt /tmp/libregene-rw.dmg
           cp "macos-dmg/请先读我 READ ME FIRST.txt" /tmp/dmg-mnt/
+          codesign --verify --deep --strict --verbose=4 /tmp/dmg-mnt/LibreGene.app
           hdiutil detach /tmp/dmg-mnt
           hdiutil convert /tmp/libregene-rw.dmg -format UDZO -imagekey zlib-level=9 -o /tmp/libregene-final.dmg
           mv /tmp/libregene-final.dmg "$DMG"
