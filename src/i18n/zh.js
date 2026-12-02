@@ -434,10 +434,11 @@ export const zh = {
     '每次请求都需要；重新生成后旧令牌立即失效。',
   'Token verification is off; the Host check remains enabled.':
     '令牌验证已关闭，仍保留 Host 检查。',
-  'Copy the prompt below and send it to your agent to configure the connection.':
-    '将下方提示词发给 Agent 以配置连接。',
-  'Enable the server above, then copy the prompt below for your agent.':
-    '先启用上方服务器，再将下方提示词发给 Agent。',
+  'Copy the JSON configuration below, or send the prompt to your agent to configure the connection.':
+    '复制下方 JSON 配置，或将提示词发给 Agent 以配置连接。',
+  'Enable the server above, then copy the JSON configuration or prompt below.':
+    '先启用上方服务器，再复制下方 JSON 配置或提示词。',
+  'JSON configuration': 'JSON 配置',
   'Agent setup prompt': 'Agent 配置提示词',
   'My Enzymes (': '我的酶（',
   'Paste enzyme names, comma separated:\nAfeI, AgeI, ApaI, AscI, AseI':
@@ -723,14 +724,23 @@ export const zh = {
   'Paste a DNA sequence or FASTA text…': '粘贴 DNA 序列或 FASTA 文本…',
   'No significant alignment found': '未找到显著比对',
   'Remove alignment': '移除比对',
-  '- Send this header on every request: Authorization: Bearer {token}':
-    '- 每次请求都发送此标头：Authorization: Bearer {token}',
-  '- No Authorization header is needed.': '- 无需 Authorization 标头。',
-  "Configure LibreGene as a remote MCP server using your client's official documentation:":
-    '请按照客户端官方文档，将 LibreGene 配置为远程 MCP 服务器：',
-  '- Required Host header: {host}': '- 必需的 Host 标头：{host}',
-  'After saving the configuration, ask the user to restart you or start a new conversation. Then verify the connection by calling list_workspace.':
-    '保存配置后，请让用户重启你或开始新对话。然后调用 list_workspace 验证连接。',
+  '- **Headers**: `Authorization: Bearer {token}` (if no real token is provided, ask me for it; do not invent one)':
+    '- **请求头**：`Authorization: Bearer {token}`（若未提供真实令牌，请向我索取，禁止编造）',
+  '- **Headers (optional)**: Omit `Authorization`; authentication is disabled.':
+    '- **请求头（可选）**：省略 `Authorization`；鉴权已关闭。',
+  'Configure the following local HTTP MCP server for the current client:':
+    '请为当前客户端配置以下本地 HTTP MCP Server：',
+  '- **Name**: `libregene`': '- **名称**：`libregene`',
+  '- **URL**: `{url}`': '- **URL**：`{url}`',
+  '- **Transport**: `streamable-http`': '- **协议**：`streamable-http`',
+  '- **Required Host header**: `{host}`': '- **必需的 Host 标头**：`{host}`',
+  '**Rules:**': '**执行规则：**',
+  '1. **Confirm the scope**: Identify the current client. If it supports both project-level and global configuration, **stop and ask me which scope to use before making any changes**. If only one scope is supported, state it and continue. If you cannot write local configuration files, output the adapted configuration and tell me where to paste it manually.':
+    '1. **确认作用域**：识别当前客户端。若同时支持**项目级**与**全局**配置，**必须先停下来询问我选择哪一种，待我回复后再执行修改**。仅支持单一级别则直接说明并继续；无本地写权限则输出适配配置并告知手动粘贴位置。',
+  "2. **Merge safely**: Prefer the native CLI or built-in tools for the selected scope. Otherwise, read before writing and follow the current client's HTTP configuration schema exactly (for example, `mcpServers`/`servers`, `url`/`serverUrl`, `type`, and `headers`). **Only add or update `libregene`; never overwrite other configuration.**":
+    '2. **安全合并**：优先使用原生 CLI/内置工具按所选作用域添加；否则先读后写，严格对齐当前客户端的 HTTP 字段规范（如 `mcpServers`/`servers`、`url`/`serverUrl`、`type`、`headers`）。**仅增量添加或更新 `libregene`，严禁覆盖其他配置。**',
+  '3. **Validate and report**: After writing, validate the syntax. Report the modified file path, a redacted configuration snippet, and whether a reload or restart is required. Then call `list_workspace` to verify the connection.':
+    '3. **校验反馈**：写入后校验语法，汇报修改的文件路径、脱敏后的配置片段，以及是否需要重载/重启生效。然后调用 `list_workspace` 验证连接。',
   'Per-residue hydrophobicity track (Kyte-Doolittle): orange = hydrophobic, gray = neutral, blue = hydrophilic':
     '逐残基疏水性轨道（Kyte-Doolittle）：橙色疏水、灰色中性、蓝色亲水',
   'Per-residue charge track: blue = positive (K/R/H), red = negative (D/E), gray = neutral':

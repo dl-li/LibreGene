@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { I18nProvider, T, translate } from '../i18n';
 import { localizeSessionText } from '../i18n/sessionText';
-import { agentPrompt } from '../dialogs/McpGuideDialog';
+import { agentPrompt, mcpServerConfig } from '../dialogs/McpGuideDialog';
 import { ContextMenuLeaf } from '../components/ContextMenuHost';
 
 const originalLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -66,28 +66,64 @@ describe('i18n', () => {
     expect(localizeSessionText(t, 'Changed topology to linear')).toBe('拓扑改为线性');
   });
 
-  it('preserves the original English MCP prompt and translates it in Chinese', () => {
+  it('generates localized MCP prompts from the current connection settings', () => {
     const english = agentPrompt(8766, 'secret', true, (text, values) =>
       translate('en', text, values),
     );
-    expect(english)
-      .toBe(`Configure LibreGene as a remote MCP server using your client's official documentation:
-- Transport: Streamable HTTP
-- URL: http://127.0.0.1:8766/mcp
-- Send this header on every request: Authorization: Bearer secret
-- Required Host header: 127.0.0.1:8766
+    expect(english).toBe(`Configure the following local HTTP MCP server for the current client:
 
-After saving the configuration, ask the user to restart you or start a new conversation. Then verify the connection by calling list_workspace.`);
+- **Name**: \`libregene\`
+- **URL**: \`http://127.0.0.1:8766/mcp\`
+- **Transport**: \`streamable-http\`
+- **Headers**: \`Authorization: Bearer secret\` (if no real token is provided, ask me for it; do not invent one)
+- **Required Host header**: \`127.0.0.1:8766\`
+
+**Rules:**
+1. **Confirm the scope**: Identify the current client. If it supports both project-level and global configuration, **stop and ask me which scope to use before making any changes**. If only one scope is supported, state it and continue. If you cannot write local configuration files, output the adapted configuration and tell me where to paste it manually.
+2. **Merge safely**: Prefer the native CLI or built-in tools for the selected scope. Otherwise, read before writing and follow the current client's HTTP configuration schema exactly (for example, \`mcpServers\`/\`servers\`, \`url\`/\`serverUrl\`, \`type\`, and \`headers\`). **Only add or update \`libregene\`; never overwrite other configuration.**
+3. **Validate and report**: After writing, validate the syntax. Report the modified file path, a redacted configuration snippet, and whether a reload or restart is required. Then call \`list_workspace\` to verify the connection.`);
 
     const chinese = agentPrompt(8766, 'secret', true, (text, values) =>
       translate('zh', text, values),
     );
-    expect(chinese).toBe(`请按照客户端官方文档，将 LibreGene 配置为远程 MCP 服务器：
-- Transport: Streamable HTTP
-- URL: http://127.0.0.1:8766/mcp
-- 每次请求都发送此标头：Authorization: Bearer secret
-- 必需的 Host 标头：127.0.0.1:8766
+    expect(chinese).toBe(`请为当前客户端配置以下本地 HTTP MCP Server：
 
-保存配置后，请让用户重启你或开始新对话。然后调用 list_workspace 验证连接。`);
+- **名称**：\`libregene\`
+- **URL**：\`http://127.0.0.1:8766/mcp\`
+- **协议**：\`streamable-http\`
+- **请求头**：\`Authorization: Bearer secret\`（若未提供真实令牌，请向我索取，禁止编造）
+- **必需的 Host 标头**：\`127.0.0.1:8766\`
+
+**执行规则：**
+1. **确认作用域**：识别当前客户端。若同时支持**项目级**与**全局**配置，**必须先停下来询问我选择哪一种，待我回复后再执行修改**。仅支持单一级别则直接说明并继续；无本地写权限则输出适配配置并告知手动粘贴位置。
+2. **安全合并**：优先使用原生 CLI/内置工具按所选作用域添加；否则先读后写，严格对齐当前客户端的 HTTP 字段规范（如 \`mcpServers\`/\`servers\`、\`url\`/\`serverUrl\`、\`type\`、\`headers\`）。**仅增量添加或更新 \`libregene\`，严禁覆盖其他配置。**
+3. **校验反馈**：写入后校验语法，汇报修改的文件路径、脱敏后的配置片段，以及是否需要重载/重启生效。然后调用 \`list_workspace\` 验证连接。`);
+
+    const noAuth = agentPrompt(9000, 'secret', false, (text, values) =>
+      translate('zh', text, values),
+    );
+    expect(noAuth).toContain('http://127.0.0.1:9000/mcp');
+    expect(noAuth).toContain('省略 `Authorization`；鉴权已关闭。');
+    expect(noAuth).not.toContain('Bearer secret');
+  });
+
+  it('generates MCP JSON with headers only when authentication is required', () => {
+    expect(JSON.parse(mcpServerConfig(8766, 'secret', true))).toEqual({
+      mcpServers: {
+        libregene: {
+          type: 'http',
+          url: 'http://127.0.0.1:8766/mcp',
+          headers: { Authorization: 'Bearer secret' },
+        },
+      },
+    });
+    expect(JSON.parse(mcpServerConfig(9000, 'secret', false))).toEqual({
+      mcpServers: {
+        libregene: {
+          type: 'http',
+          url: 'http://127.0.0.1:9000/mcp',
+        },
+      },
+    });
   });
 });

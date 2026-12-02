@@ -52,21 +52,42 @@ function Snippet({ label, text }) {
   );
 }
 
+export function mcpServerConfig(port, token, requireAuth) {
+  const server = {
+    type: 'http',
+    url: `http://127.0.0.1:${port}/mcp`,
+  };
+  if (requireAuth) {
+    server.headers = { Authorization: `Bearer ${token || '<YOUR_TOKEN>'}` };
+  }
+  return JSON.stringify({ mcpServers: { libregene: server } }, null, 2);
+}
+
 export function agentPrompt(port, token, requireAuth, t) {
   const authLine = requireAuth
-    ? t('- Send this header on every request: Authorization: Bearer {token}', {
-        token: token || '<token from the MCP Server dialog>',
-      })
-    : t('- No Authorization header is needed.');
+    ? t(
+        '- **Headers**: `Authorization: Bearer {token}` (if no real token is provided, ask me for it; do not invent one)',
+        { token: token || '<YOUR_TOKEN>' },
+      )
+    : t('- **Headers (optional)**: Omit `Authorization`; authentication is disabled.');
   return [
-    t("Configure LibreGene as a remote MCP server using your client's official documentation:"),
-    '- Transport: Streamable HTTP',
-    `- URL: http://127.0.0.1:${port}/mcp`,
-    authLine,
-    t('- Required Host header: {host}', { host: `127.0.0.1:${port}` }),
+    t('Configure the following local HTTP MCP server for the current client:'),
     '',
+    t('- **Name**: `libregene`'),
+    t('- **URL**: `{url}`', { url: `http://127.0.0.1:${port}/mcp` }),
+    t('- **Transport**: `streamable-http`'),
+    authLine,
+    t('- **Required Host header**: `{host}`', { host: `127.0.0.1:${port}` }),
+    '',
+    t('**Rules:**'),
     t(
-      'After saving the configuration, ask the user to restart you or start a new conversation. Then verify the connection by calling list_workspace.',
+      '1. **Confirm the scope**: Identify the current client. If it supports both project-level and global configuration, **stop and ask me which scope to use before making any changes**. If only one scope is supported, state it and continue. If you cannot write local configuration files, output the adapted configuration and tell me where to paste it manually.',
+    ),
+    t(
+      "2. **Merge safely**: Prefer the native CLI or built-in tools for the selected scope. Otherwise, read before writing and follow the current client's HTTP configuration schema exactly (for example, `mcpServers`/`servers`, `url`/`serverUrl`, `type`, and `headers`). **Only add or update `libregene`; never overwrite other configuration.**",
+    ),
+    t(
+      '3. **Validate and report**: After writing, validate the syntax. Report the modified file path, a redacted configuration snippet, and whether a reload or restart is required. Then call `list_workspace` to verify the connection.',
     ),
   ].join('\n');
 }
@@ -222,13 +243,19 @@ export default function McpGuideDialog({ open, onOpenChange, mcpConfig, onMcpCon
                   {enabled ? (
                     <T>
                       {
-                        'Copy the prompt below and send it to your agent to configure the connection.'
+                        'Copy the JSON configuration below, or send the prompt to your agent to configure the connection.'
                       }
                     </T>
                   ) : (
-                    <T>{'Enable the server above, then copy the prompt below for your agent.'}</T>
+                    <T>
+                      {'Enable the server above, then copy the JSON configuration or prompt below.'}
+                    </T>
                   )}
                 </p>
+                <Snippet
+                  label={t('JSON configuration')}
+                  text={mcpServerConfig(port, token, requireAuth)}
+                />
                 <Snippet
                   label={t('Agent setup prompt')}
                   text={agentPrompt(port, token, requireAuth, t)}
