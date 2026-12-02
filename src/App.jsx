@@ -32,7 +32,7 @@ import { useWheelContainment } from './hooks/useWheelContainment';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { FolderOpen, FilePlus2, Bot, Languages } from 'lucide-react';
+import { FolderOpen, FilePlus2, Bot, Languages, Settings } from 'lucide-react';
 import { useTranslation } from './i18n';
 import {
   getRecentFiles,
@@ -934,6 +934,14 @@ export default function App() {
                   >
                     <Languages className="size-3.5" />
                     {locale === 'zh' ? '中文 / English' : 'English / 中文'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openSettings()}
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <Settings className="size-3.5" />
+                    {t('Settings')}
                   </button>
                 </div>
               </main>
