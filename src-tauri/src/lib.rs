@@ -8,6 +8,8 @@ use libregene_core::project::ProjectManager;
 
 mod commands;
 mod kernels;
+#[cfg(target_os = "macos")]
+mod macos;
 mod mcp;
 mod payload;
 mod session_log;
@@ -45,6 +47,20 @@ pub fn run() {
         // the main window counts as closing every file: drop all MCP
         // workspace fragments (the projects themselves stay loaded).
         .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if window.label() == "main"
+                && matches!(
+                    event,
+                    tauri::WindowEvent::Resized(_)
+                        | tauri::WindowEvent::Focused(_)
+                        | tauri::WindowEvent::ScaleFactorChanged { .. }
+                        | tauri::WindowEvent::ThemeChanged(_)
+                )
+            {
+                if let Some(window) = window.app_handle().get_webview_window("main") {
+                    macos::reassert_traffic_lights(&window);
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     let workspace = window.app_handle().state::<AppState>().workspace.clone();
@@ -70,6 +86,11 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             if let Some(window) = app.get_webview_window("main") {
                 window.set_theme(Some(tauri::Theme::Light))?;
+            }
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                macos::install_traffic_light_guard(&window)
+                    .map_err(|e| std::io::Error::other(e.to_string()))?;
             }
             let state = app.state::<AppState>();
             let mcp = mcp::McpServer::new(

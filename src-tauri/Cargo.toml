@@ -33,6 +33,12 @@ jpeg-encoder = "0.7.1"
 base64 = "0.22.1"
 tauri-plugin-process = "2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSButton", "NSControl", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSNotification", "NSObject", "NSOperation", "NSString", "block2"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
 

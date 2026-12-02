@@ -299,6 +299,8 @@ pub(crate) async fn open_url(app: tauri::AppHandle, url: String) -> Result<(), S
 #[tauri::command]
 pub(crate) fn show_window(window: tauri::WebviewWindow) -> Result<(), String> {
     window.show().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    crate::macos::reassert_traffic_lights(&window);
     Ok(())
 }
 

@@ -12,6 +12,8 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
+        #[cfg(target_os = "macos")]
+        crate::macos::reassert_traffic_lights(&w);
         let _ = w.set_focus();
     }
 }
