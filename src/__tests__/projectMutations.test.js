@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { requirePrimerMutationData } from '../workspace/useProjectMutations';
-import { applyProjectMutation } from '../workspace/projectMutation';
+import { applyInitialProject, applyProjectMutation } from '../workspace/projectMutation';
 
 describe('primer mutation responses', () => {
   it('accepts a response containing the updated primers', () => {
@@ -17,6 +17,43 @@ describe('primer mutation responses', () => {
   it('rejects missing or malformed responses instead of reporting success', () => {
     expect(() => requirePrimerMutationData(null)).toThrow('Primer update failed');
     expect(() => requirePrimerMutationData({})).toThrow('Primer update failed');
+  });
+});
+
+describe('initial project loading', () => {
+  it('hydrates an empty workspace when initial data arrives after mounting', () => {
+    const setSequence = vi.fn();
+    const setFeatures = vi.fn();
+    const setHiddenAlignIds = vi.fn();
+    const setIsDirty = vi.fn();
+    const latestRevisionRef = { current: 0 };
+    const baselineSnapshotRef = { current: null };
+    const data = {
+      sequence: 'ACGT',
+      features: [{ id: 'feature', name: 'Feature', start: 0, end: 3 }],
+      alignments: [{ id: 'alignment', name: 'Read' }],
+      revision: 7,
+      dirty: false,
+    };
+
+    expect(
+      applyInitialProject(data, '/tmp/late.gbk', {
+        latestRevisionRef,
+        baselineSnapshotRef,
+        setSequence,
+        setFeatures,
+        setHiddenAlignIds,
+        setIsDirty,
+      }),
+    ).toBe(true);
+
+    expect(setSequence).toHaveBeenCalledWith('ACGT');
+    expect(setFeatures).toHaveBeenCalledWith(data.features);
+    expect(setHiddenAlignIds).toHaveBeenCalledWith([]);
+    expect(setIsDirty).toHaveBeenCalledWith(false);
+    expect(latestRevisionRef.current).toBe(7);
+    expect(baselineSnapshotRef.current.sequence).toBe('ACGT');
+    expect(baselineSnapshotRef.current.features).toEqual(data.features);
   });
 });
 

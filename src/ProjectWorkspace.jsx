@@ -33,9 +33,9 @@ import SessionEditLogDialog from './dialogs/SessionEditLogDialog';
 import WorkspaceDialogs from './workspace/WorkspaceDialogs';
 import { plugins, pluginAvailable } from './plugins';
 import { EMPTY_ARRAY } from './workspace/constants';
-import { copyAlignmentVisibility, readHiddenAlnNames } from './workspace/hiddenAlignments';
+import { copyAlignmentVisibility } from './workspace/hiddenAlignments';
 import { createProjectSnapshot, projectSnapshotsEqual } from './workspace/projectSnapshot';
-import { applyProjectMutation } from './workspace/projectMutation';
+import { applyInitialProject, applyProjectMutation } from './workspace/projectMutation';
 import WorkspaceError from './components/WorkspaceError';
 import { useTranslation } from './i18n';
 import { isNativeSavePath, nativeSaveExtension, nativeSaveFileName } from './saveFormats';
@@ -356,39 +356,34 @@ function ProjectWorkspace({
     projectIdRef.current = projectId;
   }, [projectId, projectIdRef, reportError]);
 
-  // Initialize the save baseline from initialData, or fetch the project when absent
+  // The project list can arrive before openFile's initialData; either path must hydrate the workspace.
   useEffect(() => {
+    const applyData = (data) =>
+      applyInitialProject(data, projectIdRef.current, {
+        latestRevisionRef,
+        baselineSnapshotRef,
+        setSequence,
+        setFeatures,
+        setEnzymes,
+        setPrimers,
+        setAlignments,
+        setHiddenAlignIds,
+        setMoleculeType,
+        setTopologyLive,
+        setTracePath,
+        setTextColorsTop,
+        setTextColorsBottom,
+        setIsDirty,
+      });
     if (initialData && initialData.sequence) {
-      baselineSnapshotRef.current = createProjectSnapshot(initialData);
-      setIsDirty(initialData.dirty === true);
-      return;
+      applyData(initialData);
+      return undefined;
     }
     let cancelled = false;
     (async () => {
       try {
         const data = await getProjectById(projectIdRef.current, 'all');
-        if (cancelled) return;
-        if (data && !data.error && data.sequence) {
-          setSequence(data.sequence);
-          setFeatures(data.features || EMPTY_ARRAY);
-          setEnzymes(data.enzymes || EMPTY_ARRAY);
-          setPrimers(data.primers || EMPTY_ARRAY);
-          setAlignments(data.alignments || EMPTY_ARRAY);
-          const hiddenNames = readHiddenAlnNames(projectIdRef.current);
-          setHiddenAlignIds(
-            (data.alignments || EMPTY_ARRAY)
-              .filter((a) => hiddenNames.includes(a.name))
-              .map((a) => a.id),
-          );
-          setMoleculeType(data.moleculeType || 'dna');
-          setTopologyLive(data.topology || 'circular');
-          setTracePath(data.tracePath || null);
-          setTextColorsTop(data.textColorsTop || EMPTY_ARRAY);
-          setTextColorsBottom(data.textColorsBottom || EMPTY_ARRAY);
-          latestRevisionRef.current = data.revision || 0;
-          baselineSnapshotRef.current = createProjectSnapshot(data);
-          setIsDirty(data.dirty === true);
-        }
+        if (!cancelled) applyData(data);
       } catch {
         // initial load failed; workspace stays on welcome/empty data
       }
@@ -396,10 +391,11 @@ function ProjectWorkspace({
     return () => {
       cancelled = true;
     };
-    // mount-only load; projectId prop changes come from Save As rekey (state preserved)
+    // projectId prop changes come from Save As rekey (state preserved)
   }, [
     baselineSnapshotRef,
     initialData,
+    latestRevisionRef,
     projectIdRef,
     setAlignments,
     setEnzymes,
