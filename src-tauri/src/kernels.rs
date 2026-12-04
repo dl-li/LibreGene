@@ -15,10 +15,11 @@ use libregene_core::primer;
 use libregene_core::project::ProjectManager;
 
 use crate::payload::{
-    broadcast_project_change_arcs, broadcast_project_change_arcs_excluding_source,
-    broadcast_project_list_arcs, feature_mutation_response, filter_project,
-    filter_project_without_enzymes, prune_orphan_bindings, sidebar_project_list,
-    with_mutation_meta, with_projects_list, MutationField, ProjectParams,
+    alignment_mutation_response, broadcast_project_change_arcs,
+    broadcast_project_change_arcs_excluding_source, broadcast_project_list_arcs,
+    feature_mutation_response, filter_project, filter_project_without_enzymes,
+    prune_orphan_bindings, sidebar_project_list, with_mutation_meta, with_projects_list,
+    MutationField, ProjectParams,
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs,
@@ -1577,26 +1578,9 @@ pub(crate) async fn do_remove_alignment<R: Runtime>(
         pm.remove_alignment(project_id, &alignment_id);
     }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
-
-    let result = {
-        let pm = pm.read().await;
-        let data = match pm.get_project_by_id(project_id) {
-            Some(p) => {
-                let params = ProjectParams {
-                    enzyme_filter: Some("all".to_string()),
-                    row_start: None,
-                    row_end: None,
-                    cpl: None,
-                };
-                filter_project(p, &params)
-            }
-            None => serde_json::json!({"error": "Project not found"}),
-        };
-        with_mutation_meta(data, &pm, project_id, &[MutationField::Alignments])
-    };
-    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
-    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
+    Ok(alignment_mutation_response(pm, agent_tabs, project_id).await)
 }
 
 pub(crate) async fn do_find_orfs(
