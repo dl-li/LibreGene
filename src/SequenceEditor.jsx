@@ -194,7 +194,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   backgroundOptions = [],
   onBackgroundChange,
   mapName = '',
-  showAlignments = true,
+  showAlignments = false,
   onToggleAlignments,
   hiddenAlignIds = [],
   onToggleAlignmentVisible,

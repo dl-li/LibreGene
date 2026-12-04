@@ -201,7 +201,7 @@ export default function EditorNavMenu({
   openSearchRef,
   alignments = [],
   alignmentEnabled = true,
-  showAlignments = true,
+  showAlignments = false,
   onToggleAlignments,
   hiddenAlignIds = [],
   onToggleAlignmentVisible,

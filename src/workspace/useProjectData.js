@@ -7,7 +7,7 @@ import {
 } from '../tauriApi';
 import { findOrfs } from '../plugins/builtin/orf';
 import { EMPTY_ARRAY } from './constants';
-import { readHiddenAlnNames, readShowAlignments, writeShowAlignments } from './hiddenAlignments';
+import { readHiddenAlnNames } from './hiddenAlignments';
 
 export default function useProjectData({
   projectId,
@@ -52,14 +52,7 @@ export default function useProjectData({
   const handleUnlockAgent = useCallback(() => {
     setAgentTabLocked(projectId, false).catch(() => {});
   }, [projectId]);
-  const [showAlignments, setShowAlignmentsState] = useState(() => readShowAlignments(projectId));
-  const setShowAlignments = useCallback((update) => {
-    setShowAlignmentsState((prev) => {
-      const next = typeof update === 'function' ? update(prev) : update;
-      writeShowAlignments(projectIdRef.current, next);
-      return next;
-    });
-  }, []);
+  const [showAlignments, setShowAlignments] = useState(false);
   const [hiddenAlignIds, setHiddenAlignIds] = useState(() => {
     const names = readHiddenAlnNames(projectId);
     return (initialData?.alignments || EMPTY_ARRAY)
