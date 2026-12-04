@@ -366,7 +366,7 @@ pub(crate) async fn broadcast_project_arcs<R: Runtime>(
     agent_tabs: &AgentTabs,
     source: Option<&str>,
 ) {
-    broadcast_project_arcs_impl(app_handle, pm, agent_tabs, None, source, false).await;
+    broadcast_project_arcs_impl(app_handle, pm, agent_tabs, None, source, false, false).await;
 }
 
 /// Closing a project only changes the sidebar; every remaining workspace is
@@ -396,7 +396,16 @@ pub(crate) async fn broadcast_project_change_arcs<R: Runtime>(
     project_id: &str,
     source: Option<&str>,
 ) {
-    broadcast_project_arcs_impl(app_handle, pm, agent_tabs, Some(project_id), source, false).await;
+    broadcast_project_arcs_impl(
+        app_handle,
+        pm,
+        agent_tabs,
+        Some(project_id),
+        source,
+        false,
+        false,
+    )
+    .await;
 }
 
 /// Like [`broadcast_project_change_arcs`], but the source window is known to
@@ -409,7 +418,35 @@ pub(crate) async fn broadcast_project_change_arcs_excluding_source<R: Runtime>(
     project_id: &str,
     source: Option<&str>,
 ) {
-    broadcast_project_arcs_impl(app_handle, pm, agent_tabs, Some(project_id), source, true).await;
+    broadcast_project_arcs_impl(
+        app_handle,
+        pm,
+        agent_tabs,
+        Some(project_id),
+        source,
+        true,
+        false,
+    )
+    .await;
+}
+
+pub(crate) async fn broadcast_project_change_arcs_without_payload<R: Runtime>(
+    app_handle: &AppHandle<R>,
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    project_id: &str,
+    source: Option<&str>,
+) {
+    broadcast_project_arcs_impl(
+        app_handle,
+        pm,
+        agent_tabs,
+        Some(project_id),
+        source,
+        false,
+        true,
+    )
+    .await;
 }
 
 fn project_data_payload(
@@ -442,6 +479,7 @@ async fn broadcast_project_arcs_impl<R: Runtime>(
     changed_project_id: Option<&str>,
     source: Option<&str>,
     exclude_source: bool,
+    suppress_project_data: bool,
 ) {
     let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
     let pm = pm.read().await;
@@ -452,7 +490,7 @@ async fn broadcast_project_arcs_impl<R: Runtime>(
         "changedProjectId": changed_project_id,
     });
 
-    if !app_handle.webview_windows().is_empty() {
+    if !suppress_project_data && !app_handle.webview_windows().is_empty() {
         // The editing window already applied the authoritative data from its
         // command response; only windows that did not send the mutation need
         // the project payload. Agent-driven mutations (no source) always do.

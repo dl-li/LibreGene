@@ -16,10 +16,10 @@ use libregene_core::project::ProjectManager;
 
 use crate::payload::{
     alignment_mutation_response, broadcast_project_change_arcs,
-    broadcast_project_change_arcs_excluding_source, broadcast_project_list_arcs,
-    feature_mutation_response, filter_project, filter_project_without_enzymes,
-    primer_mutation_response, prune_orphan_bindings, sidebar_project_list, with_mutation_meta,
-    with_projects_list, MutationField, ProjectParams,
+    broadcast_project_change_arcs_excluding_source, broadcast_project_change_arcs_without_payload,
+    broadcast_project_list_arcs, feature_mutation_response, filter_project,
+    filter_project_without_enzymes, primer_mutation_response, prune_orphan_bindings,
+    sidebar_project_list, with_mutation_meta, with_projects_list, MutationField, ProjectParams,
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs,
@@ -555,7 +555,12 @@ pub(crate) async fn recompute_after_sequence_change<R: Runtime>(
         }
     }
 
-    if exclude_source_payload {
+    if source == Some(crate::session_log::SESSION_ROLLBACK_SOURCE) {
+        broadcast_project_change_arcs_without_payload(
+            app_handle, pm, agent_tabs, project_id, source,
+        )
+        .await;
+    } else if exclude_source_payload {
         broadcast_project_change_arcs_excluding_source(
             app_handle, pm, agent_tabs, project_id, source,
         )

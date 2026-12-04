@@ -1011,10 +1011,46 @@ function ProjectWorkspace({
   const handleSessionLogRollback = useCallback(
     async (entryId) => {
       const result = await rollbackSessionLogEntry(entryId);
+      const applied = applyProjectMutation(result.data, {
+        latestRevisionRef,
+        setSequence,
+        setFeatures,
+        setEnzymes,
+        setPrimers,
+        setAlignments,
+        setMoleculeType,
+        setTopologyLive,
+        setTracePath,
+        setTextColorsTop,
+        setTextColorsBottom,
+        setIsDirty,
+      });
+      if (applied) {
+        operationGenRef.current += 1;
+        if (result.data.dirty === false)
+          baselineSnapshotRef.current = createProjectSnapshot(result.data);
+      }
       if (result.projects) onProjectsSync(result.projects);
       return result;
     },
-    [rollbackSessionLogEntry, onProjectsSync],
+    [
+      rollbackSessionLogEntry,
+      onProjectsSync,
+      latestRevisionRef,
+      setSequence,
+      setFeatures,
+      setEnzymes,
+      setPrimers,
+      setAlignments,
+      setMoleculeType,
+      setTopologyLive,
+      setTracePath,
+      setTextColorsTop,
+      setTextColorsBottom,
+      setIsDirty,
+      operationGenRef,
+      baselineSnapshotRef,
+    ],
   );
 
   // Expose imperative handle for App (sidebar buttons, close-with-save flow,
