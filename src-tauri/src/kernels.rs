@@ -18,8 +18,8 @@ use crate::payload::{
     alignment_mutation_response, broadcast_project_change_arcs,
     broadcast_project_change_arcs_excluding_source, broadcast_project_list_arcs,
     feature_mutation_response, filter_project, filter_project_without_enzymes,
-    prune_orphan_bindings, sidebar_project_list, with_mutation_meta, with_projects_list,
-    MutationField, ProjectParams,
+    primer_mutation_response, prune_orphan_bindings, sidebar_project_list, with_mutation_meta,
+    with_projects_list, MutationField, ProjectParams,
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs,
@@ -1168,26 +1168,9 @@ pub(crate) async fn do_add_primer_with_history<R: Runtime>(
     } else {
         Some(crate::session_log::SKIP_SESSION_HISTORY_SOURCE)
     };
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
-
-    let result = {
-        let pm = pm.read().await;
-        let data = match pm.get_project_by_id(project_id) {
-            Some(p) => {
-                let params = ProjectParams {
-                    enzyme_filter: Some("all".to_string()),
-                    row_start: None,
-                    row_end: None,
-                    cpl: None,
-                };
-                filter_project(p, &params)
-            }
-            None => serde_json::json!({"error": "Project not found"}),
-        };
-        with_mutation_meta(data, &pm, project_id, &[MutationField::Primers])
-    };
-    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
-    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
+    Ok(primer_mutation_response(pm, agent_tabs, project_id).await)
 }
 
 pub(crate) async fn do_delete_primer<R: Runtime>(
@@ -1198,7 +1181,7 @@ pub(crate) async fn do_delete_primer<R: Runtime>(
     project_id: &str,
     id: String,
 ) -> Result<serde_json::Value, String> {
-    let primers = {
+    {
         let mut pm = pm.write().await;
         let exists = pm
             .get_project_by_id(project_id)
@@ -1212,25 +1195,14 @@ pub(crate) async fn do_delete_primer<R: Runtime>(
             .map(|p| p.primers.iter().filter(|pr| pr.id != id).cloned().collect())
             .unwrap_or_default();
         if let Some(p) = pm.get_project_mut_by_id(project_id) {
-            p.primers = primers.clone();
+            p.primers = primers;
         }
         pm.mark_dirty(project_id);
-        primers
-    };
+    }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
-
-    let data = {
-        let pm = pm.read().await;
-        with_mutation_meta(
-            serde_json::json!({ "primers": primers }),
-            &pm,
-            project_id,
-            &[MutationField::Primers],
-        )
-    };
-    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
-    Ok(with_projects_list(data, &projects, active_id.as_deref()))
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
+    Ok(primer_mutation_response(pm, agent_tabs, project_id).await)
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -208,6 +208,23 @@ pub(crate) async fn feature_mutation_response(
     with_projects_list(data, &projects, active_id.as_deref())
 }
 
+pub(crate) async fn primer_mutation_response(
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    project_id: &str,
+) -> serde_json::Value {
+    let data = {
+        let pm = pm.read().await;
+        let data = match pm.get_project_by_id(project_id) {
+            Some(p) => serde_json::json!({ "primers": &p.primers }),
+            None => serde_json::json!({"error": "Project not found"}),
+        };
+        with_mutation_meta(data, &pm, project_id, &[MutationField::Primers])
+    };
+    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
+    with_projects_list(data, &projects, active_id.as_deref())
+}
+
 pub(crate) async fn alignment_mutation_response(
     pm: &Arc<RwLock<ProjectManager>>,
     agent_tabs: &AgentTabs,

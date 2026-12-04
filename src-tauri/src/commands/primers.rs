@@ -6,10 +6,7 @@ use crate::kernels::{
     do_add_primer_with_history, do_check_primers_binding, do_delete_primer,
     do_design_primer_candidates, merge_primer_updates, primer_definitions, primers_equal,
 };
-use crate::payload::{
-    filter_project, sidebar_project_list, with_mutation_meta, with_projects_list, MutationField,
-    ProjectParams,
-};
+use crate::payload::primer_mutation_response;
 use crate::state::AppState;
 
 // ---------------------------------------------------------------------------
@@ -165,32 +162,15 @@ pub(crate) async fn add_primers(
         }
     }
 
-    crate::payload::broadcast_project_for_id(
+    crate::payload::broadcast_project_change_arcs_excluding_source(
         &app_handle,
-        &state,
+        &state.pm,
+        &state.agent_tabs,
         &project_id,
         Some(webview_window.label()),
     )
     .await;
-
-    let result = {
-        let pm = state.pm.read().await;
-        let data = match pm.get_project_by_id(&project_id) {
-            Some(p) => {
-                let params = ProjectParams {
-                    enzyme_filter: Some("all".to_string()),
-                    row_start: None,
-                    row_end: None,
-                    cpl: None,
-                };
-                filter_project(p, &params)
-            }
-            None => serde_json::json!({"error": "Project not found"}),
-        };
-        with_mutation_meta(data, &pm, &project_id, &[MutationField::Primers])
-    };
-    let (projects, active_id) = sidebar_project_list(&state.pm, &state.agent_tabs).await;
-    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+    Ok(primer_mutation_response(&state.pm, &state.agent_tabs, &project_id).await)
 }
 
 #[tauri::command]
