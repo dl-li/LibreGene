@@ -1517,27 +1517,10 @@ pub(crate) async fn do_add_alignment_seq<R: Runtime>(
         ));
     }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
-
-    let payload = {
-        let pm = pm.read().await;
-        let data = match pm.get_project_by_id(project_id) {
-            Some(p) => {
-                let params = ProjectParams {
-                    enzyme_filter: Some("all".to_string()),
-                    row_start: None,
-                    row_end: None,
-                    cpl: None,
-                };
-                filter_project(p, &params)
-            }
-            None => serde_json::json!({"error": "Project not found"}),
-        };
-        with_mutation_meta(data, &pm, project_id, &[MutationField::Alignments])
-    };
-    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
     Ok((
-        with_projects_list(payload, &projects, active_id.as_deref()),
+        alignment_mutation_response(pm, agent_tabs, project_id).await,
         alignment_id,
     ))
 }

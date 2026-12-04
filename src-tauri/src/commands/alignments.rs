@@ -2,16 +2,15 @@ use tauri::{AppHandle, State};
 
 use libregene_core::enzyme;
 use libregene_core::file_io;
-use libregene_core::models::ProjectData;
 use libregene_core::primer;
 
 use crate::kernels::{
-    alignment_reject_message, commit_computed_alignment, commit_computed_alignments,
-    do_add_alignment_seq, do_remove_alignment, parse_align_algorithm,
+    alignment_reject_message, commit_computed_alignments, do_add_alignment_seq,
+    do_remove_alignment, parse_align_algorithm,
 };
 use crate::payload::{
-    alignment_mutation_response, filter_project, prune_orphan_bindings, sidebar_project_list,
-    with_mutation_meta, with_projects_list, MutationField, ProjectParams,
+    alignment_mutation_response, filter_project, prune_orphan_bindings, with_projects_list,
+    ProjectParams,
 };
 use crate::state::{new_memory_project_id, validate_user_path, AppState, SEQ_EXTS};
 
@@ -28,111 +27,27 @@ pub(crate) async fn add_alignment(
     path: String,
     algorithm: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    // The drag-and-drop importer and the multi-file dialog both funnel here,
-    // and the frontend extension filter is not a trust boundary — align with
-    // the MCP-side add_alignment, which validates every path.
-    let ext = validate_user_path(&path, SEQ_EXTS)?;
-    let algorithm = parse_align_algorithm(algorithm.as_deref());
-    let (project_clone, expected_revision) = {
-        let pm = state.pm.read().await;
-        let revision = pm.template_revision(&project_id);
-        (pm.get_project_by_id(&project_id).cloned(), revision)
-    };
-    let project_clone = match project_clone {
-        Some(p) => p,
-        None => return Ok(serde_json::json!({"error": "Project not found"})),
-    };
-    if !project_clone.is_dna() {
-        return Ok(serde_json::json!({"error": format!(
-            "Alignments are only supported for DNA projects; project '{}' is a {} project",
-            project_id, project_clone.molecule_type
-        )}));
+    validate_user_path(&path, SEQ_EXTS)?;
+    let result = add_alignments(
+        webview_window,
+        state,
+        app_handle,
+        project_id,
+        vec![path],
+        algorithm,
+    )
+    .await?;
+    if result["added"].as_u64() == Some(1) {
+        return Ok(result["data"].clone());
     }
-    let snapshot_ids: Vec<String> = project_clone
-        .alignments
-        .iter()
-        .map(|a| a.id.clone())
-        .collect();
-
-    let path_buf = std::path::PathBuf::from(&path);
-    let name = path_buf
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("alignment")
+    let error = result["failed"][0]["error"]
+        .as_str()
+        .unwrap_or("Alignment failed")
         .to_string();
-
-    let computed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
-        let read_project = file_io::parse_file(&path_buf).map_err(|e| e.to_string())?;
-        if read_project.sequence.is_empty() {
-            return Err("File contains no sequence".to_string());
-        }
-        let mut p = project_clone;
-        let circular = p.topology == "circular";
-        let mut aln = libregene_core::align::align_read_checked_with_quality(
-            &p.sequence,
-            &read_project.sequence,
-            read_project.read_quality.as_deref(),
-            circular,
-            algorithm,
-        )
-        .map_err(alignment_reject_message)?;
-        aln.name = name;
-        aln.id = libregene_core::align::next_alignment_id(&p.alignments);
-        if ext == "ab1" {
-            aln.trace_path = Some(path.clone());
-        }
-        p.alignments.push(aln);
-        Ok(p)
-    })
-    .await
-    .map_err(|e| format!("task join error: {}", e))?;
-
-    let computed = match computed {
-        Ok(p) => p,
-        Err(e) if e.starts_with("No significant alignment found") => return Err(e),
-        Err(e) => return Ok(serde_json::json!({"error": e})),
-    };
-
-    let committed = commit_computed_alignment(
-        &state.pm,
-        &project_id,
-        &snapshot_ids,
-        expected_revision,
-        computed,
-    )
-    .await;
-    if committed.is_none() {
-        return Ok(serde_json::json!({
-            "error": "Project changed while aligning; retry the alignment"
-        }));
+    if error.starts_with("No significant alignment found") {
+        return Err(error);
     }
-
-    crate::payload::broadcast_project_for_id(
-        &app_handle,
-        &state,
-        &project_id,
-        Some(webview_window.label()),
-    )
-    .await;
-
-    let result = {
-        let pm = state.pm.read().await;
-        let data = match pm.get_project_by_id(&project_id) {
-            Some(p) => {
-                let params = ProjectParams {
-                    enzyme_filter: Some("all".to_string()),
-                    row_start: None,
-                    row_end: None,
-                    cpl: None,
-                };
-                filter_project(p, &params)
-            }
-            None => serde_json::json!({"error": "Project not found"}),
-        };
-        with_mutation_meta(data, &pm, &project_id, &[MutationField::Alignments])
-    };
-    let (projects, active_id) = sidebar_project_list(&state.pm, &state.agent_tabs).await;
-    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+    Ok(serde_json::json!({"error": error}))
 }
 
 type AlignmentFailure = (usize, String, String);
