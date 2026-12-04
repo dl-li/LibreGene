@@ -18,7 +18,9 @@ describe('PrimerOverviewDialog visibility controls', () => {
     );
 
     expect(visibleHtml).toContain('aria-label="Hide Primer"');
+    expect(visibleHtml).toContain('lucide lucide-eye size-4');
     expect(hiddenHtml).toContain('aria-label="Show Primer"');
+    expect(hiddenHtml).toContain('lucide lucide-eye-off size-4');
   });
 });
 

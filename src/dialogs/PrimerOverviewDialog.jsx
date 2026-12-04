@@ -84,7 +84,7 @@ export function PrimerVisibilityButton({ primer, onPrimerChange }) {
         onPrimerChange?.({ ...primer, hidden: !primer.hidden });
       }}
     >
-      {primer.hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+      {primer.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
     </button>
   );
 }
