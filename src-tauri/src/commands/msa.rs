@@ -10,8 +10,8 @@ use tauri::{AppHandle, State};
 use tokio::sync::RwLock;
 
 use crate::payload::{
-    broadcast_project_for_id, filter_project, prune_orphan_bindings, sidebar_project_list,
-    with_mutation_meta, with_projects_list, MutationField, ProjectParams,
+    broadcast_project_change_arcs_excluding_source, filter_project, prune_orphan_bindings,
+    sidebar_project_list, with_mutation_meta, with_projects_list, MutationField, ProjectParams,
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs, AppState,
@@ -40,6 +40,31 @@ fn response(pm: &ProjectManager, project_id: &str) -> Result<serde_json::Value, 
     ))
 }
 
+fn mutation_response(
+    pm: &ProjectManager,
+    project_id: &str,
+) -> Result<serde_json::Value, serde_json::Value> {
+    let Some(project) = pm.get_project_by_id(project_id) else {
+        return Err(serde_json::json!({"error": "Project not found"}));
+    };
+    Ok(with_mutation_meta(
+        serde_json::json!({
+            "msaRows": &project.msa_rows,
+            "msaAligned": project.msa_aligned,
+            "referenceRowId": &project.reference_row_id,
+            "moleculeType": &project.molecule_type,
+        }),
+        pm,
+        project_id,
+        &[
+            MutationField::MsaRows,
+            MutationField::MsaAligned,
+            MutationField::ReferenceRowId,
+            MutationField::MoleculeType,
+        ],
+    ))
+}
+
 async fn response_with_projects(
     pm: &Arc<RwLock<ProjectManager>>,
     agent_tabs: &AgentTabs,
@@ -47,7 +72,7 @@ async fn response_with_projects(
 ) -> serde_json::Value {
     let data = {
         let pm = pm.read().await;
-        match response(&pm, project_id) {
+        match mutation_response(&pm, project_id) {
             Ok(data) => data,
             Err(error) => return error,
         }
@@ -284,9 +309,10 @@ async fn do_update_msa<R: tauri::Runtime>(
         }
         pm.mark_dirty(&project_id);
     }
-    broadcast_project_for_id(
+    broadcast_project_change_arcs_excluding_source(
         &app_handle,
-        &state,
+        &state.pm,
+        &state.agent_tabs,
         &project_id,
         Some(webview_window.label()),
     )
@@ -466,9 +492,10 @@ async fn do_align_msa<R: tauri::Runtime>(
             .unwrap_or(0) as i64;
         pm.mark_dirty(&project_id);
     }
-    broadcast_project_for_id(
+    broadcast_project_change_arcs_excluding_source(
         &app_handle,
-        &state,
+        &state.pm,
+        &state.agent_tabs,
         &project_id,
         Some(webview_window.label()),
     )
