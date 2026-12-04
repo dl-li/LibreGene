@@ -340,25 +340,6 @@ fn filter_project_inner(
     data
 }
 
-/// Emit the current project state + project list as a Tauri event.
-pub(crate) async fn broadcast_project<R: Runtime>(
-    app_handle: &AppHandle<R>,
-    state: &State<'_, AppState>,
-    source: Option<&str>,
-) {
-    broadcast_project_arcs(app_handle, &state.pm, &state.agent_tabs, source).await;
-}
-
-pub(crate) async fn broadcast_project_for_id<R: Runtime>(
-    app_handle: &AppHandle<R>,
-    state: &State<'_, AppState>,
-    project_id: &str,
-    source: Option<&str>,
-) {
-    broadcast_project_change_arcs(app_handle, &state.pm, &state.agent_tabs, project_id, source)
-        .await;
-}
-
 /// Full synchronization for project collection changes and legacy callers.
 pub(crate) async fn broadcast_project_arcs<R: Runtime>(
     app_handle: &AppHandle<R>,

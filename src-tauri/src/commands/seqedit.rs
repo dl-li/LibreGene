@@ -146,14 +146,15 @@ pub(crate) async fn set_roi(
             pm.mark_dirty(&project_id);
         }
     }
-    crate::payload::broadcast_project_for_id(
+    crate::payload::broadcast_project_change_arcs_excluding_source(
         &app_handle,
-        &state,
+        &state.pm,
+        &state.agent_tabs,
         &project_id,
         Some(webview_window.label()),
     )
     .await;
-    Ok(serde_json::json!({"status": "ok"}))
+    Ok(serde_json::json!({"status": "ok", "roi": [start, end]}))
 }
 
 #[tauri::command]
@@ -170,14 +171,15 @@ pub(crate) async fn clear_roi(
             pm.mark_dirty(&project_id);
         }
     }
-    crate::payload::broadcast_project_for_id(
+    crate::payload::broadcast_project_change_arcs_excluding_source(
         &app_handle,
-        &state,
+        &state.pm,
+        &state.agent_tabs,
         &project_id,
         Some(webview_window.label()),
     )
     .await;
-    Ok(serde_json::json!({"status": "ok"}))
+    Ok(serde_json::json!({"status": "ok", "roi": null}))
 }
 
 // ---------------------------------------------------------------------------

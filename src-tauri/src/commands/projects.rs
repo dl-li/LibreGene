@@ -7,7 +7,8 @@ use crate::kernels::{
     NewFeatureInput,
 };
 use crate::payload::{
-    broadcast_project, filter_project, resolve_project_id, sidebar_project_list, ProjectParams,
+    broadcast_project_list_arcs, filter_project, resolve_project_id, sidebar_project_list,
+    ProjectParams,
 };
 use crate::state::{validate_user_path, AppState, SEQ_EXTS, TEXT_EXPORT_EXTS};
 
@@ -183,7 +184,7 @@ pub(crate) async fn save_file_impl<R: tauri::Runtime>(
             drop(at);
             crate::mcp::rekey_fragments_of(&state.workspace, &project_id, &final_id).await;
             crate::session_log::rekey_project(&app_handle, &project_id, &final_id).await;
-            broadcast_project(&app_handle, &state, source).await;
+            broadcast_project_list_arcs(&app_handle, &state.pm, &state.agent_tabs, source).await;
         }
         crate::session_log::mark_project_saved(&app_handle, &state.pm, &final_id).await;
     }
@@ -349,7 +350,13 @@ pub(crate) async fn rekey_project(
     crate::mcp::rekey_fragments_of(&state.workspace, &old_id, &new_id).await;
     crate::session_log::rekey_project(&app_handle, &old_id, &new_id).await;
 
-    broadcast_project(&app_handle, &state, Some(webview_window.label())).await;
+    broadcast_project_list_arcs(
+        &app_handle,
+        &state.pm,
+        &state.agent_tabs,
+        Some(webview_window.label()),
+    )
+    .await;
     Ok(serde_json::json!({"status": "ok", "newId": new_id}))
 }
 
