@@ -40,6 +40,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 
 ### 通用
 
+- **严禁擅自操作用户的电脑（最高优先级）**：未经用户当次明确许可，不得通过 CUA、AppleScript、系统事件或其他方式点击、输入、切换窗口、打开文件、控制应用或读取屏幕；不得以测试、复现或验证为由自行操作。
 - **尽量不写注释**；必要时写简短注释说明 Why。
 - 改完必须验证：前端 `npx vite build`，后端 `cargo test -p libregene-core --lib`，Rust 改动另跑 `cd src-tauri && cargo build`。
 - **tauri dev 只监听 `src-tauri/`**：改 `backend/libregene-core` 需 `touch src-tauri/src/*.rs` 手动触发重编译。
@@ -52,7 +53,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 1. 修复前 `git status` + `git log --oneline -5` 确认状态
 2. **每修一个 Bug 单独提交一次**（`git add` 只含相关文件）
 3. 提交前跑对应测试和构建；提交信息用英文：`fix: ...` / `refactor: ...`
-4. 涉及 UI 的改动在 tmux 中的 Tauri dev 验证
+4. 涉及 UI 的改动通过 tmux 中的 Tauri dev 日志确认启动与编译；需要实际操作界面时，必须另行获得用户当次明确许可
 
 ### 前端
 
