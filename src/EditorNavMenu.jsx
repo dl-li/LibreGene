@@ -1001,7 +1001,7 @@ export default function EditorNavMenu({
                       showNotice('Show Alignments', true);
                     }
             }
-            contentClassName="min-w-56 overflow-visible"
+            contentClassName="min-w-56"
           >
             <DropdownMenuCheckboxItem
               checked={showAlignments}
