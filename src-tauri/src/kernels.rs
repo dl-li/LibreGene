@@ -1257,20 +1257,17 @@ pub(crate) async fn do_set_methylation<R: Runtime>(
     }
 
     if should_broadcast {
-        broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+        broadcast_project_change_arcs_excluding_source(
+            app_handle, pm, agent_tabs, project_id, source,
+        )
+        .await;
     }
 
     let result = {
         let pm = pm.read().await;
-        let params = ProjectParams {
-            enzyme_filter: Some("all".to_string()),
-            row_start: None,
-            row_end: None,
-            cpl: None,
-        };
         let data = pm
             .get_project_by_id(project_id)
-            .map(|p| filter_project(p, &params))
+            .map(|p| serde_json::json!({"enzymes": &p.derived.enzymes}))
             .unwrap_or(serde_json::json!({"error": "Project not found after methylation"}));
         with_mutation_meta(data, &pm, project_id, &[MutationField::Enzymes])
     };
