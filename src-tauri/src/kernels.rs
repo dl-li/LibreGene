@@ -831,7 +831,8 @@ pub(crate) async fn do_add_features_with_history<R: Runtime>(
     } else {
         Some(crate::session_log::SKIP_SESSION_HISTORY_SOURCE)
     };
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
 
     Ok(feature_mutation_response(pm, agent_tabs, project_id).await)
 }
@@ -864,7 +865,8 @@ pub(crate) async fn do_delete_feature<R: Runtime>(
         feats
     };
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
 
     let data = {
         let pm = pm.read().await;
@@ -908,7 +910,8 @@ where
         pm.mark_dirty(project_id);
     }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
 
     Ok(feature_mutation_response(pm, agent_tabs, project_id).await)
 }
@@ -936,7 +939,8 @@ where
         pm.mark_dirty(project_id);
     }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
     Ok(feature_mutation_response(pm, agent_tabs, project_id).await)
 }
 
@@ -1003,7 +1007,8 @@ pub(crate) async fn do_set_text_colors<R: Runtime>(
         pm.mark_dirty(project_id);
     }
 
-    broadcast_project_change_arcs(app_handle, pm, agent_tabs, project_id, source).await;
+    broadcast_project_change_arcs_excluding_source(app_handle, pm, agent_tabs, project_id, source)
+        .await;
 
     let data = {
         let pm = pm.read().await;
