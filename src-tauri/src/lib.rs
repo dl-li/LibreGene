@@ -186,6 +186,7 @@ pub fn run() {
             commands::misc::get_enzyme_database,
             commands::misc::get_enzyme_providers,
             commands::alignments::add_alignment,
+            commands::alignments::add_alignments,
             commands::alignments::add_alignment_seq,
             commands::alignments::remove_alignment,
             commands::alignments::get_chromatogram,

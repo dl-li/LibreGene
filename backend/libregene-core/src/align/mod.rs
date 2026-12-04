@@ -1136,17 +1136,31 @@ pub fn align_read_checked_with_quality(
     read: &str,
     quality: Option<&[u8]>,
     circular: bool,
+    algorithm: AlignAlgorithm,
+) -> Result<Alignment, AlignReject> {
+    align_read_with_shared_index(template, read, quality, circular, algorithm, None)
+}
+
+fn align_read_with_shared_index(
+    template: &str,
+    read: &str,
+    quality: Option<&[u8]>,
+    circular: bool,
     _algorithm: AlignAlgorithm,
+    shared: Option<&snapgene::SnapGeneAligner>,
 ) -> Result<Alignment, AlignReject> {
     let quality = quality.filter(|q| q.len() == read.len());
     #[cfg(feature = "legacy-aligners")]
     let algorithm = _algorithm;
     #[cfg(not(feature = "legacy-aligners"))]
     let algorithm = AlignAlgorithm::SnapGene;
+    let local = (algorithm == AlignAlgorithm::SnapGene && shared.is_none())
+        .then(|| snapgene::SnapGeneAligner::new(template, circular));
+    let hybrid = shared.or(local.as_ref());
     let mut alignment = match algorithm {
-        AlignAlgorithm::SnapGene => {
-            snapgene::align_read_with_quality(template, read, quality, circular)
-        }
+        AlignAlgorithm::SnapGene => hybrid
+            .expect("SnapGene aligner initialized")
+            .align_with_quality(read, quality),
         #[cfg(feature = "legacy-aligners")]
         AlignAlgorithm::SmithWaterman => align_read_checked(template, read, circular),
         #[cfg(feature = "legacy-aligners")]
@@ -1163,6 +1177,32 @@ pub fn align_read_checked_with_quality(
     });
     alignment.algorithm = algorithm.as_str().to_string();
     Ok(alignment)
+}
+
+pub fn align_reads_with_quality(
+    template: &str,
+    reads: &[(String, Option<Vec<u8>>)],
+    circular: bool,
+    algorithm: AlignAlgorithm,
+) -> Vec<Result<Alignment, AlignReject>> {
+    use rayon::prelude::*;
+
+    reads
+        .par_iter()
+        .map_init(
+            || snapgene::SnapGeneAligner::new(template, circular),
+            |aligner, (read, quality)| {
+                align_read_with_shared_index(
+                    template,
+                    read,
+                    quality.as_deref(),
+                    circular,
+                    algorithm,
+                    Some(aligner),
+                )
+            },
+        )
+        .collect()
 }
 
 /// Slide every indel run to its 5'-most equivalent position. A gap can sit

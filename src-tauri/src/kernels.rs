@@ -1428,6 +1428,32 @@ pub(crate) async fn commit_computed_alignment(
     committed_id
 }
 
+pub(crate) async fn commit_computed_alignments(
+    pm: &Arc<RwLock<ProjectManager>>,
+    project_id: &str,
+    expected_revision: u64,
+    computed: Vec<libregene_core::models::Alignment>,
+) -> Option<Vec<String>> {
+    let mut pm = pm.write().await;
+    if pm.template_revision(project_id) != expected_revision {
+        return None;
+    }
+    let mut committed_ids = Vec::with_capacity(computed.len());
+    if let Some(p) = pm.get_project_mut_by_id(project_id) {
+        for mut aln in computed {
+            aln.id = libregene_core::align::next_alignment_id(&p.alignments);
+            committed_ids.push(aln.id.clone());
+            p.alignments.push(aln);
+        }
+    } else {
+        return None;
+    }
+    if !committed_ids.is_empty() {
+        pm.mark_dirty(project_id);
+    }
+    Some(committed_ids)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn do_add_alignment_seq<R: Runtime>(
     app_handle: &AppHandle<R>,
@@ -2977,6 +3003,70 @@ mod tests {
         let p = pm.get_project_by_id("p1").unwrap();
         assert_eq!(p.alignments.len(), 1);
         assert_eq!(p.alignments[0].name, "old");
+    }
+
+    #[tokio::test]
+    async fn commit_computed_alignment_batch_appends_atomically() {
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        pm.write()
+            .await
+            .open_project(
+                "p1".to_string(),
+                ProjectData {
+                    sequence: "ACGT".repeat(50),
+                    length: 200,
+                    topology: "linear".to_string(),
+                    alignments: vec![libregene_core::models::Alignment {
+                        id: "aln-9".to_string(),
+                        name: "existing".to_string(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let revision = pm.read().await.template_revision("p1");
+        let computed = ["first", "second"]
+            .map(|name| libregene_core::models::Alignment {
+                name: name.to_string(),
+                ..Default::default()
+            })
+            .into_iter()
+            .collect();
+        let ids = commit_computed_alignments(&pm, "p1", revision, computed)
+            .await
+            .unwrap();
+        assert_eq!(ids.len(), 2);
+        {
+            let pm = pm.read().await;
+            let p = pm.get_project_by_id("p1").unwrap();
+            assert_eq!(p.alignments.len(), 3);
+            assert_eq!(p.alignments[1].name, "first");
+            assert_eq!(p.alignments[2].name, "second");
+            assert!(p
+                .alignments
+                .iter()
+                .all(|a| a.id != "aln-9" || a.name == "existing"));
+        }
+
+        pm.write().await.bump_template_revision("p1");
+        let stale = vec![libregene_core::models::Alignment {
+            name: "stale".to_string(),
+            ..Default::default()
+        }];
+        assert_eq!(
+            commit_computed_alignments(&pm, "p1", revision, stale).await,
+            None
+        );
+        assert_eq!(
+            pm.read()
+                .await
+                .get_project_by_id("p1")
+                .unwrap()
+                .alignments
+                .len(),
+            3
+        );
     }
 
     #[tokio::test]

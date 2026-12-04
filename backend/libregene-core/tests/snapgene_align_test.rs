@@ -1,5 +1,6 @@
 use libregene_core::align::{
-    align_read_checked_with, align_read_checked_with_quality, alignment_diff, AlignAlgorithm,
+    align_read_checked_with, align_read_checked_with_quality, align_reads_with_quality,
+    alignment_diff, AlignAlgorithm,
 };
 use libregene_core::models::{Alignment, ProjectData};
 
@@ -287,4 +288,36 @@ fn unrelated_read_is_rejected() {
     let t = make_template(100_000, 19);
     let read = make_template(2_000, 23);
     assert!(align_read_checked_with(&t, &read, false, AlignAlgorithm::SnapGene).is_err());
+}
+
+#[test]
+fn batch_alignment_matches_single_alignment_and_preserves_order() {
+    let t = make_template(20_000, 53);
+    let forward = t[1000..2400].to_string();
+    let reverse = libregene_core::utils::reverse_complement(&t[5000..6400]);
+    let unrelated = make_template(1400, 59);
+    let reads = vec![
+        (forward, Some(vec![40; 1400])),
+        (reverse, Some(vec![35; 1400])),
+        (unrelated, None),
+    ];
+    let batch = align_reads_with_quality(&t, &reads, false, AlignAlgorithm::SnapGene);
+    assert_eq!(batch.len(), reads.len());
+    for (result, (read, quality)) in batch.into_iter().zip(&reads) {
+        let single = align_read_checked_with_quality(
+            &t,
+            read,
+            quality.as_deref(),
+            false,
+            AlignAlgorithm::SnapGene,
+        );
+        match (result, single) {
+            (Ok(batch), Ok(single)) => assert_eq!(
+                serde_json::to_value(batch).unwrap(),
+                serde_json::to_value(single).unwrap()
+            ),
+            (Err(batch), Err(single)) => assert_eq!(batch, single),
+            (batch, single) => panic!("batch and single alignment disagree: {batch:?} {single:?}"),
+        }
+    }
 }

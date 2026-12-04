@@ -6,12 +6,12 @@ use libregene_core::models::ProjectData;
 use libregene_core::primer;
 
 use crate::kernels::{
-    alignment_reject_message, commit_computed_alignment, do_add_alignment_seq, do_remove_alignment,
-    parse_align_algorithm,
+    alignment_reject_message, commit_computed_alignment, commit_computed_alignments,
+    do_add_alignment_seq, do_remove_alignment, parse_align_algorithm,
 };
 use crate::payload::{
-    filter_project, prune_orphan_bindings, sidebar_project_list, with_mutation_meta,
-    with_projects_list, MutationField, ProjectParams,
+    alignment_mutation_response, filter_project, prune_orphan_bindings, sidebar_project_list,
+    with_mutation_meta, with_projects_list, MutationField, ProjectParams,
 };
 use crate::state::{new_memory_project_id, validate_user_path, AppState, SEQ_EXTS};
 
@@ -133,6 +133,162 @@ pub(crate) async fn add_alignment(
     };
     let (projects, active_id) = sidebar_project_list(&state.pm, &state.agent_tabs).await;
     Ok(with_projects_list(result, &projects, active_id.as_deref()))
+}
+
+type AlignmentFailure = (usize, String, String);
+
+fn alignment_batch_response(
+    added: usize,
+    data: serde_json::Value,
+    mut failures: Vec<AlignmentFailure>,
+) -> serde_json::Value {
+    failures.sort_by_key(|(index, _, _)| *index);
+    let failed = failures
+        .into_iter()
+        .map(|(_, path, error)| serde_json::json!({"path": path, "error": error}))
+        .collect::<Vec<_>>();
+    serde_json::json!({"added": added, "failed": failed, "data": data})
+}
+
+fn alignment_batch_error(paths: &[String], error: &str) -> serde_json::Value {
+    alignment_batch_response(
+        0,
+        serde_json::Value::Null,
+        paths
+            .iter()
+            .enumerate()
+            .map(|(index, path)| (index, path.clone(), error.to_string()))
+            .collect(),
+    )
+}
+
+#[tauri::command]
+pub(crate) async fn add_alignments(
+    webview_window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    app_handle: AppHandle,
+    project_id: String,
+    paths: Vec<String>,
+    algorithm: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if paths.is_empty() {
+        return Ok(serde_json::json!({"added": 0, "failed": [], "data": null}));
+    }
+    let algorithm = parse_align_algorithm(algorithm.as_deref());
+    let (sequence, circular, expected_revision) = {
+        let pm = state.pm.read().await;
+        let Some(project) = pm.get_project_by_id(&project_id) else {
+            return Ok(alignment_batch_error(&paths, "Project not found"));
+        };
+        if !project.is_dna() {
+            return Ok(alignment_batch_error(
+                &paths,
+                &format!(
+                    "Alignments are only supported for DNA projects; project '{}' is a {} project",
+                    project_id, project.molecule_type
+                ),
+            ));
+        }
+        (
+            project.sequence.clone(),
+            project.topology == "circular",
+            pm.template_revision(&project_id),
+        )
+    };
+
+    let mut failures = Vec::new();
+    let mut files = Vec::new();
+    for (index, path) in paths.into_iter().enumerate() {
+        match validate_user_path(&path, SEQ_EXTS) {
+            Ok(ext) => files.push((index, path, ext)),
+            Err(error) => failures.push((index, path, error)),
+        }
+    }
+
+    let computed = tokio::task::spawn_blocking(move || {
+        let mut parsed_files = Vec::new();
+        for (index, path, ext) in files {
+            let path_buf = std::path::PathBuf::from(&path);
+            match file_io::parse_file(&path_buf) {
+                Ok(project) if project.sequence.is_empty() => {
+                    failures.push((index, path, "File contains no sequence".to_string()));
+                }
+                Ok(project) => parsed_files.push((index, path, path_buf, ext, project)),
+                Err(error) => failures.push((index, path, error.to_string())),
+            }
+        }
+        let reads = parsed_files
+            .iter()
+            .map(|(_, _, _, _, project)| (project.sequence.clone(), project.read_quality.clone()))
+            .collect::<Vec<_>>();
+        let results =
+            libregene_core::align::align_reads_with_quality(&sequence, &reads, circular, algorithm);
+        let mut alignments = Vec::new();
+        for ((index, path, path_buf, ext, _), result) in parsed_files.into_iter().zip(results) {
+            match result {
+                Ok(mut aln) => {
+                    aln.name = path_buf
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("alignment")
+                        .to_string();
+                    if ext == "ab1" {
+                        aln.trace_path = Some(path.clone());
+                    }
+                    alignments.push((index, path, aln));
+                }
+                Err(error) => failures.push((index, path, alignment_reject_message(error))),
+            }
+        }
+        (alignments, failures)
+    })
+    .await
+    .map_err(|e| format!("task join error: {}", e))?;
+    let (computed, mut failures) = computed;
+
+    if computed.is_empty() {
+        return Ok(alignment_batch_response(
+            0,
+            serde_json::Value::Null,
+            failures,
+        ));
+    }
+
+    let (computed_paths, alignments): (Vec<(usize, String)>, Vec<_>) = computed
+        .into_iter()
+        .map(|(index, path, aln)| ((index, path), aln))
+        .unzip();
+    let committed =
+        commit_computed_alignments(&state.pm, &project_id, expected_revision, alignments).await;
+    let Some(committed_ids) = committed else {
+        failures.extend(computed_paths.into_iter().map(|(index, path)| {
+            (
+                index,
+                path,
+                "Project changed while aligning; retry the alignment".to_string(),
+            )
+        }));
+        return Ok(alignment_batch_response(
+            0,
+            serde_json::Value::Null,
+            failures,
+        ));
+    };
+
+    crate::payload::broadcast_project_change_arcs_excluding_source(
+        &app_handle,
+        &state.pm,
+        &state.agent_tabs,
+        &project_id,
+        Some(webview_window.label()),
+    )
+    .await;
+    let data = alignment_mutation_response(&state.pm, &state.agent_tabs, &project_id).await;
+    Ok(alignment_batch_response(
+        committed_ids.len(),
+        data,
+        failures,
+    ))
 }
 
 #[tauri::command]

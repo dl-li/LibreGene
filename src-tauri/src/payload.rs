@@ -208,6 +208,23 @@ pub(crate) async fn feature_mutation_response(
     with_projects_list(data, &projects, active_id.as_deref())
 }
 
+pub(crate) async fn alignment_mutation_response(
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    project_id: &str,
+) -> serde_json::Value {
+    let data = {
+        let pm = pm.read().await;
+        let data = match pm.get_project_by_id(project_id) {
+            Some(p) => serde_json::json!({ "alignments": &p.alignments }),
+            None => serde_json::json!({"error": "Project not found"}),
+        };
+        with_mutation_meta(data, &pm, project_id, &[MutationField::Alignments])
+    };
+    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
+    with_projects_list(data, &projects, active_id.as_deref())
+}
+
 /// Filter enzymes according to the same logic as routes.rs::filter_project.
 pub(crate) fn filter_project(project: &ProjectData, params: &ProjectParams) -> serde_json::Value {
     filter_project_inner(project, params, true)

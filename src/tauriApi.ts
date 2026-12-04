@@ -374,6 +374,11 @@ export async function addAlignment(projectId, path, algorithm) {
   return tauriInvoke('add_alignment', { projectId, path, algorithm });
 }
 
+export async function addAlignments(projectId, paths, algorithm) {
+  assertEditable();
+  return tauriInvoke('add_alignments', { projectId, paths, algorithm });
+}
+
 export async function addAlignmentSeq(projectId, name, seq, algorithm) {
   assertEditable();
   return tauriInvoke('add_alignment_seq', { projectId, name, seq, algorithm });

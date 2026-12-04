@@ -12,7 +12,7 @@ import {
   deletePrimer as deletePrimerCommand,
   setTopology,
   setTextColors as setTextColorsCommand,
-  addAlignment as addAlignmentCommand,
+  addAlignments as addAlignmentsCommand,
   addAlignmentSeq as addAlignmentSeqCommand,
   removeAlignment as removeAlignmentCommand,
   openAlignmentFileDialog,
@@ -76,7 +76,7 @@ export default function useProjectMutations({
     addPrimers,
     deletePrimer,
     setTextColors,
-    addAlignment,
+    addAlignments,
     addAlignmentSeq,
     removeAlignment,
   } = useMemo(() => {
@@ -96,7 +96,7 @@ export default function useProjectMutations({
       addPrimers: forProject(addPrimersCommand),
       deletePrimer: forProject(deletePrimerCommand),
       setTextColors: forProject(setTextColorsCommand),
-      addAlignment: forProject(addAlignmentCommand),
+      addAlignments: forProject(addAlignmentsCommand),
       addAlignmentSeq: forProject(addAlignmentSeqCommand),
       removeAlignment: forProject(removeAlignmentCommand),
     };
@@ -386,27 +386,18 @@ export default function useProjectMutations({
     async (paths) => {
       if (agentLockedRef.current) return null;
       const gen = ++operationGenRef.current;
-      const failed = [];
-      let added = 0;
-      let lastData = null;
-      for (const path of paths) {
-        try {
-          const data = await addAlignment(path, alignmentAlgorithm);
-          if (operationGenRef.current !== gen) return null;
-          if (data && data.error) {
-            failed.push({ path, error: data.error });
-          } else if (data) {
-            added += 1;
-            lastData = data;
-          }
-        } catch (e) {
-          failed.push({ path, error: String(e?.message || e) });
-        }
+      try {
+        const result = await addAlignments(paths, alignmentAlgorithm);
+        if (operationGenRef.current !== gen) return null;
+        if (result?.data) applyMutation(result.data);
+        return { added: result?.added || 0, failed: result?.failed || [] };
+      } catch (e) {
+        if (operationGenRef.current !== gen) return null;
+        const error = String(e?.message || e);
+        return { added: 0, failed: paths.map((path) => ({ path, error })) };
       }
-      if (lastData) applyMutation(lastData);
-      return { added, failed };
     },
-    [alignmentAlgorithm, addAlignment, applyMutation, agentLockedRef, operationGenRef],
+    [alignmentAlgorithm, addAlignments, applyMutation, agentLockedRef, operationGenRef],
   );
 
   const handleAddAlignment = useCallback(async () => {

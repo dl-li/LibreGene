@@ -865,15 +865,6 @@ fn trim_read_overhang(mut sw: SwResult) -> SwResult {
     sw
 }
 
-pub fn align_read_with_quality(
-    template: &str,
-    read: &str,
-    quality: Option<&[u8]>,
-    circular: bool,
-) -> Result<Alignment, AlignReject> {
-    SnapGeneAligner::new(template, circular).align_with_quality(read, quality)
-}
-
 #[cfg(test)]
 mod quality_tests {
     use super::*;
