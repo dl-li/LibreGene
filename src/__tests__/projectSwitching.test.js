@@ -1,5 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createProjectSwitchQueue } from '../hooks/projectSwitching';
+import { discardInitialDataForRekey } from '../hooks/useProjects';
+
+describe('Save As rekeying', () => {
+  it('does not carry the opening snapshot to the new project ID', () => {
+    const unrelated = { sequence: 'CCCC' };
+    const initialData = {
+      '/tmp/old.gbk': { sequence: 'AAAA', revision: 1 },
+      '/tmp/unrelated.gbk': unrelated,
+    };
+
+    discardInitialDataForRekey(initialData, '/tmp/old.gbk', '/tmp/new.gbk');
+
+    expect(initialData).toEqual({ '/tmp/unrelated.gbk': unrelated });
+  });
+});
 
 function deferred() {
   let resolve;

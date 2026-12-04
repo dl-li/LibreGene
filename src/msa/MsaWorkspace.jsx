@@ -47,23 +47,7 @@ import {
 } from './msaAnalysis';
 import { T, useTranslation } from '@/i18n';
 import { isMsaSavePath, msaSaveBaseName } from '../saveFormats';
-
-function snapshotOf(data) {
-  return {
-    rows: data.msaRows || data.rows || [],
-    moleculeType: data.moleculeType || 'dna',
-    aligned: data.msaAligned ?? data.aligned ?? false,
-    referenceRowId: data.referenceRowId || null,
-  };
-}
-
-function snapshotKey(snapshot) {
-  return JSON.stringify({
-    rows: snapshot.rows,
-    moleculeType: snapshot.moleculeType,
-    aligned: snapshot.aligned,
-  });
-}
+import { applyMsaProjectMutation, snapshotKey, snapshotOf } from './msaProjectState';
 
 function MsaWorkspace({
   projectId,
@@ -94,6 +78,7 @@ function MsaWorkspace({
   const [sequencesOpen, setSequencesOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const projectIdRef = useRef(projectId);
+  const latestRevisionRef = useRef(initialData?.revision || 0);
   const dirtyRef = useRef(dirty);
   const baselineRef = useRef(snapshotKey(snapshotOf(initialData || {})));
   const { canUndo, canRedo } = useSessionEditLog(projectId);
@@ -113,15 +98,25 @@ function MsaWorkspace({
     selectionAnchorRef.current = null;
   }, []);
 
-  const applySnapshot = useCallback(
-    (snapshot) => {
-      setRows(snapshot.rows || []);
-      setMoleculeType(snapshot.moleculeType || 'dna');
-      setAligned(!!snapshot.aligned);
-      setReferenceRowId(snapshot.referenceRowId || null);
-      clearSelection();
+  const applyData = useCallback(
+    (data) => {
+      const next = applyMsaProjectMutation(data, {
+        latestRevisionRef,
+        setRows,
+        setMoleculeType,
+        setAligned,
+        setReferenceRowId,
+      });
+      if (next) clearSelection();
+      return next;
     },
     [clearSelection],
+  );
+  const syncProjects = useCallback(
+    (data, sourceId) => {
+      if (data.projects && projectIdRef.current === sourceId) onProjectsSync(data.projects);
+    },
+    [onProjectsSync],
   );
 
   useEffect(() => {
@@ -130,10 +125,11 @@ function MsaWorkspace({
 
   useEffect(() => {
     let cancelled = false;
+    const sourceId = projectIdRef.current;
     setLoading(true);
     const load = initialData?.msaRows
       ? Promise.resolve(initialData)
-      : getProjectById(projectId, 'all');
+      : getProjectById(sourceId, 'all');
     load
       .then((data) => {
         if (cancelled) return;
@@ -141,10 +137,10 @@ function MsaWorkspace({
           setError(data?.error || t('Failed to load MSA'));
           return;
         }
-        const snapshot = snapshotOf(data);
-        applySnapshot(snapshot);
+        const snapshot = applyData(data);
+        if (!snapshot) return;
         baselineRef.current = snapshotKey(snapshot);
-        const nextDirty = data.dirty === true || projectId.startsWith('untitled-');
+        const nextDirty = data.dirty === true || sourceId.startsWith('untitled-');
         dirtyRef.current = nextDirty;
         setDirty(nextDirty);
       })
@@ -157,7 +153,8 @@ function MsaWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [projectId, initialData, applySnapshot, t]);
+    // Save As rekeys this mounted workspace; it must not rehydrate the opening snapshot.
+  }, [initialData, applyData, t]);
 
   useEffect(() => {
     onDirtyChange(projectId, dirty);
@@ -166,26 +163,27 @@ function MsaWorkspace({
   const commit = useCallback(
     async (snapshot) => {
       if (agentLocked) return { ok: false, error: 'Project is locked by an agent' };
+      const sourceId = projectIdRef.current;
       try {
         const data = await updateMsa(
-          projectIdRef.current,
+          sourceId,
           snapshot.rows,
           snapshot.moleculeType,
           snapshot.aligned,
           snapshot.referenceRowId,
         );
         if (!data || data.error) return { ok: false, error: data?.error || 'MSA update failed' };
-        const next = snapshotOf(data);
-        applySnapshot(next);
+        const next = applyData(data);
+        if (!next) return { ok: true };
         updateDirty(next);
-        if (data.projects) onProjectsSync(data.projects);
+        syncProjects(data, sourceId);
         setError('');
         return { ok: true };
       } catch (commitError) {
         return { ok: false, error: commitError?.message || String(commitError) };
       }
     },
-    [agentLocked, applySnapshot, onProjectsSync, updateDirty],
+    [agentLocked, applyData, syncProjects, updateDirty],
   );
 
   const runAndReport = useCallback(
@@ -201,66 +199,69 @@ function MsaWorkspace({
     if (busy || agentLocked) return;
     setBusy(true);
     setError('');
+    const sourceId = projectIdRef.current;
     try {
-      const data = await alignMsa(projectIdRef.current);
+      const data = await alignMsa(sourceId);
       if (!data || data.error) {
         setError(data?.error || t('Alignment failed'));
         return;
       }
-      const next = {
-        ...snapshotOf(data),
+      const next = applyData({
+        ...data,
         referenceRowId: referenceRowId || data.referenceRowId || null,
-      };
-      applySnapshot(next);
+      });
+      if (!next) return;
       updateDirty(next);
-      if (data.projects) onProjectsSync(data.projects);
+      syncProjects(data, sourceId);
       setNotice(t('Aligned with MUSCLE 5.3'));
     } catch (alignError) {
       setError(alignError?.message || String(alignError));
     } finally {
       setBusy(false);
     }
-  }, [busy, agentLocked, referenceRowId, applySnapshot, onProjectsSync, updateDirty, t]);
+  }, [busy, agentLocked, referenceRowId, applyData, syncProjects, updateDirty, t]);
 
   const restoreHistory = useCallback(
     async (direction) => {
       if (busy || agentLocked) return;
       setBusy(true);
       setError('');
+      const sourceId = projectIdRef.current;
       try {
         const command = direction === 'undo' ? undoProjectEdit : redoProjectEdit;
-        const data = await command(projectIdRef.current);
+        const data = await command(sourceId);
         if (!data || data.error) {
           setError(data?.error || `${direction} failed`);
           return;
         }
-        const next = snapshotOf(data);
-        applySnapshot(next);
+        const next = applyData(data);
+        if (!next) return;
         updateDirty(next);
-        if (data.projects) onProjectsSync(data.projects);
+        syncProjects(data, sourceId);
       } catch (historyError) {
         setError(historyError?.message || String(historyError));
       } finally {
         setBusy(false);
       }
     },
-    [busy, agentLocked, applySnapshot, onProjectsSync, updateDirty],
+    [busy, agentLocked, applyData, syncProjects, updateDirty],
   );
   const handleUndo = useCallback(() => restoreHistory('undo'), [restoreHistory]);
   const handleRedo = useCallback(() => restoreHistory('redo'), [restoreHistory]);
 
   const finishSave = useCallback(
-    (result, sourceId) => {
+    (result, sourceId, savedSnapshot) => {
       if (result.rekeyedFrom === sourceId) {
         projectIdRef.current = result.projectId;
         onRekey(sourceId, result.projectId);
       }
-      const clean = result.dirty === false && result.currentRevision === result.savedRevision;
-      if (clean) {
-        baselineRef.current = snapshotKey(currentSnapshotRef.current);
-        dirtyRef.current = false;
-        setDirty(false);
-      }
+      const clean =
+        result.dirty === false &&
+        result.currentRevision === result.savedRevision &&
+        snapshotKey(currentSnapshotRef.current) === snapshotKey(savedSnapshot);
+      baselineRef.current = clean ? snapshotKey(savedSnapshot) : baselineRef.current;
+      dirtyRef.current = !clean;
+      setDirty(!clean);
       return clean;
     },
     [onRekey],
@@ -274,11 +275,13 @@ function MsaWorkspace({
     const base = msaSaveBaseName(rawName);
     const path = await saveFileDialog(`${base}.msa.fa`, 'msa.fa');
     if (!path) return false;
+    const sourceId = projectIdRef.current;
+    const savedSnapshot = currentSnapshotRef.current;
     try {
-      const result = await saveFile(projectIdRef.current, path);
+      const result = await saveFile(sourceId, path);
       if (result && !result.error) {
         setNotice(t('Saved aligned FASTA'));
-        return finishSave(result, projectIdRef.current);
+        return finishSave(result, sourceId, savedSnapshot);
       }
       setError(result?.error || t('Save failed'));
     } catch (saveError) {
@@ -290,11 +293,13 @@ function MsaWorkspace({
   const handleSave = useCallback(async () => {
     if (!isTauri) return false;
     if (!isMsaSavePath(projectIdRef.current)) return handleSaveAs();
+    const sourceId = projectIdRef.current;
+    const savedSnapshot = currentSnapshotRef.current;
     try {
-      const result = await saveFile(projectIdRef.current, projectIdRef.current);
+      const result = await saveFile(sourceId, sourceId);
       if (result && !result.error) {
         setNotice(t('Saved aligned FASTA'));
-        return finishSave(result, projectIdRef.current);
+        return finishSave(result, sourceId, savedSnapshot);
       }
       setError(result?.error || t('Save failed'));
     } catch (saveError) {

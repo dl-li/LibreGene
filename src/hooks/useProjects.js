@@ -2,6 +2,11 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getProjects, activateProject, deleteProject } from '../tauriApi';
 import { createProjectSwitchQueue } from './projectSwitching';
 
+export function discardInitialDataForRekey(initialDataById, oldId, newId) {
+  delete initialDataById[oldId];
+  delete initialDataById[newId];
+}
+
 export default function useProjects() {
   // Multi-project state
   const [projects, setProjects] = useState([]);
@@ -116,8 +121,8 @@ export default function useProjects() {
     (oldId, newId) => {
       keyMapRef.current[newId] = keyMapRef.current[oldId] ?? oldId;
       delete keyMapRef.current[oldId];
-      initialDataRef.current[newId] = initialDataRef.current[oldId];
-      delete initialDataRef.current[oldId];
+      // The opening snapshot is stale after edits and must never arrive late on the new ID.
+      discardInitialDataForRekey(initialDataRef.current, oldId, newId);
       const handle = handlesRef.current[oldId];
       if (handle) {
         handlesRef.current[newId] = handle;

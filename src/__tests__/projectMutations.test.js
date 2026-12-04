@@ -55,6 +55,23 @@ describe('initial project loading', () => {
     expect(baselineSnapshotRef.current.sequence).toBe('ACGT');
     expect(baselineSnapshotRef.current.features).toEqual(data.features);
   });
+
+  it('rejects an opening snapshot that is older than the current edit', () => {
+    const setSequence = vi.fn();
+    const latestRevisionRef = { current: 8 };
+    const baselineSnapshotRef = { current: { sequence: 'TTTT' } };
+
+    expect(
+      applyInitialProject({ sequence: 'AAAA', revision: 7, dirty: false }, '/tmp/rekeyed.gbk', {
+        latestRevisionRef,
+        baselineSnapshotRef,
+        setSequence,
+      }),
+    ).toBe(false);
+    expect(setSequence).not.toHaveBeenCalled();
+    expect(latestRevisionRef.current).toBe(8);
+    expect(baselineSnapshotRef.current.sequence).toBe('TTTT');
+  });
 });
 
 describe('unified project mutation application', () => {

@@ -9,8 +9,8 @@ use crate::kernels::{
     do_remove_alignment, parse_align_algorithm,
 };
 use crate::payload::{
-    alignment_mutation_response, filter_project, prune_orphan_bindings, with_projects_list,
-    ProjectParams,
+    alignment_mutation_response, filter_project, prune_orphan_bindings, with_project_meta,
+    with_projects_list, ProjectParams,
 };
 use crate::state::{new_memory_project_id, validate_user_path, AppState, SEQ_EXTS};
 
@@ -403,6 +403,7 @@ pub(crate) async fn open_snapgene_snapshot(
         if let Err(e) = pm.load(&id, project) {
             return Ok(serde_json::json!({ "error": e }));
         }
+        return_data = with_project_meta(return_data, &pm, &id);
         (pm.list_projects(), pm.active_id().map(|s| s.to_string()))
     };
     // The load may have evicted another project; drop its bindings.

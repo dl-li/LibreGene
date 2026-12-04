@@ -19,7 +19,8 @@ use crate::payload::{
     broadcast_project_change_arcs_excluding_source, broadcast_project_change_arcs_without_payload,
     broadcast_project_list_arcs, feature_mutation_response, filter_project,
     filter_project_without_enzymes, primer_mutation_response, prune_orphan_bindings,
-    sidebar_project_list, with_mutation_meta, with_projects_list, MutationField, ProjectParams,
+    sidebar_project_list, with_mutation_meta, with_project_meta, with_projects_list, MutationField,
+    ProjectParams,
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs,
@@ -103,6 +104,7 @@ pub(crate) async fn do_open_file(
                 // A fresh load reflects the file on disk — clear any stale
                 // dirty marker from a previous in-memory incarnation.
                 pm.mark_clean(&id);
+                return_data = with_project_meta(return_data, &pm, &id);
                 (pm.list_projects(), pm.active_id().map(|s| s.to_string()))
             };
             // The load may have evicted another project; drop its bindings.
@@ -271,6 +273,7 @@ pub(crate) async fn do_create_project(
         }
         // New in-memory projects start dirty so closing them prompts a save.
         pm.mark_dirty(&id);
+        return_data = with_project_meta(return_data, &pm, &id);
         (pm.list_projects(), pm.active_id().map(|s| s.to_string()))
     };
     // The load may have evicted another project; drop its bindings.
@@ -2231,6 +2234,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn open_file_response_carries_revision_for_stale_snapshot_guards() {
+        let path = std::env::temp_dir().join(format!(
+            "libregene-open-revision-{}.fasta",
+            std::process::id()
+        ));
+        std::fs::write(&path, ">sequence\nACGT\n").unwrap();
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        let agent_tabs: AgentTabs = Arc::new(RwLock::new(HashMap::new()));
+        let workspace: crate::mcp::Workspace = Arc::new(RwLock::new(Vec::new()));
+        let out = do_open_file(
+            &pm,
+            &agent_tabs,
+            &workspace,
+            path.to_string_lossy().into_owned(),
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(out.get("error").is_none(), "{out}");
+        let id = out["id"].as_str().unwrap();
+        let revision = pm.read().await.revision(id);
+        assert!(revision > 0);
+        assert_eq!(out["revision"], revision);
+        assert_eq!(out["projectId"], id);
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
     async fn save_as_adopts_chosen_file_stem_as_locus() {
         let pm = Arc::new(RwLock::new(ProjectManager::new()));
         pm.write()
@@ -2776,6 +2807,10 @@ mod tests {
         );
         assert!(pm.is_dirty(first_id));
         assert!(pm.is_dirty(second_id));
+        assert_eq!(first["revision"], pm.revision(first_id));
+        assert_eq!(second["revision"], pm.revision(second_id));
+        assert_eq!(first["projectId"], first_id);
+        assert_eq!(second["projectId"], second_id);
     }
 
     #[tokio::test]
