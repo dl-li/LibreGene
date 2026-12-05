@@ -314,26 +314,37 @@ fn normalize_chain(
 ) -> Option<Vec<Seed>> {
     if circular {
         let n = template_len as i64;
-        for i in 1..chain.len() {
-            let previous_end = chain[i - 1].t_end as i64;
-            let start = chain[i].t_start as i64;
-            let end = chain[i].t_end as i64;
-            let center = (previous_end + 1 - start).div_euclid(n);
+        let mut normalized = Vec::with_capacity(chain.len());
+        normalized.push(chain[0].clone());
+        for mut seed in chain.into_iter().skip(1) {
+            let previous = normalized.last().expect("first seed");
+            let previous_end = previous.t_end as i64;
+            let target = previous.t_start as i64 + (seed.r_start - previous.r_start) as i64;
+            let start = seed.t_start as i64;
+            let end = seed.t_end as i64;
+            let center = (target - start).div_euclid(n);
             let mut best = None;
             for copy in center - 1..=center + 1 {
                 let shifted = (start + copy * n, end + copy * n);
-                if shifted.0 > previous_end
-                    && shifted.0 >= 0
+                if shifted.0 >= 0
                     && shifted.1 < subject_len as i64
-                    && best.is_none_or(|(old_start, _)| shifted.0 < old_start)
+                    && best.is_none_or(|(old_start, _, old_distance)| {
+                        let distance = shifted.0.abs_diff(target);
+                        distance < old_distance
+                            || (distance == old_distance && shifted.0 < old_start)
+                    })
                 {
-                    best = Some(shifted);
+                    best = Some((shifted.0, shifted.1, shifted.0.abs_diff(target)));
                 }
             }
-            let (start, end) = best?;
-            chain[i].t_start = start as usize;
-            chain[i].t_end = end as usize;
+            let (start, end, _) = best?;
+            if start > previous_end {
+                seed.t_start = start as usize;
+                seed.t_end = end as usize;
+                normalized.push(seed);
+            }
         }
+        chain = normalized;
         let shift = -((chain[0].t_start as i64 - n).div_euclid(n));
         for seed in &mut chain {
             seed.t_start = (seed.t_start as i64 + shift * n) as usize;
@@ -866,7 +877,7 @@ fn trim_read_overhang(mut sw: SwResult) -> SwResult {
 }
 
 #[cfg(test)]
-mod quality_tests {
+mod tests {
     use super::*;
 
     #[test]
@@ -896,5 +907,18 @@ mod quality_tests {
         let seeds = find_seeds(read, &index, read.len(), false, k, (10, 30));
         assert!(!seeds.is_empty());
         assert!(seeds.iter().all(|s| s.r_start >= 10 && s.r_end < 30));
+    }
+
+    #[test]
+    fn circular_normalization_discards_cross_copy_outliers() {
+        let seed = |t_start, r_start| Seed {
+            t_start,
+            t_end: t_start + 14,
+            r_start,
+            r_end: r_start + 14,
+        };
+        let chain = vec![seed(110, 0), seed(131, 21), seed(240, 42), seed(173, 63)];
+        let normalized = normalize_chain(chain, 100, 300, true).unwrap();
+        assert_eq!(normalized, vec![seed(110, 0), seed(131, 21), seed(173, 63)]);
     }
 }
