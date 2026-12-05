@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { baseSeqY, cw, enzLabelW, getX, primerLabelW } from '../editorConstants';
 import { editorCanvasHex, ensureReadableColor, shiftAbutLightness } from './colors';
 import { MAX_ENZ_LABEL_COLS } from './enzymeGeometry';
+import { continuousEnzymeLiftCap } from './continuousLayout';
 import { assignPrimerTracks, shareReversePrimerFeatureOffsets } from './primerTrackLayout';
 import { buildSegmentRowIndex, entitiesInRowRange, visibleRowRange } from './rowIndex';
 
@@ -458,7 +459,12 @@ export default function useTrackPacking({
     // screen, no matter how many enzymes are shown. Wrap mode is unbounded
     // (vertical scrolling reaches every label).
     const enzLiftCap = continuous
-      ? Math.max(lp.enzTrackHeight * 2, viewportH * 0.45 - (lp.enzLabelBase + lp.enzAbovePad))
+      ? continuousEnzymeLiftCap({
+          viewportHeight: viewportH,
+          trackHeight: lp.enzTrackHeight,
+          labelBase: lp.enzLabelBase,
+          abovePad: lp.enzAbovePad,
+        })
       : Infinity;
     for (let r = 0; r < numRows; r++) {
       const rEnz = enzymesByRow[r];

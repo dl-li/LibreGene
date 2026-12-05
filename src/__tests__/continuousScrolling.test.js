@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { continuousWheelDelta, createScrollAxisScheduler } from '../editor/continuousScrolling';
-import { continuousTopPadding } from '../editor/continuousLayout';
+import { continuousEnzymeLiftCap, continuousTopPadding } from '../editor/continuousLayout';
 import { continuousVerticalThumbTop } from '../components/ContinuousVerticalScrollbar';
 
 const wheel = (overrides = {}) => ({
@@ -70,6 +70,36 @@ describe('continuous vertical layout', () => {
         alignmentCount: 20,
       }),
     ).toBe(0);
+  });
+
+  it('does not add centering below an already tall enzyme track', () => {
+    expect(
+      continuousTopPadding({
+        viewportHeight: 1000,
+        contentHeight: 500,
+        sequenceY: 300,
+        alignmentCount: 0,
+      }),
+    ).toBe(0);
+  });
+
+  it('caps enzyme labels within the upper viewport while keeping a minimum track', () => {
+    expect(
+      continuousEnzymeLiftCap({
+        viewportHeight: 1000,
+        trackHeight: 10,
+        labelBase: 51,
+        abovePad: 10,
+      }),
+    ).toBe(159);
+    expect(
+      continuousEnzymeLiftCap({
+        viewportHeight: 200,
+        trackHeight: 10,
+        labelBase: 51,
+        abovePad: 10,
+      }),
+    ).toBe(20);
   });
 
   it('maps the drag handle across the vertical scroll range', () => {
