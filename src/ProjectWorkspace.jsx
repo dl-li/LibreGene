@@ -17,6 +17,7 @@ import ContinuousOverview from './components/ContinuousOverview';
 import ContinuousVerticalScrollbar from './components/ContinuousVerticalScrollbar';
 import ContinuousAlignmentNavigator from './workspace/ContinuousAlignmentNavigator';
 import { mapTextColorPalette } from './editor/textColors';
+import { allowsNativeVerticalScroll } from './editor/continuousLayout';
 import MapView from './MapView';
 import {
   loadProviderData,
@@ -1158,7 +1159,7 @@ function ProjectWorkspace({
         <>
           <main
             ref={mainScrollRef}
-            className="w-full flex-1 overflow-y-auto overscroll-contain hide-scrollbar transition-[padding] duration-300 ease-out"
+            className={`w-full flex-1 ${allowsNativeVerticalScroll(viewMode) ? 'overflow-y-auto' : 'overflow-y-hidden'} overscroll-contain hide-scrollbar transition-[padding] duration-300 ease-out`}
             // Hovered SVG labels are reordered for paint priority; native scroll
             // anchoring can mistake that for a layout change and shift the page.
             style={{ overflowAnchor: 'none' }}

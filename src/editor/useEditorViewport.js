@@ -220,13 +220,15 @@ export function useViewportMapping({
       const scroller = scrollContainerRef?.current;
       const rowTop = rowY[row] - (rowAbove[row] || 0);
       const rowBottom = rowY[row] + (rowBelow[row] || 0);
-      const st = liveScrollTopRef.current;
-      if (!(rowTop >= st && rowBottom <= st + viewportH)) {
-        const newTop = Math.max(0, rowTop - 40);
-        if (scroller) scroller.scrollTop = newTop;
-        else window.scrollTo(0, newTop);
-        liveScrollTopRef.current = newTop;
-        setScrollY(newTop);
+      if (!continuous) {
+        const st = liveScrollTopRef.current;
+        if (!(rowTop >= st && rowBottom <= st + viewportH)) {
+          const newTop = Math.max(0, rowTop - 40);
+          if (scroller) scroller.scrollTop = newTop;
+          else window.scrollTo(0, newTop);
+          liveScrollTopRef.current = newTop;
+          setScrollY(newTop);
+        }
       }
       if (continuous) {
         const el = containerRef?.current;

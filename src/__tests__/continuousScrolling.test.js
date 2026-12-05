@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { continuousWheelDelta, createScrollAxisScheduler } from '../editor/continuousScrolling';
-import { continuousEnzymeLiftCap, continuousTopPadding } from '../editor/continuousLayout';
-import { continuousVerticalThumbTop } from '../components/ContinuousVerticalScrollbar';
+import {
+  allowsNativeVerticalScroll,
+  continuousEnzymeLiftCap,
+  continuousTopPadding,
+} from '../editor/continuousLayout';
+import { continuousVerticalDrag } from '../components/ContinuousVerticalScrollbar';
 
 const wheel = (overrides = {}) => ({
   deltaX: 0,
@@ -102,29 +106,54 @@ describe('continuous vertical layout', () => {
     ).toBe(20);
   });
 
-  it('maps the drag handle across the vertical scroll range', () => {
-    const metrics = {
-      scrollHeight: 2000,
-      viewportHeight: 1000,
+  it('starts the drag handle in the middle', () => {
+    const result = continuousVerticalDrag({
+      startScrollTop: 0,
+      scrollRange: 1000,
       trackHeight: 500,
       handleHeight: 44,
-    };
-    expect(continuousVerticalThumbTop({ ...metrics, scrollTop: 0 })).toBe(0);
-    expect(continuousVerticalThumbTop({ ...metrics, scrollTop: 500 })).toBe(228);
-    expect(continuousVerticalThumbTop({ ...metrics, scrollTop: 1000 })).toBe(456);
-    expect(continuousVerticalThumbTop({ ...metrics, scrollTop: 2000 })).toBe(456);
+      delta: 0,
+    });
+    expect(result.handleTop).toBe(228);
   });
 
-  it('parks the handle when vertical scrolling is unnecessary', () => {
+  it('moves content and the handle by the same pixel delta', () => {
+    const result = continuousVerticalDrag({
+      startScrollTop: 200,
+      scrollRange: 1000,
+      trackHeight: 500,
+      handleHeight: 44,
+      delta: 80,
+    });
+    expect(result.appliedDelta).toBe(80);
+    expect(result.scrollTop).toBe(280);
+    expect(result.handleTop).toBe(308);
+  });
+
+  it('clamps the shared drag delta at the content and handle boundaries', () => {
     expect(
-      continuousVerticalThumbTop({
-        scrollTop: 0,
-        scrollHeight: 900,
-        viewportHeight: 1000,
+      continuousVerticalDrag({
+        startScrollTop: 0,
+        scrollRange: 1000,
         trackHeight: 500,
         handleHeight: 44,
-      }),
+        delta: -50,
+      }).appliedDelta,
     ).toBe(0);
+    expect(
+      continuousVerticalDrag({
+        startScrollTop: 900,
+        scrollRange: 1000,
+        trackHeight: 500,
+        handleHeight: 44,
+        delta: 200,
+      }).appliedDelta,
+    ).toBe(100);
+  });
+
+  it('disables native vertical scrolling only in continuous mode', () => {
+    expect(allowsNativeVerticalScroll('continuous')).toBe(false);
+    expect(allowsNativeVerticalScroll('wrap')).toBe(true);
   });
 });
 
