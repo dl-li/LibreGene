@@ -14,6 +14,7 @@ import {
 import { orientChromatogram } from './chromatogram';
 import FeatureScrollbar from './components/FeatureScrollbar';
 import ContinuousOverview from './components/ContinuousOverview';
+import ContinuousVerticalScrollbar from './components/ContinuousVerticalScrollbar';
 import ContinuousAlignmentNavigator from './workspace/ContinuousAlignmentNavigator';
 import { mapTextColorPalette } from './editor/textColors';
 import MapView from './MapView';
@@ -1353,6 +1354,9 @@ function ProjectWorkspace({
                 alignNavRef={alignNavRef}
               />
             </div>
+          )}
+          {!hidden && viewMode === 'continuous' && (
+            <ContinuousVerticalScrollbar scrollContainerRef={mainScrollRef} />
           )}
 
           <MapView

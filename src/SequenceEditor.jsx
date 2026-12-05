@@ -12,6 +12,7 @@ import {
   amplimerGreen,
 } from './editorConstants';
 import { alignmentGapSegments, insertionBases } from './editor/alignmentLayout';
+import { continuousTopPadding } from './editor/continuousLayout';
 import { matchedSeqOf, reverseComplement } from './editor/seqUtils';
 import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/textColors';
 import { buildCDSData, isTranslatable } from './editor/translation';
@@ -2200,6 +2201,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
   );
 
   const svgHeight = rowY[rowY.length - 1] + Math.max(40, rowBelow[numRows - 1] + 24);
+  const contentPaddingTop = continuous
+    ? continuousTopPadding({
+        viewportHeight: viewportH,
+        contentHeight: svgHeight,
+        sequenceY: rowY[0],
+        alignmentCount: alignmentTracks.length,
+      })
+    : 0;
   avgRowPitchRef.current = numRows > 1 ? (rowY[numRows - 1] - rowY[0]) / (numRows - 1) : 60;
 
   // --- enzyme track assignment is now in the spacing memo (enzymeRowTracks) ---
@@ -2915,7 +2924,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         style={{
           backgroundColor: bgColor,
           width: '100%',
-          minHeight: '100vh',
+          minHeight: continuous ? '100%' : '100vh',
           // Block + auto margins (not flex justify-center): when the row is
           // widened by insertion slots, flex centering makes the left
           // overflow unreachable while scrolling.
@@ -2931,9 +2940,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
             width: svgWidth,
             position: 'relative',
             margin: '0 auto',
-            // Continuous: centre the single block vertically when it is
-            // shorter than the viewport.
-            paddingTop: continuous ? Math.max(0, (viewportH - svgHeight) / 2) : 0,
+            paddingTop: contentPaddingTop,
           }}
         >
           <svg

@@ -76,6 +76,7 @@ export const zh = {
   History: '历史记录',
   'Wrap (Vertical)': '换行（纵向）',
   'Continuous (Horizontal)': '连续（横向）',
+  'Drag to scroll vertically': '拖动以上下滚动',
   'Show ORFs': '显示 ORF',
   'Show Both Strands': '显示双链',
   'Show Text Color': '显示文字颜色',
