@@ -12,6 +12,7 @@ export default function EditorDialogs({
   onFeatureColorChange,
   onFeatureLocationChange,
   onFeatureNameChange,
+  onFeatureNoteChange,
   onFeatureStrandChange,
   onFeatureAdd,
   onDeleteFeature,
@@ -56,6 +57,7 @@ export default function EditorDialogs({
         onFeatureColorChange={onFeatureColorChange}
         onFeatureLocationChange={onFeatureLocationChange}
         onFeatureNameChange={onFeatureNameChange}
+        onFeatureNoteChange={onFeatureNoteChange}
         onFeatureStrandChange={onFeatureStrandChange}
         newFeatureLoc={createFeatureLoc}
         onFeatureAdd={onFeatureAdd}

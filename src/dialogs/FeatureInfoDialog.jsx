@@ -17,6 +17,13 @@ function stripHtml(str) {
   return str.replace(/<[^>]*>/g, '');
 }
 
+const FEATURE_NOTE_KEY = 'libregene_note';
+
+function readFeatureNote(feature) {
+  const entry = feature?.qualifiers?.find(([key]) => key === FEATURE_NOTE_KEY);
+  return entry ? String(entry[1] ?? '') : null;
+}
+
 /* ---------- Location helpers (UI strings are 1-based inclusive) ---------- */
 
 function unwrapComplement(loc) {
@@ -141,7 +148,7 @@ function extractQualifiers(feature) {
   }
 
   for (const [key, vals] of rawQuals) {
-    if (key === 'note' || key === 'translation') continue;
+    if (key === 'note' || key === 'translation' || key === FEATURE_NOTE_KEY) continue;
     for (const v of vals) {
       quals.push({ key, value: stripHtml(v) });
     }
@@ -152,6 +159,11 @@ function extractQualifiers(feature) {
       key: 'translation (imported, reference only)',
       value: stripHtml(value).replace(/\s+/g, ''),
     });
+  }
+
+  const libregeneNote = rawQuals.get(FEATURE_NOTE_KEY)?.[0];
+  if (libregeneNote !== undefined) {
+    quals.push({ key: FEATURE_NOTE_KEY, value: libregeneNote });
   }
 
   const rawNotes = rawQuals.get('note');
@@ -169,7 +181,7 @@ function extractQualifiers(feature) {
 
   if (feature.translation) {
     quals.push({
-      key: 'translation (LibreGene)',
+      key: 'libregene_trasnlation',
       value: stripHtml(feature.translation).replace(/\s+/g, ''),
     });
   }
@@ -247,6 +259,39 @@ function FtypeSelect({ value, onChange, autoFocus, onBlur, options = FTYPE_OPTIO
   );
 }
 
+function FeatureNoteField({ id, enabled, value, onEnabledChange, onChange }) {
+  return (
+    <>
+      <span className={LABEL_CLS}>
+        <T>{'Note'}</T>
+      </span>
+      <div className="min-w-0">
+        <label htmlFor={id} className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            id={id}
+            type="checkbox"
+            checked={enabled}
+            onChange={(event) => onEnabledChange(event.target.checked)}
+            className="size-3.5 accent-current"
+          />
+          <span>
+            <T>{'Add /libregene_note'}</T>
+          </span>
+        </label>
+        {enabled && (
+          <textarea
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            rows={4}
+            aria-label={id}
+            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-2.5 py-2 font-mono text-[13px] outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/40"
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 /* ---------- Component ---------- */
 export default function FeatureInfoDialog({
   feature,
@@ -256,6 +301,7 @@ export default function FeatureInfoDialog({
   onFeatureColorChange,
   onFeatureLocationChange,
   onFeatureNameChange,
+  onFeatureNoteChange,
   onFeatureStrandChange,
   newFeatureLoc,
   onFeatureAdd,
@@ -277,6 +323,10 @@ export default function FeatureInfoDialog({
   const [locError, setLocError] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [nameDirty, setNameDirty] = useState(false);
+  const [noteEnabled, setNoteEnabled] = useState(false);
+  const [noteInput, setNoteInput] = useState('');
+  const [noteDirty, setNoteDirty] = useState(false);
+  const [applyError, setApplyError] = useState('');
 
   // --- Create mode state ---
   const isNewFeature = !feature && newFeatureLoc !== undefined;
@@ -287,6 +337,8 @@ export default function FeatureInfoDialog({
   const [createName, setCreateName] = useState('New Feature');
   const [createLocError, setCreateLocError] = useState('');
   const [createError, setCreateError] = useState('');
+  const [createNoteEnabled, setCreateNoteEnabled] = useState(false);
+  const [createNote, setCreateNote] = useState('');
 
   // Sync when dialog opens in create mode
   const prevOpenRef = useRef(false);
@@ -299,6 +351,8 @@ export default function FeatureInfoDialog({
     setCreateStrandDir('both');
     setCreateLocError('');
     setCreateError('');
+    setCreateNoteEnabled(false);
+    setCreateNote('');
   } else if (!open) {
     prevOpenRef.current = false;
   }
@@ -309,6 +363,11 @@ export default function FeatureInfoDialog({
     prevFeatureId.current = feature?.id;
     if (feature) setNameInput(feature.name || '');
     setNameDirty(false);
+    const note = readFeatureNote(feature);
+    setNoteEnabled(note !== null);
+    setNoteInput(note || '');
+    setNoteDirty(false);
+    setApplyError('');
   }
 
   const currentFtype = feature?.ftype || 'misc_feature';
@@ -360,6 +419,7 @@ export default function FeatureInfoDialog({
         ftype: createFtype,
         color: createColor,
         strand: createStrandDir === 'both' ? '.' : createStrandDir,
+        qualifiers: createNoteEnabled ? [[FEATURE_NOTE_KEY, createNote]] : [],
         // UI input is 1-based; the Tauri layer parses 0-based strings
         locationStr: locationStringTo0based(trimmedLoc),
       });
@@ -390,17 +450,31 @@ export default function FeatureInfoDialog({
     }
     setNameInput(feature?.name || '');
     setNameDirty(false);
+    const note = readFeatureNote(feature);
+    setNoteEnabled(note !== null);
+    setNoteInput(note || '');
+    setNoteDirty(false);
+    setApplyError('');
     onOpenChange(false);
   };
 
   const handleApply = async () => {
     // A pending location edit must be applied or cancelled first.
     if (editingLoc) return;
-    if (nameDirty && onFeatureNameChange) {
-      await onFeatureNameChange(feature.id, nameInput);
+    setApplyError('');
+    try {
+      if (nameDirty && onFeatureNameChange) {
+        await onFeatureNameChange(feature.id, nameInput);
+      }
+      if (noteDirty && onFeatureNoteChange) {
+        await onFeatureNoteChange(feature.id, noteEnabled ? noteInput : null);
+      }
+      setNameDirty(false);
+      setNoteDirty(false);
+      onOpenChange(false);
+    } catch (cause) {
+      setApplyError(String(cause?.message || cause));
     }
-    setNameDirty(false);
-    onOpenChange(false);
   };
 
   const handleEditStrandSelect = (next) => {
@@ -513,6 +587,14 @@ export default function FeatureInfoDialog({
             <div>
               <StrandSegmented value={createStrandDir} onSelect={handleStrandSelect} />
             </div>
+
+            <FeatureNoteField
+              id="create-feature-note"
+              enabled={createNoteEnabled}
+              value={createNote}
+              onEnabledChange={setCreateNoteEnabled}
+              onChange={setCreateNote}
+            />
           </div>
 
           {/* Create error */}
@@ -552,6 +634,11 @@ export default function FeatureInfoDialog({
           setLocError('');
           setNameInput(feature?.name || '');
           setNameDirty(false);
+          const note = readFeatureNote(feature);
+          setNoteEnabled(note !== null);
+          setNoteInput(note || '');
+          setNoteDirty(false);
+          setApplyError('');
           setQualifiersOpen(false);
         }
         onOpenChange(open);
@@ -710,7 +797,25 @@ export default function FeatureInfoDialog({
               onSelect={handleEditStrandSelect}
             />
           </div>
+
+          <FeatureNoteField
+            id="edit-feature-note"
+            enabled={noteEnabled}
+            value={noteInput}
+            onEnabledChange={(enabled) => {
+              setNoteEnabled(enabled);
+              setNoteDirty(true);
+              setApplyError('');
+            }}
+            onChange={(value) => {
+              setNoteInput(value);
+              setNoteDirty(true);
+              setApplyError('');
+            }}
+          />
         </div>
+
+        {applyError && <InlineNotice tone="error">{applyError}</InlineNotice>}
 
         {/* Qualifiers — collapsible, default collapsed */}
         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/40">

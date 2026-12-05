@@ -355,11 +355,24 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         // Keep "note" in qualifiers — the notes field is a ";"-joined copy that can't
         // round-trip note values whose content contains "; ".  The dialog uses qualifiers
         // when available and falls back to the notes field for backward compat.
+        let mut feature_note_seen = false;
         let qualifiers: Vec<(String, String)> = f
             .qualifiers
             .iter()
-            .filter(|(k, v)| !skip_keys.contains(k.as_ref()) && v.is_some())
-            .map(|(k, v)| (k.to_string(), v.as_deref().unwrap_or("").to_string()))
+            .filter_map(|(k, v)| {
+                if skip_keys.contains(k.as_ref()) {
+                    return None;
+                }
+                let value = v.as_deref().unwrap_or("");
+                if k.as_ref() == crate::file_io::feature_note::FEATURE_NOTE_KEY {
+                    if feature_note_seen {
+                        return None;
+                    }
+                    feature_note_seen = true;
+                    return Some((k.to_string(), crate::file_io::feature_note::decode(value)));
+                }
+                v.as_ref().map(|value| (k.to_string(), value.to_string()))
+            })
             .collect();
 
         let feature_id = f
@@ -545,6 +558,16 @@ pub fn write_gbk(project: &ProjectData, path: &Path) -> io::Result<()> {
 
         qualifiers.push((Cow::Borrowed("label"), Some(f.name.clone())));
         qualifiers.push((Cow::Borrowed("libregene_feature_id"), Some(f.id.clone())));
+        if let Some((_, note)) = f
+            .qualifiers
+            .iter()
+            .find(|(key, _)| key == crate::file_io::feature_note::FEATURE_NOTE_KEY)
+        {
+            qualifiers.push((
+                Cow::Borrowed(crate::file_io::feature_note::FEATURE_NOTE_KEY),
+                Some(crate::file_io::feature_note::encode(note)),
+            ));
+        }
 
         // Descriptive notes
         if !f.notes.is_empty() {
@@ -1648,6 +1671,51 @@ mod tests {
             .qualifiers
             .iter()
             .any(|(k, _)| k == "libregene_feature_id"));
+    }
+
+    #[test]
+    fn libregene_note_is_single_encoded_and_round_trips_multiline_text() {
+        let note = "First \"quoted\" line\nsecond /note=\"bad\" 100% \\ 中文\nthird";
+        let mut project = tiny_project("linear");
+        project.features = vec![Feature {
+            id: "feature_note".to_string(),
+            name: "noted".to_string(),
+            start: 2,
+            end: 8,
+            color: "#60A5FA".to_string(),
+            ftype: "misc_feature".to_string(),
+            segments: Vec::new(),
+            strand: "+".to_string(),
+            notes: String::new(),
+            translation: String::new(),
+            qualifiers: vec![
+                ("libregene_note".to_string(), note.to_string()),
+                (
+                    "libregene_note".to_string(),
+                    "ignored duplicate".to_string(),
+                ),
+            ],
+        }];
+        let path = std::env::temp_dir().join(format!(
+            "libregene_feature_note_roundtrip_{}.gbk",
+            std::process::id()
+        ));
+        write_gbk(&project, &path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(text.matches("/libregene_note=").count(), 1, "{text}");
+        assert!(text.contains("%22quoted%22"), "{text}");
+        assert!(text.contains("%0A"), "{text}");
+        assert!(!text.contains("ignored duplicate"), "{text}");
+        let notes = parsed.features[0]
+            .qualifiers
+            .iter()
+            .filter(|(key, _)| key == "libregene_note")
+            .collect::<Vec<_>>();
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].1, note);
     }
 
     #[test]

@@ -2,6 +2,7 @@ pub mod ab1;
 pub mod color;
 pub mod dna;
 pub mod fasta;
+pub mod feature_note;
 pub mod gbk;
 pub mod gpt;
 pub mod snapgene_history;

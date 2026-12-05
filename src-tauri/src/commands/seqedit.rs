@@ -4,7 +4,8 @@ use libregene_core::file_io::strand_colors;
 use libregene_core::models::{Feature, Primer, TextColorRange};
 
 use crate::kernels::{
-    do_get_enzymes, do_set_methylation, do_set_text_colors, do_set_topology, do_update_sequence,
+    do_get_enzymes, do_set_methylation, do_set_text_colors, do_set_topology, do_transform_sequence,
+    do_update_sequence,
 };
 use crate::state::AppState;
 
@@ -90,6 +91,35 @@ pub(crate) async fn update_sequence(
         project_id,
         sequence,
         primers,
+    )
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn transform_sequence(
+    webview_window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    app_handle: AppHandle,
+    project_id: String,
+    operation: String,
+    new_origin: Option<usize>,
+) -> Result<serde_json::Value, String> {
+    let transform = match operation.as_str() {
+        "resetOrigin" => libregene_core::sequence_transform::SequenceTransform::ResetOrigin(
+            new_origin.ok_or_else(|| "newOrigin is required for resetOrigin".to_string())?,
+        ),
+        "reverseComplement" => {
+            libregene_core::sequence_transform::SequenceTransform::ReverseComplement
+        }
+        _ => return Err(format!("invalid sequence transform: {}", operation)),
+    };
+    do_transform_sequence(
+        &app_handle,
+        &state.pm,
+        &state.agent_tabs,
+        Some(webview_window.label()),
+        &project_id,
+        transform,
     )
     .await
 }

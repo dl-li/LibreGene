@@ -254,6 +254,19 @@ export async function updateSequence(
   });
 }
 
+export async function transformSequence(
+  projectId: string,
+  operation: 'resetOrigin' | 'reverseComplement',
+  newOrigin?: number,
+): Promise<ProjectMutationResponse> {
+  assertEditable();
+  return tauriInvoke('transform_sequence', {
+    projectId,
+    operation,
+    newOrigin: newOrigin ?? null,
+  });
+}
+
 /**
  * Authoritative derived enzyme list. `update_sequence` omits it (it dominates
  * the payload) and flags `enzymesStale`, so the editor refreshes it after the
@@ -312,6 +325,11 @@ export async function updateFeatureLocation(projectId, featureId, locationStr) {
 export async function updateFeatureName(projectId, featureId, newName) {
   assertEditable();
   return tauriInvoke('update_feature_name', { projectId, featureId, newName });
+}
+
+export async function updateFeatureNote(projectId, featureId, note) {
+  assertEditable();
+  return tauriInvoke('update_feature_note', { projectId, featureId, note });
 }
 
 export async function updateFeatureStrand(projectId, featureId, strand) {

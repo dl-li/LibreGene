@@ -130,6 +130,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   onSetTextColor,
   onFeatureLocationChange,
   onFeatureNameChange,
+  onFeatureNoteChange,
   onFeatureStrandChange,
   onPrimerChange,
   onFeatureAdd,
@@ -211,6 +212,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
   blastEnabled = false,
   topology = 'linear',
   onToggleTopology,
+  onResetOrigin,
+  onReverseComplement,
   onOpenMyPrimers,
   onOpenPrimerOverview,
   onOpenDetectFeatures,
@@ -2868,6 +2871,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
           myEnzymes={myEnzymes}
           topology={topology}
           onToggleTopology={onToggleTopology}
+          sequenceLength={cleanSeq.length}
+          onResetOrigin={onResetOrigin}
+          onReverseComplement={onReverseComplement}
           moleculeType={moleculeType}
           viewMode={viewMode}
           onViewModeChange={onViewModeChange}
@@ -3178,6 +3184,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           onFeatureColorChange={onFeatureColorChange}
           onFeatureLocationChange={onFeatureLocationChange}
           onFeatureNameChange={onFeatureNameChange}
+          onFeatureNoteChange={onFeatureNoteChange}
           onFeatureStrandChange={onFeatureStrandChange}
           onFeatureAdd={onFeatureAdd}
           onDeleteFeature={onFeatureDelete}

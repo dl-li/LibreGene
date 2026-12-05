@@ -12,6 +12,7 @@ pub mod orf;
 pub mod primer;
 pub mod project;
 pub mod search;
+pub mod sequence_transform;
 pub mod translate;
 pub mod utils;
 

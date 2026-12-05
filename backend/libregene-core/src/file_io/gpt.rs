@@ -225,10 +225,22 @@ fn build_feature(kind: &str, location: &str, qualifiers: &[(String, String)]) ->
         ["label", "note", "translation", "libregene_feature_id"]
             .into_iter()
             .collect();
+    let mut feature_note_seen = false;
     let quals: Vec<(String, String)> = qualifiers
         .iter()
-        .filter(|(k, _)| !skip_keys.contains(k.as_str()))
-        .cloned()
+        .filter_map(|(key, value)| {
+            if skip_keys.contains(key.as_str()) {
+                return None;
+            }
+            if key == crate::file_io::feature_note::FEATURE_NOTE_KEY {
+                if feature_note_seen {
+                    return None;
+                }
+                feature_note_seen = true;
+                return Some((key.clone(), crate::file_io::feature_note::decode(value)));
+            }
+            Some((key.clone(), value.clone()))
+        })
         .collect();
 
     let feature_id = qualifiers
@@ -330,6 +342,23 @@ fn dot_or(s: &str) -> &str {
     }
 }
 
+fn push_encoded_note(out: &mut String, encoded: &str) {
+    const INDENT: &str = "                     ";
+    let prefix = format!("{INDENT}/libregene_note=\"");
+    out.push_str(&prefix);
+    let mut column = prefix.len();
+    for byte in encoded.bytes() {
+        if column >= 79 {
+            out.push('\n');
+            out.push_str(INDENT);
+            column = INDENT.len();
+        }
+        out.push(byte as char);
+        column += 1;
+    }
+    out.push_str("\"\n");
+}
+
 fn serialize_feature_gpt(f: &Feature, out: &mut String) {
     let kind = if f.ftype.is_empty() {
         "misc_feature".to_string()
@@ -348,6 +377,13 @@ fn serialize_feature_gpt(f: &Feature, out: &mut String) {
         "                     /libregene_feature_id={}\n",
         f.id
     ));
+    if let Some((_, note)) = f
+        .qualifiers
+        .iter()
+        .find(|(key, _)| key == crate::file_io::feature_note::FEATURE_NOTE_KEY)
+    {
+        push_encoded_note(out, &crate::file_io::feature_note::encode(note));
+    }
     if !f.notes.is_empty() {
         for note_line in f.notes.split("; ") {
             if !note_line.is_empty() {
@@ -490,6 +526,35 @@ mod tests {
             feat.qualifiers.iter().all(|(k, _)| k != "organism"),
             "no leaked organism after roundtrip"
         );
+    }
+
+    #[test]
+    fn gpt_libregene_note_round_trips_multiline_unicode_and_quotes() {
+        let note = "protein \"domain\"\nsecond line /label=bad 100% 中文 ".to_string()
+            + &"long text ".repeat(20);
+        let mut original = parse_gpt(&test_data_dir().join("mCherry.gpt")).unwrap();
+        original.features[0]
+            .qualifiers
+            .push(("libregene_note".to_string(), note.clone()));
+        original.features[0]
+            .qualifiers
+            .push(("libregene_note".to_string(), "ignored".to_string()));
+        let tmp =
+            std::env::temp_dir().join(format!("libregene_gpt_note_rt_{}.gpt", std::process::id()));
+        write_gpt(&original, &tmp).unwrap();
+        let text = std::fs::read_to_string(&tmp).unwrap();
+        let reloaded = parse_gpt(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(text.matches("/libregene_note=").count(), 1, "{text}");
+        assert!(!text.contains("protein \"domain\""), "{text}");
+        let notes = reloaded.features[0]
+            .qualifiers
+            .iter()
+            .filter(|(key, _)| key == "libregene_note")
+            .collect::<Vec<_>>();
+        assert_eq!(notes.len(), 1);
+        assert_eq!(notes[0].1, note);
     }
 
     #[test]

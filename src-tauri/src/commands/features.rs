@@ -171,6 +171,37 @@ pub(crate) async fn update_feature_name(
     .await
 }
 
+#[tauri::command]
+pub(crate) async fn update_feature_note(
+    webview_window: tauri::WebviewWindow,
+    state: State<'_, AppState>,
+    project_id: String,
+    app_handle: AppHandle,
+    feature_id: String,
+    note: Option<String>,
+) -> Result<serde_json::Value, String> {
+    do_update_feature(
+        &app_handle,
+        &state.pm,
+        &state.agent_tabs,
+        Some(webview_window.label()),
+        &project_id,
+        &feature_id,
+        |f| {
+            f.qualifiers
+                .retain(|(key, _)| key != libregene_core::file_io::feature_note::FEATURE_NOTE_KEY);
+            if let Some(note) = note {
+                f.qualifiers.push((
+                    libregene_core::file_io::feature_note::FEATURE_NOTE_KEY.to_string(),
+                    note,
+                ));
+            }
+            Ok(())
+        },
+    )
+    .await
+}
+
 // ---------------------------------------------------------------------------
 // Tauri commands — feature strand
 // ---------------------------------------------------------------------------

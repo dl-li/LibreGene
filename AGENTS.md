@@ -90,6 +90,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 - **甲基化设置是用户级运行设置**：`ProjectData` 中的 `methylation_*` 仅作当前酶切计算输入，不写 GenBank、不标 dirty、不进 Session Edit Log；保存时剥离旧 `methylation:` KEYWORDS，Agent 锁定项目也允许同步。
 - **跨原点特征**：segments 按 join 顺序存储，后段 `start` < 前段 `start` 即跨原点；`selStart > selEnd` 表示跨原点选区（渲染/复制支持，replace/delete/paste 不支持）。
 - **特征 ID 持久化**：GenBank/GenPept（`.gbk/.gpt`）写出时为每个特征保存 `/libregene_feature_id`，解析优先恢复原 ID（不随名称或坐标改变）；无该限定词的外来文件仍以名称+起点生成初始 ID。
+- **特征自由注释**：可选的 `/libregene_note` 在 `Feature.qualifiers` 中保存原始纯文本（支持换行，每个特征至多一条，缺省不添加）；GBK/GPT 落盘时用 `file_io/feature_note.rs` 做可逆百分号编码，解析时去除物理换行并解码，避免引号、换行、百分号和 Unicode 破坏 GenBank 结构。
 - **比对模型不变量**：段/插入按 read 自身 5'→3' 顺序走一遍必须精确重建 `Alignment.seq`（后端 `left_align_indels`/`anchor_loose_ends` 守护，`tests/align_model_test.rs`）；同一模板列最多一个插入条目；序列编辑后所有比对自动重算（`align::realign_project`），**重算必须由 strand 反推原始取向的 read**（存盘的 `Alignment.seq` 已是显示取向，直接回喂会翻转 strand、导致色谱镜像）；GBK 另存 `Alignment.algorithm`（分发构建仅含 `snapgene`：自适应精确种子链 + 局部 SW 精修，索引在批量重比对时复用；`blast`/`smith-waterman` 代码由 `legacy-aligners` feature 保留且默认不编译，旧算法标记自动迁移为 `snapgene`），重开按保存算法（legacy 标记按前述规则迁移）和原始取向重算；编辑瞬间前端先用 `src/alignmentEdit.js::adjustAlignmentsForEdit` 本地搬移模型防画面闪烁。
 - **质量感知比对**：AB1 `PCON` 解析为逐碱基 Phred（无有效质量值则为 `None`），`Alignment.quality` 与显示取向的 `seq` 等长同向，GBK 以 `/libregene_align_quality` 的 Phred+33 保存并在负链重建原始 read 时同步反转。Seed-and-Extend 仅在 20 bp 窗口均值和边界碱基均达 Q20 的可信核心外屏蔽端部种子，端区仍允许局部延伸；整条 read 没有 Q20 窗口时回退到不屏蔽，避免误伤全低质量或非 Sanger read。
 - **BlastN full-length 快速路径必须返回最优解（仅 `legacy-aligners`）**：trace 打包「胜出状态+延伸位」、回溯按状态机走；旋转候选覆盖整条模板取样（`tests/full_length_path_test.rs` 守护）。
@@ -128,6 +129,8 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 - 酶切概况对话框（`src/dialogs/DigestionOverviewDialog.jsx`）：只读汇总与编辑器定位 UI，酶切位点已由 `find_restriction_sites` 覆盖
 - BLAST 插件（右键选区 → `blast_submit`）：交互式外网操作，Agent 场景意义不大
 - 拓扑切换（`set_topology`，仅 DNA）：未暴露 MCP 工具
+- 重设原点与交换 +/- 链（Tauri command `transform_sequence`）：桌面序列变换，未暴露 MCP 工具
+- 特征 `/libregene_note` 编辑（Tauri command `update_feature_note`）：`update_features` 的 `notes` 对应普通 `/note`，自由注释限定词未暴露 MCP 工具
 - SnapGene 历史快照（`src/plugins/builtin/snapgeneHistory/`，`get_snapgene_history`/`open_snapgene_snapshot`）：未暴露 MCP 工具
 - ab1 色谱图显示（`src/chromatogram.js` 等）：纯前端渲染
 - 链级文字颜色（`textColorsTop/Bottom`，Tauri command `set_text_colors`）：未暴露 MCP 工具（Agent 场景意义不大，与拓扑切换同列）

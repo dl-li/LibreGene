@@ -37,6 +37,8 @@ import {
   Circle,
   Eye,
   Minus,
+  RotateCcw,
+  ArrowLeftRight,
   Triangle,
 } from 'lucide-react';
 import {
@@ -61,6 +63,7 @@ import { T, useTranslation } from '@/i18n';
 import NavStateNotice from './components/NavStateNotice';
 import { useDarkMode } from './theme';
 import { trackColor } from './plugins/builtin/proteinProperties/scales';
+import ResetOriginDialog from './dialogs/ResetOriginDialog';
 
 const SEARCH_SCOPES = ['all', 'seq', 'feature', 'primer', 'enzyme'];
 
@@ -231,6 +234,9 @@ export default function EditorNavMenu({
   myEnzymes = [],
   topology,
   onToggleTopology,
+  sequenceLength = 0,
+  onResetOrigin,
+  onReverseComplement,
   moleculeType = 'dna',
   onOpenSnapshots,
   onOpenSessionEditLog,
@@ -256,6 +262,7 @@ export default function EditorNavMenu({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [searchScope, setSearchScope] = useState('all');
+  const [resetOriginOpen, setResetOriginOpen] = useState(false);
   const inputRef = useRef(null);
 
   const toggleState = (label, current, onChange) => () => {
@@ -529,25 +536,45 @@ export default function EditorNavMenu({
               </DropdownMenuItem>
             </>
           )}
-          {isDna && onToggleTopology && (
+          {isDna && (onToggleTopology || onResetOrigin || onReverseComplement) && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  onToggleTopology();
-                  showNotice('Topology', topology === 'circular' ? 'Linear' : 'Circular');
-                }}
-              >
-                {topology === 'circular' ? (
-                  <>
-                    <Minus /> <T>{'Linearize'}</T>
-                  </>
-                ) : (
-                  <>
-                    <Circle /> <T>{'Circularize'}</T>
-                  </>
-                )}
-              </DropdownMenuItem>
+              {onToggleTopology && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    onToggleTopology();
+                    showNotice('Topology', topology === 'circular' ? 'Linear' : 'Circular');
+                  }}
+                >
+                  {topology === 'circular' ? (
+                    <>
+                      <Minus /> <T>{'Linearize'}</T>
+                    </>
+                  ) : (
+                    <>
+                      <Circle /> <T>{'Circularize'}</T>
+                    </>
+                  )}
+                </DropdownMenuItem>
+              )}
+              {onResetOrigin && (
+                <DropdownMenuItem
+                  disabled={topology !== 'circular' || sequenceLength < 2}
+                  onSelect={() => setResetOriginOpen(true)}
+                >
+                  <RotateCcw /> <T>{'Reset Origin…'}</T>
+                </DropdownMenuItem>
+              )}
+              {onReverseComplement && (
+                <DropdownMenuItem
+                  disabled={sequenceLength === 0}
+                  onSelect={() => {
+                    onReverseComplement().catch(() => {});
+                  }}
+                >
+                  <ArrowLeftRight /> <T>{'Swap +/− Strands'}</T>
+                </DropdownMenuItem>
+              )}
             </>
           )}
           <DropdownMenuSeparator />
@@ -1157,6 +1184,12 @@ export default function EditorNavMenu({
           </button>
         </div>
       </div>
+      <ResetOriginDialog
+        open={resetOriginOpen}
+        onOpenChange={setResetOriginOpen}
+        sequenceLength={sequenceLength}
+        onSubmit={onResetOrigin}
+      />
     </div>
   );
 }

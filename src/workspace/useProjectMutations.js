@@ -3,6 +3,7 @@ import {
   updateFeatureFtype as updateFeatureFtypeCommand,
   updateFeatureColor as updateFeatureColorCommand,
   updateFeatureName as updateFeatureNameCommand,
+  updateFeatureNote as updateFeatureNoteCommand,
   updateFeatureStrand as updateFeatureStrandCommand,
   updateFeatureLocation as updateFeatureLocationCommand,
   addFeature as addFeatureCommand,
@@ -11,6 +12,7 @@ import {
   addPrimers as addPrimersCommand,
   deletePrimer as deletePrimerCommand,
   setTopology,
+  transformSequence as transformSequenceCommand,
   setTextColors as setTextColorsCommand,
   addAlignments as addAlignmentsCommand,
   addAlignmentSeq as addAlignmentSeqCommand,
@@ -56,6 +58,7 @@ export default function useProjectMutations({
   onMyEnzymesChange,
   onProjectsSync,
   onError,
+  onEnzymesStale,
   alignmentAlgorithm,
   alignmentEnabled,
   showAlignments,
@@ -68,6 +71,7 @@ export default function useProjectMutations({
     updateFeatureFtype,
     updateFeatureColor,
     updateFeatureName,
+    updateFeatureNote,
     updateFeatureStrand,
     updateFeatureLocation,
     addFeature,
@@ -88,6 +92,7 @@ export default function useProjectMutations({
       updateFeatureFtype: forProject(updateFeatureFtypeCommand),
       updateFeatureColor: forProject(updateFeatureColorCommand),
       updateFeatureName: forProject(updateFeatureNameCommand),
+      updateFeatureNote: forProject(updateFeatureNoteCommand),
       updateFeatureStrand: forProject(updateFeatureStrandCommand),
       updateFeatureLocation: forProject(updateFeatureLocationCommand),
       addFeature: forProject(addFeatureCommand),
@@ -121,7 +126,7 @@ export default function useProjectMutations({
           setIsDirty,
           onProjectsSync,
         },
-        { defaultDirty: true, onError: onErrorRef.current },
+        { defaultDirty: true, onError: onErrorRef.current, onEnzymesStale },
       ),
     [
       latestRevisionRef,
@@ -137,6 +142,7 @@ export default function useProjectMutations({
       setTracePath,
       setIsDirty,
       onProjectsSync,
+      onEnzymesStale,
     ],
   );
 
@@ -203,6 +209,23 @@ export default function useProjectMutations({
     [applyMutation, agentLockedRef, operationGenRef, updateFeatureName],
   );
 
+  const handleFeatureNoteChange = useCallback(
+    async (featureId, note) => {
+      if (agentLockedRef.current) return;
+      const gen = ++operationGenRef.current;
+      try {
+        const data = await updateFeatureNote(featureId, note);
+        if (operationGenRef.current !== gen) return;
+        if (data?.error) throw new Error(data.error);
+        applyMutation(data);
+      } catch (e) {
+        onErrorRef.current('update feature note error:', e);
+        throw e;
+      }
+    },
+    [applyMutation, agentLockedRef, operationGenRef, updateFeatureNote],
+  );
+
   const handlePrimerChange = useCallback(
     async (primerData, { recordHistory = true } = {}) => {
       if (agentLockedRef.current) return;
@@ -231,6 +254,24 @@ export default function useProjectMutations({
       onErrorRef.current('topology toggle error:', e);
     }
   }, [topologyLive, applyMutation, agentLockedRef, operationGenRef, projectIdRef]);
+
+  const transformProjectSequence = useCallback(
+    async (operation, newOrigin) => {
+      if (agentLockedRef.current) return false;
+      const gen = ++operationGenRef.current;
+      try {
+        const data = await transformSequenceCommand(projectIdRef.current, operation, newOrigin);
+        if (operationGenRef.current !== gen) return false;
+        if (data?.error) throw new Error(data.error);
+        if (!applyMutation(data)) throw new Error('Sequence transform failed');
+        return true;
+      } catch (e) {
+        onErrorRef.current('sequence transform error:', e);
+        throw e;
+      }
+    },
+    [agentLockedRef, operationGenRef, projectIdRef, applyMutation],
+  );
 
   // --- My Primers library actions ---
   const handleAddPrimerToMyPrimers = useCallback(
@@ -390,6 +431,7 @@ export default function useProjectMutations({
         const result = await addAlignments(paths, alignmentAlgorithm);
         if (operationGenRef.current !== gen) return null;
         if (result?.data) applyMutation(result.data);
+        if (result?.added > 0 && !showAlignments) setShowAlignments(true);
         return { added: result?.added || 0, failed: result?.failed || [] };
       } catch (e) {
         if (operationGenRef.current !== gen) return null;
@@ -397,7 +439,15 @@ export default function useProjectMutations({
         return { added: 0, failed: paths.map((path) => ({ path, error })) };
       }
     },
-    [alignmentAlgorithm, addAlignments, applyMutation, agentLockedRef, operationGenRef],
+    [
+      alignmentAlgorithm,
+      addAlignments,
+      applyMutation,
+      agentLockedRef,
+      operationGenRef,
+      showAlignments,
+      setShowAlignments,
+    ],
   );
 
   const handleAddAlignment = useCallback(async () => {
@@ -422,8 +472,17 @@ export default function useProjectMutations({
       if (operationGenRef.current !== gen) return;
       if (data && data.error) throw new Error(data.error);
       applyMutation(data);
+      if (!showAlignments) setShowAlignments(true);
     },
-    [alignmentAlgorithm, addAlignmentSeq, applyMutation, agentLockedRef, operationGenRef],
+    [
+      alignmentAlgorithm,
+      addAlignmentSeq,
+      applyMutation,
+      agentLockedRef,
+      operationGenRef,
+      showAlignments,
+      setShowAlignments,
+    ],
   );
 
   const handleToggleAlignments = useCallback(() => {
@@ -507,8 +566,10 @@ export default function useProjectMutations({
     handleFeatureColorChange,
     handleSetTextColor,
     handleFeatureNameChange,
+    handleFeatureNoteChange,
     handlePrimerChange,
     handleToggleTopology,
+    transformProjectSequence,
     handleAddPrimerToMyPrimers,
     handleAddAllPrimersToMyPrimers,
     handleDeleteMyPrimer,

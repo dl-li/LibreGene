@@ -574,6 +574,46 @@ pub(crate) async fn recompute_after_sequence_change<R: Runtime>(
     Ok(())
 }
 
+async fn sequence_mutation_response(
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    project_id: &str,
+    enzymes_stale: bool,
+) -> Result<serde_json::Value, String> {
+    let result = {
+        let pm = pm.read().await;
+        let params = ProjectParams {
+            enzyme_filter: Some("all".to_string()),
+            row_start: None,
+            row_end: None,
+            cpl: None,
+        };
+        let data = pm
+            .get_project_by_id(project_id)
+            .map(|p| filter_project_without_enzymes(p, &params))
+            .unwrap_or_else(|| serde_json::json!({"error": "Project not found after update"}));
+        let mut result = with_mutation_meta(
+            data,
+            &pm,
+            project_id,
+            &[
+                MutationField::Sequence,
+                MutationField::Features,
+                MutationField::Primers,
+                MutationField::Alignments,
+                MutationField::TextColorsTop,
+                MutationField::TextColorsBottom,
+            ],
+        );
+        if let Some(map) = result.as_object_mut() {
+            map.insert("enzymesStale".to_string(), serde_json::json!(enzymes_stale));
+        }
+        result
+    };
+    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
+    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+}
+
 /// Replace a project's sequence (and optionally its whole primer list, e.g.
 /// an undo/redo snapshot — `Some` replaces `p.primers` wholesale and binding
 /// sites are recomputed; `None` keeps the current primers), recompute
@@ -617,42 +657,7 @@ async fn update_sequence_inner<R: Runtime>(
 
     recompute_after_sequence_change(app_handle, pm, agent_tabs, source, &project_id, true).await?;
 
-    let result = {
-        let pm = pm.read().await;
-        let params = ProjectParams {
-            enzyme_filter: Some("all".to_string()),
-            row_start: None,
-            row_end: None,
-            cpl: None,
-        };
-        let data = pm
-            .get_project_by_id(&project_id)
-            .map(|p| filter_project_without_enzymes(p, &params))
-            .unwrap_or_else(|| serde_json::json!({"error": "Project not found after update"}));
-        let mut result = with_mutation_meta(
-            data,
-            &pm,
-            &project_id,
-            &[
-                MutationField::Sequence,
-                MutationField::Features,
-                MutationField::Primers,
-                MutationField::Alignments,
-                MutationField::TextColorsTop,
-                MutationField::TextColorsBottom,
-            ],
-        );
-        if let Some(map) = result.as_object_mut() {
-            map.insert(
-                "enzymesStale".to_string(),
-                serde_json::json!(sequence_changed),
-            );
-        }
-        result
-    };
-    let (projects, active_id) = sidebar_project_list(pm, agent_tabs).await;
-
-    Ok(with_projects_list(result, &projects, active_id.as_deref()))
+    sequence_mutation_response(pm, agent_tabs, &project_id, sequence_changed).await
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -692,6 +697,28 @@ pub(crate) async fn do_update_sequence_if_unchanged<R: Runtime>(
         Some(expected_sequence),
     )
     .await
+}
+
+pub(crate) async fn do_transform_sequence<R: Runtime>(
+    app_handle: &AppHandle<R>,
+    pm: &Arc<RwLock<ProjectManager>>,
+    agent_tabs: &AgentTabs,
+    source: Option<&str>,
+    project_id: &str,
+    transform: libregene_core::sequence_transform::SequenceTransform,
+) -> Result<serde_json::Value, String> {
+    {
+        let mut pm = pm.write().await;
+        let Some(project) = pm.get_project_mut_by_id(project_id) else {
+            return Err(format!("Project not found: {}", project_id));
+        };
+        libregene_core::sequence_transform::transform_sequence(project, transform)?;
+        pm.bump_template_revision(project_id);
+        pm.mark_dirty(project_id);
+    }
+
+    recompute_after_sequence_change(app_handle, pm, agent_tabs, source, project_id, true).await?;
+    sequence_mutation_response(pm, agent_tabs, project_id, true).await
 }
 
 /// Refresh only the derived enzyme list. The sequence-edit response omits it,

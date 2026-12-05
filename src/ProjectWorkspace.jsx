@@ -807,8 +807,10 @@ function ProjectWorkspace({
     handleFeatureColorChange,
     handleSetTextColor,
     handleFeatureNameChange,
+    handleFeatureNoteChange,
     handlePrimerChange,
     handleToggleTopology,
+    transformProjectSequence,
     handleAddPrimerToMyPrimers,
     handleAddAllPrimersToMyPrimers,
     handleDeleteMyPrimer,
@@ -854,12 +856,22 @@ function ProjectWorkspace({
     onMyEnzymesChange,
     onProjectsSync,
     onError: reportError,
+    onEnzymesStale: refreshEnzymes,
     alignmentAlgorithm,
     alignmentEnabled,
     showAlignments,
     setShowAlignments,
     hiddenAlignIds,
   });
+
+  const handleSequenceTransform = useCallback(
+    async (operation, newOrigin) => {
+      const transformed = await transformProjectSequence(operation, newOrigin);
+      if (transformed) handleMapClear();
+      return transformed;
+    },
+    [transformProjectSequence, handleMapClear],
+  );
 
   const handleTextColorChange = useCallback(
     async (...args) => {
@@ -1174,6 +1186,7 @@ function ProjectWorkspace({
               onSetTextColor={handleTextColorChange}
               onFeatureLocationChange={handleFeatureLocationChange}
               onFeatureNameChange={handleFeatureNameChange}
+              onFeatureNoteChange={handleFeatureNoteChange}
               onFeatureStrandChange={handleFeatureStrandChange}
               onFeatureAdd={handleFeatureAdd}
               onFeatureDelete={handleDeleteFeature}
@@ -1297,6 +1310,8 @@ function ProjectWorkspace({
               myEnzymes={myEnzymes}
               topology={topologyLive}
               onToggleTopology={handleToggleTopology}
+              onResetOrigin={(newOrigin) => handleSequenceTransform('resetOrigin', newOrigin)}
+              onReverseComplement={() => handleSequenceTransform('reverseComplement')}
               moleculeType={moleculeType}
               viewMode={viewMode}
               onViewModeChange={onViewModeChange}
