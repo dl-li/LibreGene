@@ -1449,14 +1449,13 @@ pub(crate) async fn commit_computed_alignments(
         return None;
     }
     let mut committed_ids = Vec::with_capacity(computed.len());
-    if let Some(p) = pm.get_project_mut_by_id(project_id) {
+    {
+        let p = pm.get_project_mut_by_id(project_id)?;
         for mut aln in computed {
             aln.id = libregene_core::align::next_alignment_id(&p.alignments);
             committed_ids.push(aln.id.clone());
             p.alignments.push(aln);
         }
-    } else {
-        return None;
     }
     if !committed_ids.is_empty() {
         pm.mark_dirty(project_id);
