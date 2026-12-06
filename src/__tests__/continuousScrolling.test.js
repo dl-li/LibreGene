@@ -76,12 +76,23 @@ describe('continuous vertical layout', () => {
     ).toBe(0);
   });
 
-  it('does not add centering below an already tall enzyme track', () => {
+  it('preserves the default centering below an ordinary enzyme track', () => {
     expect(
       continuousTopPadding({
         viewportHeight: 1000,
         contentHeight: 500,
         sequenceY: 300,
+        alignmentCount: 0,
+      }),
+    ).toBe(250);
+  });
+
+  it('does not add centering below an extremely tall enzyme track', () => {
+    expect(
+      continuousTopPadding({
+        viewportHeight: 1000,
+        contentHeight: 500,
+        sequenceY: 500,
         alignmentCount: 0,
       }),
     ).toBe(0);
@@ -95,7 +106,7 @@ describe('continuous vertical layout', () => {
         labelBase: 51,
         abovePad: 10,
       }),
-    ).toBe(159);
+    ).toBe(389);
     expect(
       continuousEnzymeLiftCap({
         viewportHeight: 200,
@@ -103,7 +114,7 @@ describe('continuous vertical layout', () => {
         labelBase: 51,
         abovePad: 10,
       }),
-    ).toBe(20);
+    ).toBe(29);
   });
 
   it('starts the drag handle in the middle', () => {
