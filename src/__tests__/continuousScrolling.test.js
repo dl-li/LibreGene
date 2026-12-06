@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { continuousWheelDelta, createScrollAxisScheduler } from '../editor/continuousScrolling';
+import {
+  continuousVisibleColumnWindow,
+  continuousWheelDelta,
+  createScrollAxisScheduler,
+} from '../editor/continuousScrolling';
 import {
   allowsNativeVerticalScroll,
   continuousEnzymeLiftCap,
@@ -31,6 +35,28 @@ describe('continuous wheel routing', () => {
     expect(continuousWheelDelta(wheel({ deltaX: 30, deltaY: 60 }))).toBe(90);
     expect(continuousWheelDelta(wheel({ deltaX: 30, deltaY: 0 }))).toBeNull();
     expect(continuousWheelDelta(wheel({ shiftKey: true }))).toBeNull();
+  });
+});
+
+describe('continuous virtual column window', () => {
+  const metrics = { viewportWidth: 600, startX: 220, cellWidth: 12, buffer: 16 };
+
+  it('keeps the same window while scrolling within an eight-column step', () => {
+    expect(continuousVisibleColumnWindow({ ...metrics, scrollX: 240 })).toEqual(
+      continuousVisibleColumnWindow({ ...metrics, scrollX: 260 }),
+    );
+  });
+
+  it('covers the real viewport while quantizing updates', () => {
+    const scrollX = 1000;
+    const window = continuousVisibleColumnWindow({ ...metrics, scrollX });
+    const viewportStart = Math.floor((scrollX - metrics.startX) / metrics.cellWidth);
+    const viewportEnd = Math.ceil(
+      (scrollX + metrics.viewportWidth - metrics.startX) / metrics.cellWidth,
+    );
+    expect(window.start).toBeLessThanOrEqual(viewportStart);
+    expect(window.end).toBeGreaterThanOrEqual(viewportEnd);
+    expect(window).not.toEqual(continuousVisibleColumnWindow({ ...metrics, scrollX: 240 }));
   });
 });
 

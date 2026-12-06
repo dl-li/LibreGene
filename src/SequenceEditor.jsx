@@ -3033,6 +3033,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 continuous={continuous}
                 visibleCols={visibleCols}
                 labelViewport={labelViewport}
+                scrollY={scrollY}
+                viewportH={viewportH}
+                verticalOffset={contentPaddingTop}
               />
             )}
             {isDna && (
@@ -3052,6 +3055,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 lp={lp}
                 alignLaneInfo={alignLaneInfo}
                 getSeqY={getSeqY}
+                scrollY={scrollY}
+                viewportH={viewportH}
+                verticalOffset={contentPaddingTop}
               />
             )}
             {renderedTracks}

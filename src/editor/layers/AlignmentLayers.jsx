@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { cw, bgColor, featLabelW, getX } from '../../editorConstants';
-import { BASE_HILITE_BG, alignmentGapSegments, insertionBases } from '../alignmentLayout';
+import {
+  BASE_HILITE_BG,
+  alignmentGapSegments,
+  alignmentLaneVisible,
+  insertionBases,
+} from '../alignmentLayout';
 import { EyeOff } from 'lucide-react';
 import MonoRun from './MonoRun';
 
@@ -34,6 +39,9 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
   // Continuous mode: the visible stream-cell window; the single row's read
   // text is cropped to it instead of emitting every base.
   visibleCols,
+  scrollY,
+  viewportH,
+  verticalOffset,
 }) {
   if (!alignmentTracks.length) return null;
   const vs = Math.max(0, visibleRows.start - rowBuf);
@@ -70,6 +78,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
       }
       const pieceKey = `${v.row}-${v.colStart}-${piece++}`;
       const y = laneY(v.row);
+      if (!alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) continue;
       const chars = v0.chars.slice(v.strOffset, v.strOffset + v.len);
       // Visually contiguous runs (split at insertion slots): each run renders
       // as ONE tspan pinned to len*cw by textLength, so a lane row costs a
@@ -156,6 +165,8 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
       }
     }
     for (const [row, cells] of insByRow) {
+      const y = laneY(row);
+      if (!alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) continue;
       // Merge adjacent slot cells into runs (one plate + one tspan each);
       // cells of different anchors stay separate unless truly adjacent.
       cells.sort((a, b) => a.vis - b.vis);
@@ -171,7 +182,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
             <rect
               key={g.visStart}
               x={getX(g.visStart)}
-              y={laneY(row) - 11}
+              y={y - 11}
               width={g.text.length * cw}
               height={14}
               fill={BASE_HILITE_BG}
@@ -180,7 +191,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
             />
           ))}
           <text
-            y={laneY(row)}
+            y={y}
             fontFamily="Cascadia Code"
             fontSize="13px"
             fontStyle="italic"
@@ -231,6 +242,9 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
   // the lane on an opaque, edge-fading background.
   continuous,
   labelViewport,
+  scrollY,
+  viewportH,
+  verticalOffset,
 }) {
   const [hoverAlignLabel, setHoverAlignLabel] = useState(null); // `${alignmentId}:${row}`
   if (!alignmentTracks.length) return null;
@@ -303,6 +317,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
             alignLaneInfo.mainChromH +
             lane * lp.featTrackHeight +
             6.5;
+          if (!alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) return null;
           const hKey = `${al.id}:${v.row}`;
           const labelHover = hoverAlignLabel === hKey;
           const hovered = truncated && labelHover;
@@ -458,6 +473,9 @@ function AlignmentLayers(props) {
     continuous,
     visibleCols,
     labelViewport,
+    scrollY,
+    viewportH,
+    verticalOffset,
   } = props;
   const renderTracks = useMemo(
     () => buildAlignmentRenderTracks(alignmentTracks, cleanSeq.length, sp),
@@ -481,6 +499,9 @@ function AlignmentLayers(props) {
     sequence,
     renderTracks,
     visibleCols,
+    scrollY,
+    viewportH,
+    verticalOffset,
   };
   const labelProps = {
     alignmentTracks,
@@ -502,6 +523,9 @@ function AlignmentLayers(props) {
     onHideAlignment,
     continuous,
     labelViewport,
+    scrollY,
+    viewportH,
+    verticalOffset,
   };
   return (
     <>

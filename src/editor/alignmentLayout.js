@@ -33,6 +33,12 @@ export function alignmentGapSegments(al, tlen) {
  *  '-'). One colour for all three. */
 export const BASE_HILITE_BG = 'var(--alignment-highlight)';
 
+export function alignmentLaneVisible(y, scrollY, viewportHeight, verticalOffset = 0) {
+  const viewportTop = scrollY - verticalOffset - 48;
+  const viewportBottom = scrollY - verticalOffset + viewportHeight + 48;
+  return y >= viewportTop && y <= viewportBottom;
+}
+
 /** Anchor template columns of an alignment's "notable sites" for prev/next
  *  navigation: one anchor per run of consecutive attention-plated columns
  *  (the BASE_HILITE_BG mismatch/gap plates — same predicate as the lane

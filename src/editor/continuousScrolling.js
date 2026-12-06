@@ -1,4 +1,21 @@
 const DIAGONAL_DEADZONE = 1.2;
+const VIRTUAL_WINDOW_STEP_COLUMNS = 8;
+
+export function continuousVisibleColumnWindow({
+  scrollX,
+  viewportWidth,
+  startX,
+  cellWidth,
+  buffer,
+}) {
+  const step = cellWidth * VIRTUAL_WINDOW_STEP_COLUMNS;
+  const left = Math.floor(scrollX / step) * step;
+  const right = Math.ceil((scrollX + viewportWidth) / step) * step;
+  return {
+    start: Math.max(0, Math.floor((left - startX) / cellWidth) - buffer),
+    end: Math.ceil((right - startX) / cellWidth) + buffer,
+  };
+}
 
 export function continuousWheelDelta({
   deltaX,

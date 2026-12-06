@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { cw, startX } from '../editorConstants';
-import { continuousWheelDelta, createScrollAxisScheduler } from './continuousScrolling';
+import {
+  continuousVisibleColumnWindow,
+  continuousWheelDelta,
+  createScrollAxisScheduler,
+} from './continuousScrolling';
 import { enzymeLabelIntersectsWindow } from './enzymeGeometry';
 
 // Horizontal virtualization buffer in stream cells (each side).
 const COL_BUF = 16;
+const VERTICAL_SCROLL_STEP = 48;
 
 // Scroll/viewport state: rAF-throttled scroll tracking, resize measurement and
 // the layoutKey re-measure. Must be called before useTrackPacking (which
@@ -34,6 +39,7 @@ export default function useEditorViewport({
   const liveScrollLeftRef = useRef(0);
   const lastVisibleStartRef = useRef(-1);
   const lastVisibleEndRef = useRef(-1);
+  const lastScrollYRef = useRef(-1);
   const numRowsRef = useRef(1);
   const avgRowPitchRef = useRef(60); // average row pitch, kept in sync at svgHeight
 
@@ -66,10 +72,16 @@ export default function useEditorViewport({
         const vh = scroller ? scroller.clientHeight || 900 : window.innerHeight || 900;
         const estStart = Math.max(0, Math.floor(sy / estRowH) - buf - 1);
         const estEnd = Math.min(nr - 1, Math.floor((sy + vh) / estRowH) + buf + 1);
-        if (estStart !== lastVisibleStartRef.current || estEnd !== lastVisibleEndRef.current) {
+        const rangeChanged =
+          estStart !== lastVisibleStartRef.current || estEnd !== lastVisibleEndRef.current;
+        if (rangeChanged) {
           lastVisibleStartRef.current = estStart;
           lastVisibleEndRef.current = estEnd;
-          setScrollY(sy);
+        }
+        const nextY = Math.floor(sy / VERTICAL_SCROLL_STEP) * VERTICAL_SCROLL_STEP;
+        if (rangeChanged || nextY !== lastScrollYRef.current) {
+          lastScrollYRef.current = nextY;
+          setScrollY(nextY);
         }
       });
     };
@@ -151,8 +163,13 @@ export default function useEditorViewport({
       visibleColsRef.current = null;
       return null;
     }
-    const start = Math.max(0, Math.floor((scrollX - startX) / cw) - COL_BUF);
-    const end = Math.ceil((scrollX + viewportW - startX) / cw) + COL_BUF;
+    const { start, end } = continuousVisibleColumnWindow({
+      scrollX,
+      viewportWidth: viewportW,
+      startX,
+      cellWidth: cw,
+      buffer: COL_BUF,
+    });
     const last = visibleColsRef.current;
     if (last && last.start === start && last.end === end) return last;
     const next = { start, end };

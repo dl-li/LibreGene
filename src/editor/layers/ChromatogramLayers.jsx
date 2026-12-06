@@ -1,5 +1,6 @@
 import React from 'react';
 import { cw, getX } from '../../editorConstants';
+import { alignmentLaneVisible } from '../alignmentLayout';
 import {
   TRACE_CHANNELS,
   traceRangeMax,
@@ -35,6 +36,9 @@ const ChromatogramLayers = React.memo(function ChromatogramLayers({
   lp,
   alignLaneInfo,
   getSeqY,
+  scrollY,
+  viewportH,
+  verticalOffset,
 }) {
   const hasAlignChrom = alignmentTracks.some((al) => alignmentChromatograms[al.id]);
   if (!chromatogram && !hasAlignChrom) return null;
@@ -97,12 +101,10 @@ const ChromatogramLayers = React.memo(function ChromatogramLayers({
       for (let pos = rowStart; pos <= rowEnd; pos++) {
         anchors.push({ x: getX(colVis(pos - rowStart, r)) + cw / 2, q: pos });
       }
-      renderBand(
-        `chrom-main-${r}`,
-        chromatogram,
-        anchors,
-        getSeqY(r) + lp.featBaseOffset + alignLaneInfo.trackH,
-      );
+      const y = getSeqY(r) + lp.featBaseOffset + alignLaneInfo.trackH;
+      if (alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) {
+        renderBand(`chrom-main-${r}`, chromatogram, anchors, y);
+      }
     }
   }
 
@@ -137,7 +139,9 @@ const ChromatogramLayers = React.memo(function ChromatogramLayers({
         alignLaneInfo.counts[row] * lp.featTrackHeight +
         2 +
         lane * (CHROM_TRACK_H + CHROM_GAP);
-      renderBand(`chrom-${al.id}-${row}`, chrom, anchors, y);
+      if (alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) {
+        renderBand(`chrom-${al.id}-${row}`, chrom, anchors, y);
+      }
     }
   });
 
