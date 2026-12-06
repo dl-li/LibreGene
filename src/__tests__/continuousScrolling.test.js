@@ -128,7 +128,7 @@ describe('continuous vertical layout', () => {
     expect(result.handleTop).toBe(228);
   });
 
-  it('moves content and the handle by the same pixel delta', () => {
+  it('moves content twice as far as the handle without expanding its range', () => {
     const result = continuousVerticalDrag({
       startScrollTop: 200,
       scrollRange: 1000,
@@ -137,7 +137,7 @@ describe('continuous vertical layout', () => {
       delta: 80,
     });
     expect(result.appliedDelta).toBe(80);
-    expect(result.scrollTop).toBe(280);
+    expect(result.scrollTop).toBe(360);
     expect(result.handleTop).toBe(308);
   });
 
@@ -150,7 +150,7 @@ describe('continuous vertical layout', () => {
       delta: -80,
     });
     expect(result.appliedDelta).toBe(-80);
-    expect(result.scrollTop).toBe(420);
+    expect(result.scrollTop).toBe(340);
     expect(result.handleTop).toBe(148);
   });
 
@@ -172,7 +172,7 @@ describe('continuous vertical layout', () => {
         handleHeight: 44,
         delta: 200,
       }).appliedDelta,
-    ).toBe(100);
+    ).toBe(50);
   });
 
   it('disables native vertical scrolling only in continuous mode', () => {

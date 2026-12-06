@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
 
 const HANDLE_HEIGHT = 44;
+const SCROLL_FACTOR = 2;
 
 export function continuousVerticalDrag({
   startScrollTop,
@@ -11,11 +12,11 @@ export function continuousVerticalDrag({
   delta,
 }) {
   const center = Math.max(0, (trackHeight - handleHeight) / 2);
-  const minDelta = Math.max(-startScrollTop, -center);
-  const maxDelta = Math.min(scrollRange - startScrollTop, center);
+  const minDelta = Math.max(-startScrollTop / SCROLL_FACTOR, -center);
+  const maxDelta = Math.min((scrollRange - startScrollTop) / SCROLL_FACTOR, center);
   const appliedDelta = Math.max(minDelta, Math.min(maxDelta, delta)) || 0;
   return {
-    scrollTop: startScrollTop + appliedDelta,
+    scrollTop: startScrollTop + appliedDelta * SCROLL_FACTOR,
     handleTop: center + appliedDelta,
     appliedDelta,
   };
