@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { sliceRange } from '../editorConstants';
-import { matchedSeqOf, reverseComplement } from './seqUtils';
+import { reverseComplement } from './seqUtils';
+import { buildAmplimer, getSelectedPrimerPair } from './primerSelection';
 import {
   collectAnnotations,
   parseMetaFromPasteEvent,
@@ -26,6 +27,7 @@ export default function useEditorClipboard({
   onEditRequest,
   hidden,
   selectedPrimerIds,
+  selectedPrimerSiteKeys,
   enrichedPrimers,
   topology,
 }) {
@@ -100,21 +102,18 @@ export default function useEditorClipboard({
   );
 
   const copyAmplimer = useCallback(() => {
-    if (selectedPrimerIds.length !== 2) return;
-    const fp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[0]);
-    const rp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[1]);
-    const fwdPrimer = fp && fp.isFwd ? fp : rp;
-    const revPrimer = fp && !fp.isFwd ? fp : rp;
-    if (!fwdPrimer || !revPrimer) return;
-    if (topology !== 'circular' && fwdPrimer.matchEnd >= revPrimer.matchStart) return;
-    const fSeq = fwdPrimer.primerSeq || matchedSeqOf(fwdPrimer, cleanSeq);
-    const rSeq = revPrimer.primerSeq || matchedSeqOf(revPrimer, cleanSeq);
-    const intervening =
-      fwdPrimer.matchEnd < revPrimer.matchStart
-        ? cleanSeq.substring(fwdPrimer.matchEnd + 1, revPrimer.matchStart)
-        : cleanSeq.substring(fwdPrimer.matchEnd + 1) + cleanSeq.substring(0, revPrimer.matchStart);
-    writeClipboard(fSeq + intervening + reverseComplement(rSeq));
-  }, [selectedPrimerIds, enrichedPrimers, cleanSeq, writeClipboard, topology]);
+    const pair = getSelectedPrimerPair(enrichedPrimers, selectedPrimerIds, selectedPrimerSiteKeys);
+    if (!pair) return;
+    const amplimer = buildAmplimer(pair.fwdPrimer, pair.revPrimer, cleanSeq, topology);
+    if (amplimer) writeClipboard(amplimer.sequence);
+  }, [
+    selectedPrimerIds,
+    selectedPrimerSiteKeys,
+    enrichedPrimers,
+    cleanSeq,
+    writeClipboard,
+    topology,
+  ]);
 
   const requestPaste = useCallback(
     (clipboardText, clipboardMeta = null) => {

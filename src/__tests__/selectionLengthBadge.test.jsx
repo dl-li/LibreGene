@@ -126,4 +126,40 @@ describe('SelectionLengthBadge', () => {
     );
     expect(html).toContain('F 52℃ · R 53℃');
   });
+
+  it('uses Tm values from the exact selected binding sites', () => {
+    const html = renderToString(
+      <SelectionLengthBadge
+        {...textSelection}
+        selectionMode="amplimer"
+        selectedPrimerIds={['fwd', 'rev']}
+        selectedPrimerSiteKeys={['fwd:site-1', 'rev:site-1']}
+        cleanSeq="ACGTAAAACCCGGG"
+        enrichedPrimers={[
+          {
+            id: 'fwd',
+            renderKey: 'fwd:site-1',
+            primerSeq: 'ACGT',
+            isFwd: true,
+            matchStart: 0,
+            matchEnd: 3,
+            bindingSite: { tmOptions: { annealCore: 60.4 } },
+            bindingSites: [{ tmOptions: { annealCore: 52.4 } }],
+          },
+          {
+            id: 'rev',
+            renderKey: 'rev:site-1',
+            primerSeq: 'CCCG',
+            isFwd: false,
+            matchStart: 10,
+            matchEnd: 13,
+            bindingSite: { tmOptions: { annealCore: 61.4 } },
+            bindingSites: [{ tmOptions: { annealCore: 53.4 } }],
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('F 60℃ · R 61℃');
+    expect(html).not.toContain('F 52℃ · R 53℃');
+  });
 });

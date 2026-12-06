@@ -20,6 +20,7 @@ import useStreamLayout from './editor/useStreamLayout';
 import useAlignmentNavigation from './editor/useAlignmentNavigation';
 import useEditorSelection from './editor/useEditorSelection';
 import useEnrichedPrimers from './editor/useEnrichedPrimers';
+import { findSelectedPrimer } from './editor/primerSelection';
 import useTrackPacking from './editor/useTrackPacking';
 import useEnzymeGeometry from './editor/useEnzymeGeometry';
 import useEditorViewport, { useViewportMapping } from './editor/useEditorViewport';
@@ -387,6 +388,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setSelectionMode,
     selectedPrimerIds,
     setSelectedPrimerIds,
+    selectedPrimerSiteKeys,
+    setSelectedPrimerSiteKeys,
     isPrimerDragging,
     setIsPrimerDragging,
     primerDimActive,
@@ -419,6 +422,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setCursorIndex(null);
       setSelectionMode('none');
       setSelectedPrimerIds([]);
+      setSelectedPrimerSiteKeys([]);
       setIsEnzymeSelection(false);
       setSelectedEnzymeIds([]);
       setTranslationSel(null);
@@ -439,6 +443,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelStart,
       setSelectedEnzymeIds,
       setSelectedPrimerIds,
+      setSelectedPrimerSiteKeys,
       setSelectionMode,
       setTranslationSel,
     ],
@@ -640,7 +645,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
 
   const handleAddCurrentPrimerToMyPrimers = useCallback(() => {
     if (selectionMode !== 'primer' || selectedPrimerIds.length !== 1) return;
-    const p = enrichedPrimers.find((pr) => pr.id === selectedPrimerIds[0]);
+    const p = findSelectedPrimer(enrichedPrimers, selectedPrimerIds[0], selectedPrimerSiteKeys[0]);
     if (!p) return;
     onAddPrimerToMyPrimers?.({
       id: p.id,
@@ -649,7 +654,13 @@ const SequenceEditor = React.memo(function SequenceEditor({
       primerSeq: p.primerSeq,
       color: p.color,
     });
-  }, [selectionMode, selectedPrimerIds, enrichedPrimers, onAddPrimerToMyPrimers]);
+  }, [
+    selectionMode,
+    selectedPrimerIds,
+    selectedPrimerSiteKeys,
+    enrichedPrimers,
+    onAddPrimerToMyPrimers,
+  ]);
 
   const cdsWarnings = useMemo(() => {
     // CDS codon-length/translation warnings only make sense for DNA.
@@ -895,6 +906,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       // Reset primer / amplimer selection
       setSelectionMode('text');
       setSelectedPrimerIds([]);
+      setSelectedPrimerSiteKeys([]);
       setIsPrimerDragging(false);
       isPrimerDraggingRef.current = false;
       primerDragRef.current = null;
@@ -956,6 +968,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelStart,
       setSelectedEnzymeIds,
       setSelectedPrimerIds,
+      setSelectedPrimerSiteKeys,
       setSelectionMode,
       setTranslationSel,
       translationDragRef,
@@ -1124,25 +1137,40 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setPrimerDimActive(false);
       const ref = primerDragRef.current;
       if (ref) {
-        if (ref.hoveredPrimerId && ref.hoveredPrimerId !== ref.startPrimerId) {
-          const targetPrimer = enrichedPrimers.find((p) => p.id === ref.hoveredPrimerId);
+        if (ref.hoveredPrimerSiteKey && ref.hoveredPrimerSiteKey !== ref.startPrimerSiteKey) {
+          const targetPrimer = findSelectedPrimer(
+            enrichedPrimers,
+            ref.hoveredPrimerId,
+            ref.hoveredPrimerSiteKey,
+          );
           if (targetPrimer && targetPrimer.isFwd !== ref.startFwd) {
-            const p1 = enrichedPrimers.find((p) => p.id === ref.startPrimerId);
+            const p1 = findSelectedPrimer(
+              enrichedPrimers,
+              ref.startPrimerId,
+              ref.startPrimerSiteKey,
+            );
             const p2 = targetPrimer;
             const fwdPrimer = p1.isFwd ? p1 : p2;
             const revPrimer = !p1.isFwd ? p1 : p2;
             setSelectedPrimerIds([fwdPrimer.id, revPrimer.id]);
+            setSelectedPrimerSiteKeys([
+              fwdPrimer.renderKey || fwdPrimer.id,
+              revPrimer.renderKey || revPrimer.id,
+            ]);
             setSelectionMode('amplimer');
           } else {
             setSelectionMode('none');
             setSelectedPrimerIds([]);
+            setSelectedPrimerSiteKeys([]);
           }
         } else if (ref.didDrag) {
           setSelectionMode('none');
           setSelectedPrimerIds([]);
+          setSelectedPrimerSiteKeys([]);
         } else {
           setSelectionMode('primer');
           setSelectedPrimerIds([ref.startPrimerId]);
+          setSelectedPrimerSiteKeys([ref.startPrimerSiteKey]);
         }
       }
       setIsPrimerDragging(false);
@@ -1164,6 +1192,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setIsPrimerDragging,
     setPrimerDimActive,
     setSelectedPrimerIds,
+    setSelectedPrimerSiteKeys,
     setSelectionMode,
   ]);
 
@@ -1191,6 +1220,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     onEditRequest,
     hidden,
     selectedPrimerIds,
+    selectedPrimerSiteKeys,
     enrichedPrimers,
     topology,
   });
@@ -1313,6 +1343,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setIsTranslationDragging(false);
       setSelectionMode('primer');
       setSelectedPrimerIds([p.id]);
+      setSelectedPrimerSiteKeys([p.renderKey || p.id]);
       clearCursorTimer();
     },
     [
@@ -1325,6 +1356,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelStart,
       setSelectedEnzymeIds,
       setSelectedPrimerIds,
+      setSelectedPrimerSiteKeys,
       setSelectionMode,
       setTranslationSel,
       translationDragRef,
@@ -1365,6 +1397,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           onSelect: () => {
             setSelectionMode('none');
             setSelectedPrimerIds([]);
+            setSelectedPrimerSiteKeys([]);
             onPrimerChange?.({ ...p, hidden: true });
           },
         },
@@ -1385,6 +1418,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       onPrimerChange,
       setSelectionMode,
       setSelectedPrimerIds,
+      setSelectedPrimerSiteKeys,
     ],
   );
 
@@ -1604,7 +1638,11 @@ const SequenceEditor = React.memo(function SequenceEditor({
       } else if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
         items.push({ icon: Copy, label: 'Copy Amplimer', onSelect: copyAmplimer });
       } else if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
-        const p = enrichedPrimers.find((pr) => pr.id === selectedPrimerIds[0]);
+        const p = findSelectedPrimer(
+          enrichedPrimers,
+          selectedPrimerIds[0],
+          selectedPrimerSiteKeys[0],
+        );
         if (p) items.push(...primerMenuItems(p));
       } else if (hasSelection) {
         items.push({
@@ -1686,6 +1724,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       hasTranslationSelection,
       selectionMode,
       selectedPrimerIds,
+      selectedPrimerSiteKeys,
       enrichedPrimers,
       isDna,
       dsOn,
@@ -1891,31 +1930,16 @@ const SequenceEditor = React.memo(function SequenceEditor({
       if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
         if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
           e.preventDefault();
-          const fp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[0]);
-          const rp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[1]);
-          const fwdPrimer = fp && fp.isFwd ? fp : rp;
-          const revPrimer = fp && !fp.isFwd ? fp : rp;
-          if (fwdPrimer && revPrimer) {
-            // Linear template: no valid amplicon when the fwd primer is not upstream
-            if (topology !== 'circular' && fwdPrimer.matchEnd >= revPrimer.matchStart) return;
-            const fSeq = fwdPrimer.primerSeq || matchedSeqOf(fwdPrimer, cleanSeq);
-            const rSeq = revPrimer.primerSeq || matchedSeqOf(revPrimer, cleanSeq);
-            let intervening;
-            if (fwdPrimer.matchEnd < revPrimer.matchStart) {
-              intervening = cleanSeq.substring(fwdPrimer.matchEnd + 1, revPrimer.matchStart);
-            } else {
-              intervening =
-                cleanSeq.substring(fwdPrimer.matchEnd + 1) +
-                cleanSeq.substring(0, revPrimer.matchStart);
-            }
-            const amplimer = fSeq + intervening + reverseComplement(rSeq);
-            writePlainClipboard(amplimer).catch(() => {});
-          }
+          copyAmplimer();
           return;
         }
         if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
           e.preventDefault();
-          const p = enrichedPrimers.find((pr) => pr.id === selectedPrimerIds[0]);
+          const p = findSelectedPrimer(
+            enrichedPrimers,
+            selectedPrimerIds[0],
+            selectedPrimerSiteKeys[0],
+          );
           if (p) {
             const seq = p.primerSeq || matchedSeqOf(p, cleanSeq);
             writePlainClipboard(seq).catch(() => {});
@@ -1975,12 +1999,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
     resetCursorTimer,
     selectionMode,
     selectedPrimerIds,
+    selectedPrimerSiteKeys,
     enrichedPrimers,
     onEditRequest,
     onFeatureDelete,
     onPrimerDeleteRequest,
     features,
     copySelection,
+    copyAmplimer,
     selectTextRange,
     translationSel,
     hasTranslationSelection,
@@ -2572,6 +2598,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         pp,
         colVis,
         selectedPrimerIds,
+        selectedPrimerSiteKeys,
         selectionMode,
         isPrimerDragging,
         primerDimActive,
@@ -2587,6 +2614,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         setIsTranslationDragging,
         setSelectionMode,
         setSelectedPrimerIds,
+        setSelectedPrimerSiteKeys,
         setIsPrimerDragging,
         isPrimerDraggingRef,
         setHoveredPrimer,
@@ -2609,6 +2637,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       sp,
       selectionMode,
       selectedPrimerIds,
+      selectedPrimerSiteKeys,
       isPrimerDragging,
       primerDimActive,
       openPrimerMenu,
@@ -2633,6 +2662,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelStart,
       setSelectedEnzymeIds,
       setSelectedPrimerIds,
+      setSelectedPrimerSiteKeys,
       setSelectionMode,
       setTranslationSel,
       translationDragRef,
@@ -2766,6 +2796,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         selEnd={selEnd}
         cleanSeq={cleanSeq}
         selectedPrimerIds={selectedPrimerIds}
+        selectedPrimerSiteKeys={selectedPrimerSiteKeys}
         enrichedPrimers={enrichedPrimers}
         enzymeActiveBlue={enzymeActiveBlue}
         amplimerGreen={amplimerGreen}
@@ -3149,6 +3180,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               <AmplimerRegionLayer
                 selectionMode={selectionMode}
                 selectedPrimerIds={selectedPrimerIds}
+                selectedPrimerSiteKeys={selectedPrimerSiteKeys}
                 enrichedPrimers={enrichedPrimers}
                 cleanSeq={cleanSeq}
                 topology={topology}

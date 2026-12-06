@@ -37,6 +37,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
 
   const [selectionMode, setSelectionMode] = useState('none');
   const [selectedPrimerIds, setSelectedPrimerIds] = useState([]);
+  const [selectedPrimerSiteKeys, setSelectedPrimerSiteKeys] = useState([]);
   const [isPrimerDragging, setIsPrimerDragging] = useState(false);
   const [primerDimActive, setPrimerDimActive] = useState(false);
   const primerDimTimerRef = useRef(null);
@@ -57,6 +58,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
 
   const clearPrimerAndTranslationSelection = useCallback(() => {
     setSelectedPrimerIds([]);
+    setSelectedPrimerSiteKeys([]);
     setTranslationSel(null);
     translationDragRef.current = null;
     setIsTranslationDragging(false);
@@ -121,6 +123,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelEnd(restoreState.selEnd ?? null);
     setSelectionMode(restoreState.selectionMode ?? 'text');
     setSelectedPrimerIds(restoreState.selectedPrimerIds ?? []);
+    setSelectedPrimerSiteKeys(restoreState.selectedPrimerSiteKeys ?? []);
     setIsEnzymeSelection(restoreState.isEnzymeSelection ?? false);
     setSelectedEnzymeIds(restoreState.selectedEnzymeIds ?? []);
     setTranslationSel(restoreState.translationSel ?? null);
@@ -141,6 +144,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       selEnd,
       selectionMode,
       selectedPrimerIds,
+      selectedPrimerSiteKeys,
       isEnzymeSelection,
       selectedEnzymeIds,
       translationSel,
@@ -153,6 +157,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       selEnd,
       selectionMode,
       selectedPrimerIds,
+      selectedPrimerSiteKeys,
       isEnzymeSelection,
       selectedEnzymeIds,
       translationSel,
@@ -164,6 +169,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     selEnd,
     selectionMode,
     selectedPrimerIds,
+    selectedPrimerSiteKeys,
     isEnzymeSelection,
     selectedEnzymeIds,
     translationSel,
@@ -251,6 +257,8 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelectionMode,
     selectedPrimerIds,
     setSelectedPrimerIds,
+    selectedPrimerSiteKeys,
+    setSelectedPrimerSiteKeys,
     isPrimerDragging,
     setIsPrimerDragging,
     primerDimActive,

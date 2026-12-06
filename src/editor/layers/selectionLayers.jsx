@@ -10,6 +10,7 @@ import {
   rangeLen,
   rangeLocString1based,
 } from '../../editorConstants';
+import { getSelectedPrimerPair } from '../primerSelection';
 
 // Read-only selection-state render layers. Each is React.memo'd and takes
 // only the state/derived values its body reads.
@@ -283,6 +284,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
 export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
   selectionMode,
   selectedPrimerIds,
+  selectedPrimerSiteKeys,
   enrichedPrimers,
   cleanSeq,
   topology,
@@ -293,11 +295,9 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
   colRuns,
 }) {
   if (selectionMode !== 'amplimer' || selectedPrimerIds.length !== 2) return null;
-  const fp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[0]);
-  const rp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[1]);
-  const fwdPrimer = fp && fp.isFwd ? fp : rp;
-  const revPrimer = fp && !fp.isFwd ? fp : rp;
-  if (!fwdPrimer || !revPrimer) return null;
+  const pair = getSelectedPrimerPair(enrichedPrimers, selectedPrimerIds, selectedPrimerSiteKeys);
+  if (!pair) return null;
+  const { fwdPrimer, revPrimer } = pair;
 
   const segsByRange = (s, e) => {
     if (s > e || s >= cleanSeq.length || e < 0) return [];

@@ -49,6 +49,8 @@ export function enrichPrimers(primers, cleanSeq) {
           return {
             ...p,
             renderKey: `${p.id}:site-${siteIndex}`,
+            bindingSite: bs,
+            siteIndex,
             matchStart: ms,
             matchEnd: me,
             matchSegs,

@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { matchedSeqOf, reverseComplement } from './seqUtils';
+import { matchedSeqOf } from './seqUtils';
+import {
+  buildAmplimer,
+  findSelectedPrimer,
+  getSelectedPrimerPair,
+  primerTmSite,
+} from './primerSelection';
 import { sliceRange, rangeLen, bgColor, peptideMassKda, selectionColor } from '../editorConstants';
 import { NavStateCapsule } from '../components/NavStateNotice';
 import { primerTmForMode } from '../tmParams';
@@ -17,6 +23,7 @@ function getSelectionCapsule({
   selEnd,
   cleanSeq,
   selectedPrimerIds,
+  selectedPrimerSiteKeys = [],
   enrichedPrimers,
   enzymeActiveBlue,
   amplimerGreen,
@@ -32,33 +39,20 @@ function getSelectionCapsule({
   let peptideMassText = null;
 
   if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
-    const fp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[0]);
-    const rp = enrichedPrimers.find((p) => p.id === selectedPrimerIds[1]);
-    if (!fp || !rp) return null;
-    const fwdPrimer = fp.isFwd ? fp : rp;
-    const revPrimer = fp.isFwd ? rp : fp;
-    if (!fwdPrimer || !revPrimer) return null;
-    const fSeq = fwdPrimer.primerSeq || matchedSeqOf(fwdPrimer, cleanSeq);
-    const rSeq = revPrimer.primerSeq || matchedSeqOf(revPrimer, cleanSeq);
-    let intervening;
-    if (fwdPrimer.matchEnd < revPrimer.matchStart) {
-      intervening = cleanSeq.substring(fwdPrimer.matchEnd + 1, revPrimer.matchStart);
-    } else if (topology === 'circular') {
-      intervening =
-        cleanSeq.substring(fwdPrimer.matchEnd + 1) + cleanSeq.substring(0, revPrimer.matchStart);
-    } else {
-      // Linear template: primers overlapping / facing away — no valid amplicon
-      return null;
-    }
-    len = fSeq.length + intervening.length + rSeq.length;
-    seqToCopy = fSeq + intervening + reverseComplement(rSeq);
+    const pair = getSelectedPrimerPair(enrichedPrimers, selectedPrimerIds, selectedPrimerSiteKeys);
+    if (!pair) return null;
+    const { fwdPrimer, revPrimer } = pair;
+    const amplimer = buildAmplimer(fwdPrimer, revPrimer, cleanSeq, topology);
+    if (!amplimer) return null;
+    len = amplimer.length;
+    seqToCopy = amplimer.sequence;
     primerTms = [
-      ['F', primerTmForMode(fwdPrimer.bindingSites?.[0], primerTmMode)],
-      ['R', primerTmForMode(revPrimer.bindingSites?.[0], primerTmMode)],
+      ['F', primerTmForMode(primerTmSite(fwdPrimer), primerTmMode)],
+      ['R', primerTmForMode(primerTmSite(revPrimer), primerTmMode)],
     ];
     bg = amplimerGreen;
   } else if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
-    const p = enrichedPrimers.find((pr) => pr.id === selectedPrimerIds[0]);
+    const p = findSelectedPrimer(enrichedPrimers, selectedPrimerIds[0], selectedPrimerSiteKeys[0]);
     if (!p) return null;
     seqToCopy =
       p.primerSeq ||
@@ -68,7 +62,7 @@ function getSelectionCapsule({
       (p.matchStart !== undefined && p.matchEnd !== undefined
         ? matchedSeqOf(p, cleanSeq).length
         : 0);
-    primerTms = [['', primerTmForMode(p.bindingSites?.[0], primerTmMode)]];
+    primerTms = [['', primerTmForMode(primerTmSite(p), primerTmMode)]];
     bg = p.isFwd === false ? 'var(--primer-reverse)' : 'var(--primer-forward)';
   } else if (selectionMode === 'translation' && translationSel) {
     const cds = cdsFeatureData?.[translationSel.featureId];

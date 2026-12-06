@@ -18,6 +18,7 @@ export function renderPrimers({
   pp,
   colVis,
   selectedPrimerIds,
+  selectedPrimerSiteKeys,
   selectionMode,
   isPrimerDragging,
   primerDimActive,
@@ -33,6 +34,7 @@ export function renderPrimers({
   setIsTranslationDragging,
   setSelectionMode,
   setSelectedPrimerIds,
+  setSelectedPrimerSiteKeys,
   setIsPrimerDragging,
   isPrimerDraggingRef,
   setHoveredPrimer,
@@ -154,9 +156,13 @@ export function renderPrimers({
           }
           if (pts.length < 2) return null;
 
+          const selectionIndex = selectedPrimerIds.findIndex(
+            (id, index) =>
+              id === p.id &&
+              (!selectedPrimerSiteKeys[index] || selectedPrimerSiteKeys[index] === renderKey),
+          );
           const isSelectedPrimer =
-            selectedPrimerIds.includes(p.id) &&
-            (selectionMode === 'primer' || selectionMode === 'amplimer');
+            selectionIndex >= 0 && (selectionMode === 'primer' || selectionMode === 'amplimer');
           const isExpanded = alwaysExpandPrimers || isHovered || isSelectedPrimer;
           const isDimDuringDrag =
             isPrimerDragging &&
@@ -403,14 +409,17 @@ export function renderPrimers({
                   // Start primer drag
                   setSelectionMode('primer');
                   setSelectedPrimerIds([p.id]);
+                  setSelectedPrimerSiteKeys([renderKey]);
                   setIsPrimerDragging(true);
                   isPrimerDraggingRef.current = true;
                   setHoveredPrimer(p.id);
                   primerDragRef.current = {
                     startPrimerId: p.id,
+                    startPrimerSiteKey: renderKey,
                     startFwd: p.isFwd,
                     didDrag: false,
                     hoveredPrimerId: p.id,
+                    hoveredPrimerSiteKey: renderKey,
                   };
                   // Delay dimming other primers by 500ms to prevent flash on click
                   if (primerDimTimerRef.current) clearTimeout(primerDimTimerRef.current);
@@ -421,6 +430,7 @@ export function renderPrimers({
                   if (isPrimerDraggingRef.current) {
                     if (primerDragRef.current) {
                       primerDragRef.current.hoveredPrimerId = p.id;
+                      primerDragRef.current.hoveredPrimerSiteKey = p.renderKey || p.id;
                     }
                     setHoveredPrimer(p.id);
                     return;
