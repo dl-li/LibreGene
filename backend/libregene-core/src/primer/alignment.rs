@@ -589,10 +589,10 @@ pub fn align_3prime_seed_constrained_rev(
     );
     let mut ops = Vec::new();
     let mut score = 0;
-    for k in 0..seed_len {
+    for (k, &primer_base) in reversed_primer.iter().take(seed_len).enumerate() {
         let template_pos = seed_start + k;
         let (step, is_match) = step_score(
-            reversed_primer[k],
+            primer_base,
             template_region[template_pos],
             OverlapMode::Complement,
         );

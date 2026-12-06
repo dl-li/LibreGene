@@ -82,7 +82,6 @@ pub fn compute_binding_sites_with_limit(
         primer_seq,
         primer_id,
         1,
-        false,
         is_circular,
         tm_threshold,
         anchor_limit,
@@ -95,7 +94,6 @@ pub fn compute_binding_sites_with_limit(
         primer_seq,
         primer_id,
         -1,
-        true,
         is_circular,
         tm_threshold,
         anchor_limit,
@@ -129,11 +127,11 @@ fn search_one_strand(
     primer: &str,
     primer_id: &str,
     strand: i8,
-    use_complement: bool,
     is_circular: bool,
     tm_threshold: f64,
     anchor_limit: usize,
 ) -> Vec<PrimerBindingSite> {
+    let use_complement = strand == -1;
     let tpl_bytes = template.as_bytes();
     let primer_bytes = primer.as_bytes();
     let plen = primer_bytes.len();
