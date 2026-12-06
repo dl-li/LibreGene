@@ -42,10 +42,30 @@ use super::thermodynamics;
 pub fn compute_binding_sites(
     template: &str,
     primer_seq: &str,
+    primer_type: &str,
+    primer_id: &str,
+    topology: &str,
+    tm_threshold: f64,
+) -> Vec<PrimerBindingSite> {
+    compute_binding_sites_with_limit(
+        template,
+        primer_seq,
+        primer_type,
+        primer_id,
+        topology,
+        tm_threshold,
+        DEFAULT_LIMIT,
+    )
+}
+
+pub fn compute_binding_sites_with_limit(
+    template: &str,
+    primer_seq: &str,
     _primer_type: &str,
     primer_id: &str,
     topology: &str,
     tm_threshold: f64,
+    anchor_limit: usize,
 ) -> Vec<PrimerBindingSite> {
     let plen = primer_seq.len();
     if plen == 0 || template.is_empty() {
@@ -65,6 +85,7 @@ pub fn compute_binding_sites(
         false,
         is_circular,
         tm_threshold,
+        anchor_limit,
     ));
 
     // Rev (strand -1): primer complements top strand.
@@ -77,6 +98,7 @@ pub fn compute_binding_sites(
         true,
         is_circular,
         tm_threshold,
+        anchor_limit,
     ));
 
     // Dedup by (start, end, strand) keeping the highest-Tm entry of each
@@ -110,12 +132,13 @@ fn search_one_strand(
     use_complement: bool,
     is_circular: bool,
     tm_threshold: f64,
+    anchor_limit: usize,
 ) -> Vec<PrimerBindingSite> {
     let tpl_bytes = template.as_bytes();
     let primer_bytes = primer.as_bytes();
     let plen = primer_bytes.len();
     let tlen = tpl_bytes.len();
-    let limit = DEFAULT_LIMIT.min(plen);
+    let limit = anchor_limit.min(plen);
 
     let annealing_sites = if is_circular {
         matcher::find_annealing_circular(primer_bytes, tpl_bytes, limit, use_complement)

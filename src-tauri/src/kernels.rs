@@ -2191,6 +2191,39 @@ mod tests {
     }
 
     #[test]
+    fn primer_alignment_uses_authoritative_editor_sites_for_existing_primers() {
+        let primer = "AAAACCCCGGGGTTTTTT";
+        let template = format!("{}AAAA{}", primer, &primer[primer.len() - 10..]);
+        let tm = libregene_core::primer::thermodynamics::TmParams::default();
+        let stored = libregene_core::primer::align::compute_binding_sites(
+            &template,
+            primer,
+            "fwd",
+            "p1",
+            "linear",
+            f64::NEG_INFINITY,
+        );
+        assert_eq!(stored.len(), 1);
+
+        let existing = crate::commands::primers::compute_primer_alignment_with_sites_sync(
+            &template,
+            false,
+            "existing-primer",
+            primer,
+            Some(6),
+            &tm,
+            Some(stored),
+        )
+        .expect("stored site alignment");
+        assert!(existing["alternatives"].as_array().unwrap().is_empty());
+
+        let preview =
+            compute_primer_alignment_sync(&template, false, "preview-primer", primer, Some(6), &tm)
+                .expect("shorter preview seed finds the additional site");
+        assert!(!preview["alternatives"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
     fn validate_path_accepts_normal_sequence_file() {
         assert_eq!(
             validate_user_path("C:/some/dir/plasmid.gbk", SEQ_EXTS).unwrap(),

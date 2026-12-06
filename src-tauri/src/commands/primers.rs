@@ -1,6 +1,6 @@
 use tauri::{AppHandle, State};
 
-use libregene_core::models::{Primer, Segment};
+use libregene_core::models::{Primer, PrimerBindingSite, Segment};
 
 use crate::kernels::{
     do_add_primer_with_history, do_check_primers_binding, do_delete_primer,
@@ -203,7 +203,7 @@ pub(crate) async fn compute_primer_alignment(
     };
 
     // Resolve primer outside the lock.
-    let (primer_name, primer_seq) = match &primer_id {
+    let (primer_name, primer_seq, stored_binding_sites) = match &primer_id {
         Some(pid) => {
             let existing = existing_primers
                 .iter()
@@ -212,7 +212,8 @@ pub(crate) async fn compute_primer_alignment(
             let seq = custom_seq
                 .clone()
                 .unwrap_or_else(|| existing.primer_seq.clone());
-            (existing.name.clone(), seq)
+            let sites = custom_seq.is_none().then(|| existing.binding_sites.clone());
+            (existing.name.clone(), seq, sites)
         }
         None => {
             let name = custom_name
@@ -221,7 +222,7 @@ pub(crate) async fn compute_primer_alignment(
             let seq = custom_seq
                 .clone()
                 .ok_or_else(|| "Sequence required for new primer alignment".to_string())?;
-            (name, seq)
+            (name, seq, None)
         }
     };
 
@@ -237,15 +238,24 @@ pub(crate) async fn compute_primer_alignment(
     };
 
     // Move heavy computation to blocking thread pool.
-    tokio::task::spawn_blocking(move || {
-        compute_primer_alignment_sync(
+    tokio::task::spawn_blocking(move || match stored_binding_sites {
+        Some(sites) => compute_primer_alignment_with_sites_sync(
             &template,
             is_circular,
             &primer_name,
             &primer_seq,
             seed_length,
             &tm_params,
-        )
+            Some(sites),
+        ),
+        None => compute_primer_alignment_sync(
+            &template,
+            is_circular,
+            &primer_name,
+            &primer_seq,
+            seed_length,
+            &tm_params,
+        ),
     })
     .await
     .map_err(|e| format!("task join error: {}", e))?
@@ -258,6 +268,26 @@ pub(crate) fn compute_primer_alignment_sync(
     primer_seq: &str,
     seed_length: Option<usize>,
     tm_params: &libregene_core::primer::thermodynamics::TmParams,
+) -> Result<serde_json::Value, String> {
+    compute_primer_alignment_with_sites_sync(
+        template,
+        is_circular,
+        primer_name,
+        primer_seq,
+        seed_length,
+        tm_params,
+        None,
+    )
+}
+
+pub(crate) fn compute_primer_alignment_with_sites_sync(
+    template: &str,
+    is_circular: bool,
+    primer_name: &str,
+    primer_seq: &str,
+    seed_length: Option<usize>,
+    tm_params: &libregene_core::primer::thermodynamics::TmParams,
+    stored_binding_sites: Option<Vec<PrimerBindingSite>>,
 ) -> Result<serde_json::Value, String> {
     let tpl_bytes = template.as_bytes();
     let tlen = tpl_bytes.len();
@@ -287,117 +317,49 @@ pub(crate) fn compute_primer_alignment_sync(
 
     let rev_bytes: Vec<u8> = primer_bytes.iter().rev().copied().collect();
     let orig_rev_bytes: Vec<u8> = orig_bytes.iter().rev().copied().collect();
-    let rc_seed: Vec<u8> = primer_bytes[plen - seed_len..]
-        .iter()
-        .rev()
-        .map(|&b| libregene_core::utils::complement_char(b as char) as u8)
-        .collect();
+    let topology = if is_circular { "circular" } else { "linear" };
+    let binding_sites = stored_binding_sites.unwrap_or_else(|| {
+        libregene_core::primer::align::compute_binding_sites_with_limit(
+            template,
+            primer_seq,
+            "fwd",
+            "",
+            topology,
+            f64::NEG_INFINITY,
+            seed_len,
+        )
+    });
 
-    let search_len = if is_circular { tlen + seed_len } else { tlen };
-    let extended: Vec<u8> = if is_circular {
-        [tpl_bytes, tpl_bytes].concat()
-    } else {
-        tpl_bytes.to_vec()
-    };
-
-    let mut candidates: Vec<BindingSiteCandidate> = Vec::new();
-
-    for mode in &[SearchMode::Forward, SearchMode::Reverse] {
-        let (needle, is_rev) = match mode {
-            SearchMode::Forward => (&primer_bytes[plen - seed_len..], false),
-            SearchMode::Reverse => (&rc_seed[..], true),
-        };
-
-        for i in 0..=search_len.saturating_sub(seed_len) {
-            if &extended[i..i + seed_len] != needle {
-                continue;
-            }
-
-            let seed_tstart = if is_circular { i % tlen } else { i };
+    let mut candidates: Vec<BindingSiteCandidate> = binding_sites
+        .into_iter()
+        .filter(|site| site.match_score > 0)
+        .map(|site| {
+            let is_rev = site.strand == -1;
+            let footprint_len = site.match_score as usize;
             let tp_3prime = if is_rev {
-                seed_tstart
+                site.template_start.rem_euclid(tlen as i64) as usize
             } else {
-                seed_tstart + seed_len - 1
+                (site.template_start + site.match_score as i64 - 1).rem_euclid(tlen as i64) as usize
             };
-
-            if candidates.iter().any(|c| {
-                let d = c.tp_3prime.abs_diff(tp_3prime);
-                d <= 3
-            }) {
-                continue;
-            }
-
-            let mut ext = 0usize;
-            // On circular templates the footprint may wrap the origin; cap the
-            // extension so it cannot run into its own seed.
-            let max_ext = if is_circular {
-                plen.saturating_sub(seed_len)
-                    .min(tlen.saturating_sub(seed_len))
-            } else {
-                plen.saturating_sub(seed_len)
-            };
-            while ext < max_ext {
-                let p_pos = plen - seed_len - ext - 1;
-                let t_pos = if is_rev {
-                    let raw = seed_tstart + seed_len + ext;
-                    if is_circular {
-                        raw % tlen
-                    } else {
-                        raw
-                    }
-                } else if is_circular {
-                    (seed_tstart + tlen - 1 - (ext % tlen)) % tlen
-                } else {
-                    seed_tstart.checked_sub(ext + 1).unwrap_or(usize::MAX)
-                };
-                if t_pos >= tlen {
-                    break;
-                }
-                let ok = if is_rev {
-                    libregene_core::primer::iupac::bases_pair(primer_bytes[p_pos], tpl_bytes[t_pos])
-                } else {
-                    libregene_core::primer::iupac::bases_overlap(
-                        primer_bytes[p_pos],
-                        tpl_bytes[t_pos],
-                    )
-                };
-                if ok {
-                    ext += 1;
-                } else {
-                    break;
-                }
-            }
-
-            let footprint_len = seed_len + ext;
-
-            let footprint_seq: String = primer_bytes[plen - footprint_len..]
-                .iter()
-                .map(|&b| b.to_ascii_uppercase() as char)
-                .collect();
-            let est_tm = if footprint_seq.len() >= 2 {
-                libregene_core::primer::thermodynamics::compute_tm_with_params(
-                    &footprint_seq,
-                    tm_params,
-                )
-            } else {
-                0.0
-            };
-
-            candidates.push(BindingSiteCandidate {
+            let footprint_seq = &primer_seq[primer_seq.len() - footprint_len..];
+            let est_tm = libregene_core::primer::thermodynamics::compute_tm_with_params(
+                footprint_seq,
+                tm_params,
+            );
+            BindingSiteCandidate {
                 is_rev,
                 tp_3prime,
                 footprint_len,
                 est_tm,
-            });
-        }
-    }
+            }
+        })
+        .collect();
 
     candidates.sort_by(|a, b| {
         b.est_tm
             .partial_cmp(&a.est_tm)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    candidates.dedup_by(|a, b| (a.tp_3prime as i64 - b.tp_3prime as i64).unsigned_abs() <= 3);
 
     if candidates.is_empty() {
         return Err("No candidate binding sites found".to_string());
@@ -426,15 +388,30 @@ pub(crate) fn compute_primer_alignment_sync(
         };
 
         let template_region = if is_circular {
-            libregene_core::primer::alignment::wrap_template_region(tpl_bytes, win_start, win_end)
+            (raw_start..win_end as i64)
+                .map(|pos| tpl_bytes[pos.rem_euclid(tlen as i64) as usize])
+                .collect()
         } else {
             tpl_bytes[win_start..win_end].to_vec()
         };
+        let anchor_len = seed_len.min(c.footprint_len);
+        let seed_start = if c.is_rev {
+            tp as i64
+        } else {
+            tp as i64 + 1 - anchor_len as i64
+        };
+        let seed_start = if is_circular {
+            seed_start - raw_start
+        } else {
+            seed_start - win_start as i64
+        } as usize;
 
         let sw_ok = if c.is_rev {
-            libregene_core::primer::alignment::align_first_base_constrained_rev(
+            libregene_core::primer::alignment::align_3prime_seed_constrained_rev(
                 &rev_bytes,
                 &template_region,
+                anchor_len,
+                seed_start,
             )
             .map(|result| {
                 let text = libregene_core::primer::display::format_alignment_text(
@@ -484,9 +461,11 @@ pub(crate) fn compute_primer_alignment_sync(
                 }));
             })
         } else {
-            libregene_core::primer::alignment::align_3prime_constrained(
+            libregene_core::primer::alignment::align_3prime_seed_constrained(
                 primer_bytes,
                 &template_region,
+                anchor_len,
+                seed_start,
             )
             .map(|result| {
                 let text = libregene_core::primer::display::format_alignment_text(
@@ -581,11 +560,6 @@ fn fallback_site_json(
         "end": end,
         "alignment": null,
     })
-}
-
-enum SearchMode {
-    Forward,
-    Reverse,
 }
 
 struct BindingSiteCandidate {
