@@ -24,6 +24,10 @@ function readFeatureNote(feature) {
   return entry ? String(entry[1] ?? '') : null;
 }
 
+export function featureNoteForSave(enabled, value) {
+  return enabled && value.trim() ? value : null;
+}
+
 /* ---------- Location helpers (UI strings are 1-based inclusive) ---------- */
 
 function unwrapComplement(loc) {
@@ -259,32 +263,31 @@ function FtypeSelect({ value, onChange, autoFocus, onBlur, options = FTYPE_OPTIO
   );
 }
 
-function FeatureNoteField({ id, enabled, value, onEnabledChange, onChange }) {
+export function FeatureNoteField({ id, enabled, value, onAdd, onChange }) {
   return (
     <>
       <span className={LABEL_CLS}>
         <T>{'Note'}</T>
       </span>
       <div className="min-w-0">
-        <label htmlFor={id} className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            id={id}
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) => onEnabledChange(event.target.checked)}
-            className="size-3.5 accent-current"
-          />
-          <span>
-            <T>{'Add /libregene_note'}</T>
-          </span>
-        </label>
+        {!enabled && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={onAdd}
+          >
+            <T>{'+ Add Note'}</T>
+          </Button>
+        )}
         {enabled && (
           <textarea
             value={value}
             onChange={(event) => onChange(event.target.value)}
             rows={4}
             aria-label={id}
-            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-2.5 py-2 font-mono text-[13px] outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/40"
+            className="w-full resize-y rounded-md border border-input bg-background px-2.5 py-2 font-mono text-[13px] outline-none transition-shadow focus:border-ring focus:ring-[3px] focus:ring-ring/40"
           />
         )}
       </div>
@@ -413,13 +416,14 @@ export default function FeatureInfoDialog({
     if (!onFeatureAdd) return;
     setCreateError('');
     try {
+      const note = featureNoteForSave(createNoteEnabled, createNote);
       await onFeatureAdd({
         id: `feature_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         name: createName || 'New Feature',
         ftype: createFtype,
         color: createColor,
         strand: createStrandDir === 'both' ? '.' : createStrandDir,
-        qualifiers: createNoteEnabled ? [[FEATURE_NOTE_KEY, createNote]] : [],
+        qualifiers: note === null ? [] : [[FEATURE_NOTE_KEY, note]],
         // UI input is 1-based; the Tauri layer parses 0-based strings
         locationStr: locationStringTo0based(trimmedLoc),
       });
@@ -466,10 +470,14 @@ export default function FeatureInfoDialog({
       if (nameDirty && onFeatureNameChange) {
         await onFeatureNameChange(feature.id, nameInput);
       }
-      if (noteDirty && onFeatureNoteChange) {
-        await onFeatureNoteChange(feature.id, noteEnabled ? noteInput : null);
+      const previousNote = readFeatureNote(feature);
+      const nextNote = featureNoteForSave(noteEnabled, noteInput);
+      if (onFeatureNoteChange && (noteDirty || nextNote !== previousNote)) {
+        await onFeatureNoteChange(feature.id, nextNote);
       }
       setNameDirty(false);
+      setNoteEnabled(nextNote !== null);
+      setNoteInput(nextNote || '');
       setNoteDirty(false);
       onOpenChange(false);
     } catch (cause) {
@@ -592,7 +600,7 @@ export default function FeatureInfoDialog({
               id="create-feature-note"
               enabled={createNoteEnabled}
               value={createNote}
-              onEnabledChange={setCreateNoteEnabled}
+              onAdd={() => setCreateNoteEnabled(true)}
               onChange={setCreateNote}
             />
           </div>
@@ -802,9 +810,8 @@ export default function FeatureInfoDialog({
             id="edit-feature-note"
             enabled={noteEnabled}
             value={noteInput}
-            onEnabledChange={(enabled) => {
-              setNoteEnabled(enabled);
-              setNoteDirty(true);
+            onAdd={() => {
+              setNoteEnabled(true);
               setApplyError('');
             }}
             onChange={(value) => {
@@ -817,7 +824,7 @@ export default function FeatureInfoDialog({
 
         {applyError && <InlineNotice tone="error">{applyError}</InlineNotice>}
 
-        {/* Qualifiers — collapsible, default collapsed */}
+        {/* Other notes — collapsible, default collapsed */}
         <div className="overflow-hidden rounded-lg border border-border/70 bg-muted/40">
           <button
             type="button"
@@ -827,7 +834,7 @@ export default function FeatureInfoDialog({
             <ChevronRight
               className={`size-3.5 transition-transform duration-150 ${qualifiersOpen ? 'rotate-90' : ''}`}
             />
-            <T>{'Qualifiers'}</T>
+            <T>{'Other notes'}</T>
             {qualifierLines.length > 0 && (
               <span className="rounded-full bg-accent px-1.5 py-px text-[10px] font-medium tabular-nums text-accent-foreground">
                 {qualifierLines.length}
@@ -853,7 +860,7 @@ export default function FeatureInfoDialog({
               ))}
               {qualifierLines.length === 0 && (
                 <div className="text-sm text-muted-foreground italic">
-                  <T>{'No qualifiers'}</T>
+                  <T>{'No other notes'}</T>
                 </div>
               )}
             </div>
