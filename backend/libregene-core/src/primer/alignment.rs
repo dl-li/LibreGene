@@ -206,6 +206,8 @@ enum EndScan {
     LastRow,
     /// First base constrained: best of any cell.
     Any,
+    /// Both right ends constrained: the exact bottom-right cell.
+    LastCell,
 }
 
 /// Weight of pairing `a` against `b` (0.0 = no overlap).
@@ -258,6 +260,24 @@ fn run_align(
     mode: OverlapMode,
     free_left_query_col: bool,
     scan: EndScan,
+) -> Option<AlignmentResult> {
+    run_align_inner(
+        query,
+        template_region,
+        mode,
+        free_left_query_col,
+        scan,
+        false,
+    )
+}
+
+fn run_align_inner(
+    query: &[u8],
+    template_region: &[u8],
+    mode: OverlapMode,
+    free_left_query_col: bool,
+    scan: EndScan,
+    allow_nonpositive: bool,
 ) -> Option<AlignmentResult> {
     let n = query.len();
     let m = template_region.len();
@@ -326,9 +346,10 @@ fn run_align(
                 }
             }
         }
+        EndScan::LastCell => {}
     }
 
-    if best_score <= 0 {
+    if !allow_nonpositive && best_score <= 0 {
         return None;
     }
 
@@ -519,6 +540,30 @@ pub fn align_first_base_constrained_rev(
     )
 }
 
+fn supported_tail(result: &AlignmentResult) -> bool {
+    let matches = result
+        .ops
+        .iter()
+        .filter(|pair| pair.op == Op::Match)
+        .count();
+    let mismatches = result
+        .ops
+        .iter()
+        .filter(|pair| pair.op == Op::Mismatch)
+        .count();
+    let mut longest_gap = 0;
+    let mut gap = 0;
+    for pair in &result.ops {
+        if matches!(pair.op, Op::Ins | Op::Del) {
+            gap += 1;
+            longest_gap = longest_gap.max(gap);
+        } else {
+            gap = 0;
+        }
+    }
+    result.score > 0 || (matches > 0 && longest_gap <= 6 && mismatches <= 2)
+}
+
 pub fn align_3prime_seed_constrained(
     primer: &[u8],
     template_region: &[u8],
@@ -529,13 +574,15 @@ pub fn align_3prime_seed_constrained(
         return None;
     }
     let tail_len = primer.len() - seed_len;
-    let tail = run_align(
+    let tail = run_align_inner(
         &primer[..tail_len],
         &template_region[..seed_start],
         OverlapMode::Direct,
         true,
-        EndScan::LastRowAndCol,
-    );
+        EndScan::LastCell,
+        true,
+    )
+    .filter(supported_tail);
     let mut ops = tail.as_ref().map(|r| r.ops.clone()).unwrap_or_default();
     let mut score = tail.as_ref().map(|r| r.score).unwrap_or(0);
     for k in 0..seed_len {
@@ -580,13 +627,40 @@ pub fn align_3prime_seed_constrained_rev(
         return None;
     }
     let tail_template_start = seed_start + seed_len;
-    let tail = run_align(
-        &reversed_primer[seed_len..],
-        &template_region[tail_template_start..],
+    let tail_query = &reversed_primer[seed_len..];
+    let tail_template = &template_region[tail_template_start..];
+    let reversed_tail_query: Vec<u8> = tail_query.iter().rev().copied().collect();
+    let reversed_tail_template: Vec<u8> = tail_template.iter().rev().copied().collect();
+    let tail = run_align_inner(
+        &reversed_tail_query,
+        &reversed_tail_template,
         OverlapMode::Complement,
         true,
-        EndScan::LastRowAndCol,
-    );
+        EndScan::LastCell,
+        true,
+    )
+    .filter(supported_tail)
+    .map(|result| {
+        let ops = result
+            .ops
+            .iter()
+            .rev()
+            .map(|pair| AlignedPair {
+                op: pair.op,
+                primer_pos: pair.primer_pos.map(|pos| tail_query.len() - 1 - pos),
+                template_pos: pair.template_pos.map(|pos| tail_template.len() - 1 - pos),
+            })
+            .collect();
+        AlignmentResult {
+            ops,
+            primer_start: tail_query.len() - result.primer_end,
+            primer_end: tail_query.len() - result.primer_start,
+            template_start: tail_template.len() - result.template_end,
+            template_end: tail_template.len() - result.template_start,
+            score: result.score,
+            last_3prime_aligned_pos: None,
+        }
+    });
     let mut ops = Vec::new();
     let mut score = 0;
     for (k, &primer_base) in reversed_primer.iter().take(seed_len).enumerate() {
@@ -836,5 +910,32 @@ mod tests {
             assert_eq!(pair.primer_pos, Some(k));
             assert_eq!(pair.template_pos, Some(seed_start + k));
         }
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_discards_disconnected_forward_tail() {
+        let primer = b"TTTTTTTTGGGG";
+        let template = b"TTAAAAAAAAAAAAAAAAAAAAGGGG";
+        let result =
+            align_3prime_seed_constrained(primer, template, 4, 22).expect("seed-only alignment");
+        assert_eq!(result.primer_start, 8);
+        assert_eq!(result.template_start, 22);
+        assert_eq!(result.template_end, 26);
+        assert_eq!(result.ops.len(), 4);
+        assert!(result.ops.iter().all(|pair| pair.op == Op::Match));
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_discards_disconnected_reverse_tail() {
+        let reversed_primer = b"GGGGTTTTTTTTTTTT";
+        let mut template = b"CCCCAA".to_vec();
+        template.extend_from_slice(b"TTTTTTTTTTTTTTTTTTTT");
+        let result = align_3prime_seed_constrained_rev(reversed_primer, &template, 4, 0)
+            .expect("reverse seed-only alignment");
+        assert_eq!(result.primer_end, 4);
+        assert_eq!(result.template_start, 0);
+        assert_eq!(result.template_end, 4);
+        assert_eq!(result.ops.len(), 4);
+        assert!(result.ops.iter().all(|pair| pair.op == Op::Match));
     }
 }

@@ -353,17 +353,8 @@ export default function PrimerAlignmentDialog({
   // ── Auto-preview on sequence change (debounced) ──
   const debounceRef = useRef(null);
   const autoPreviewKey = useRef(0); // tracks latest request to avoid stale results
-  const isInitialRender = useRef(true); // skip the very first render for edit mode (data already loaded)
   useEffect(() => {
     if (!open) return;
-    // For create mode with pre-filled sequence, allow immediate preview
-    if (isNewPrimer && newPrimerSeq && newPrimerSeq.length >= 6) {
-      isInitialRender.current = false;
-    }
-    if (isInitialRender.current) {
-      isInitialRender.current = false;
-      return;
-    }
     if (shortcuts.hasSyntax || shortcuts.loading || isInvalid) {
       setPreview(null);
       return;
@@ -371,6 +362,11 @@ export default function PrimerAlignmentDialog({
     // Cancel previous debounce
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const stripped = stripIUPAC(editSeq);
+    if (!isNewPrimer && stripped === primer?.primerSeq) {
+      autoPreviewKey.current += 1;
+      setPreview(null);
+      return;
+    }
     if (stripped.length < 6) {
       setPreview({ data: null, loading: false, error: null });
       return;
@@ -411,7 +407,6 @@ export default function PrimerAlignmentDialog({
     isNewPrimer,
     editName,
     tmParams,
-    newPrimerSeq,
     projectId,
     shortcuts.hasSyntax,
     shortcuts.loading,

@@ -54,13 +54,6 @@ pub fn format_alignment_text(
         .map(|&b| b as char)
         .collect();
 
-    let pair_fn = |p: u8, t: u8| {
-        if is_rev {
-            crate::primer::iupac::bases_pair(p, t)
-        } else {
-            crate::primer::iupac::bases_overlap(p, t)
-        }
-    };
     let tpl_b = |p: usize| template_region[p].to_ascii_uppercase() as char;
 
     // Up to 10 bp of template flank on each side of the aligned block (less
@@ -160,23 +153,6 @@ pub fn format_alignment_text(
     let mut m = vec![' '; lead + block_len + trail];
     for (i, c) in match_block.chars().enumerate() {
         m[lead + i] = c;
-    }
-    // Tail bases facing template flank still get match indicators.
-    let lext = left_tail.len().min(lf);
-    for k in 0..lext {
-        let p = primer_upper[result.primer_start - 1 - k];
-        let t = template_region[result.template_start - 1 - k];
-        if pair_fn(p, t) {
-            m[lead - 1 - k] = '|';
-        }
-    }
-    let rext = right_tail.len().min(rf);
-    for k in 0..rext {
-        let p = primer_upper[result.primer_end + k];
-        let t = template_region[result.template_end + k];
-        if pair_fn(p, t) {
-            m[lead + block_len + k] = '|';
-        }
     }
     let line3: String = m.iter().collect::<String>().trim_end().to_string();
 
@@ -725,6 +701,39 @@ mod tests {
             text
         );
         println!("\n=== Fwd tail overhang ===\n{}", text);
+    }
+
+    #[test]
+    fn test_format_unaligned_tail_does_not_add_match_indicators() {
+        let primer = b"CCCCAAAAGGGG";
+        let template = b"CCCCAAAAAAAAAAAAAAAAAAAAGGGG";
+        let result = AlignmentResult {
+            ops: (0..4)
+                .map(|k| crate::primer::alignment::AlignedPair {
+                    op: Op::Match,
+                    primer_pos: Some(8 + k),
+                    template_pos: Some(24 + k),
+                })
+                .collect(),
+            primer_start: 8,
+            primer_end: 12,
+            template_start: 24,
+            template_end: 28,
+            score: 8,
+            last_3prime_aligned_pos: None,
+        };
+        let text = format_alignment_text(
+            primer,
+            template,
+            &result,
+            "Tpl",
+            "Fwd",
+            0,
+            false,
+            template.len(),
+            false,
+        );
+        assert_eq!(text.lines().nth(2).unwrap().trim(), "||||");
     }
 
     #[test]

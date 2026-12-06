@@ -2223,6 +2223,44 @@ mod tests {
     }
 
     #[test]
+    fn primer_alignment_does_not_join_disconnected_tail_to_seed() {
+        let primer = "AAAAAAAACCCCGGGGTTTT";
+        let mut template: Vec<u8> = (0..500)
+            .map(|i| match (i * 37 + i / 7) % 4 {
+                0 => b'A',
+                1 => b'C',
+                2 => b'G',
+                _ => b'T',
+            })
+            .collect();
+        template[100..120].copy_from_slice(primer.as_bytes());
+        template[235..239].copy_from_slice(b"AACC");
+        template[299] = b'A';
+        template[300..308].copy_from_slice(b"GGGGTTTT");
+        let template = String::from_utf8(template).unwrap();
+        let result = compute_primer_alignment_sync(
+            &template,
+            false,
+            "synthetic-primer",
+            primer,
+            Some(8),
+            &Default::default(),
+        )
+        .unwrap();
+        let site = result["alternatives"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|site| site["strand"] == 1 && site["start"] == 300)
+            .expect("alternative must start at its seed, not the distant tail match");
+        assert_eq!(site["end"], 308);
+        let alignment = site["alignment"].as_str().unwrap();
+        assert!(alignment.contains("↑301"));
+        assert!(alignment.contains("↑308"));
+        assert!(!alignment.contains("↑236"));
+    }
+
+    #[test]
     fn validate_path_accepts_normal_sequence_file() {
         assert_eq!(
             validate_user_path("C:/some/dir/plasmid.gbk", SEQ_EXTS).unwrap(),

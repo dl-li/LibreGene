@@ -394,7 +394,7 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
         } else {
             tpl_bytes[win_start..win_end].to_vec()
         };
-        let anchor_len = seed_len.min(c.footprint_len);
+        let anchor_len = c.footprint_len;
         let seed_start = if c.is_rev {
             tp as i64
         } else {
