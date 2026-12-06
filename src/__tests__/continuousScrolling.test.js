@@ -10,6 +10,7 @@ import {
   continuousTopPadding,
 } from '../editor/continuousLayout';
 import { continuousVerticalDrag } from '../components/ContinuousVerticalScrollbar';
+import { applyNavigationWheel } from '../hooks/useNavigationWheel';
 
 const wheel = (overrides = {}) => ({
   deltaX: 0,
@@ -35,6 +36,64 @@ describe('continuous wheel routing', () => {
     expect(continuousWheelDelta(wheel({ deltaX: 30, deltaY: 60 }))).toBe(90);
     expect(continuousWheelDelta(wheel({ deltaX: 30, deltaY: 0 }))).toBeNull();
     expect(continuousWheelDelta(wheel({ shiftKey: true }))).toBeNull();
+  });
+});
+
+describe('navigation control wheel routing', () => {
+  const scroller = () => ({
+    scrollTop: 100,
+    scrollLeft: 100,
+    scrollHeight: 600,
+    clientHeight: 100,
+    scrollWidth: 600,
+    clientWidth: 100,
+  });
+  const wheelEvent = (overrides = {}) => ({
+    deltaX: 0,
+    deltaY: 40,
+    shiftKey: false,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    ...overrides,
+  });
+
+  it('scrolls wrap and continuous vertical content without leaking to the page', () => {
+    for (const start of [100, 500]) {
+      const target = { ...scroller(), scrollTop: start };
+      const event = wheelEvent();
+      applyNavigationWheel(event, target, 'vertical');
+      expect(target.scrollTop).toBe(start === 500 ? 500 : 140);
+      expect(event.preventDefault).toHaveBeenCalledOnce();
+      expect(event.stopPropagation).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('maps overview vertical-dominant wheel to horizontal editor scrolling', () => {
+    const target = scroller();
+    const event = wheelEvent();
+    applyNavigationWheel(event, target, 'horizontal');
+    expect(target.scrollLeft).toBe(140);
+    expect(target.scrollTop).toBe(100);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+  });
+
+  it('contains overview wheel at the horizontal edge without page bounce', () => {
+    const target = { ...scroller(), scrollLeft: 500 };
+    const event = wheelEvent();
+    applyNavigationWheel(event, target, 'horizontal');
+    expect(target.scrollLeft).toBe(500);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+  });
+
+  it('preserves native horizontal and Shift gestures on the overview', () => {
+    const diagonal = scroller();
+    applyNavigationWheel(wheelEvent({ deltaX: 30, deltaY: 30 }), diagonal, 'horizontal');
+    expect(diagonal.scrollLeft).toBe(130);
+
+    applyNavigationWheel(wheelEvent({ shiftKey: true }), diagonal, 'horizontal');
+    expect(diagonal.scrollLeft).toBe(170);
   });
 });
 

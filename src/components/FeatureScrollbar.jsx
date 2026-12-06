@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react';
 import { useDarkMode } from '../theme';
 import { editorCanvasHex, ensureReadableColor } from '../editor/colors';
+import useNavigationWheel from '../hooks/useNavigationWheel';
 
 const W = 16;
 // Approx offset from document top to first sequence row (baseSeqY ≈ 100 minus rowAbove spacing)
@@ -27,6 +28,7 @@ export default function FeatureScrollbar({
   const barLenRef = useRef(barLen);
   metricsRef.current = metrics;
   barLenRef.current = barLen;
+  useNavigationWheel(rootRef, scrollContainerRef, 'vertical');
 
   useEffect(() => {
     const el = scrollContainerRef?.current;

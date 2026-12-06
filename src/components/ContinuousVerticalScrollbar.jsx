@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../i18n';
+import useNavigationWheel from '../hooks/useNavigationWheel';
 
 const HANDLE_HEIGHT = 44;
 const SCROLL_FACTOR = 2;
@@ -35,6 +36,7 @@ export default function ContinuousVerticalScrollbar({ scrollContainerRef }) {
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);
   metricsRef.current = metrics;
+  useNavigationWheel(trackRef, scrollContainerRef, 'vertical');
 
   useEffect(() => {
     const el = scrollContainerRef?.current;
@@ -147,7 +149,6 @@ export default function ContinuousVerticalScrollbar({ scrollContainerRef }) {
             setDragOffset(0);
             setDragging(false);
           }}
-          onWheel={(event) => event.stopPropagation()}
         >
           <span className="h-px w-3.5 bg-muted-foreground/45" />
           <span className="h-px w-3.5 bg-muted-foreground/45" />

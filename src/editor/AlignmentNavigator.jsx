@@ -1,12 +1,17 @@
+import { useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { BASE_HILITE_BG } from './alignmentLayout';
 import { useTranslation } from '@/i18n';
+import useNavigationWheel from '../hooks/useNavigationWheel';
 
-export default function AlignmentNavigator({ show, continuous, onJump }) {
+export default function AlignmentNavigator({ show, continuous, onJump, scrollContainerRef }) {
   const { t } = useTranslation();
+  const rootRef = useRef(null);
+  useNavigationWheel(rootRef, scrollContainerRef, 'vertical');
   if (!show || continuous) return null;
   return (
     <div
+      ref={rootRef}
       className="nav-bar-enter fixed right-7 top-1/2 z-40 flex flex-col items-stretch overflow-hidden rounded-full border border-border/60 bg-background/70 shadow-md backdrop-blur-md transition-shadow duration-200 hover:shadow-lg"
       style={{
         transform: 'translateY(-50%)',

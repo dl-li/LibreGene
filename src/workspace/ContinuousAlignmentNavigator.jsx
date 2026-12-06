@@ -1,12 +1,22 @@
+import { useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { BASE_HILITE_BG } from '../editor/alignmentLayout';
 import { useTranslation } from '@/i18n';
+import useNavigationWheel from '../hooks/useNavigationWheel';
 
-export default function ContinuousAlignmentNavigator({ show, shift, alignNavRef }) {
+export default function ContinuousAlignmentNavigator({
+  show,
+  shift,
+  alignNavRef,
+  scrollContainerRef,
+}) {
   const { t } = useTranslation();
+  const rootRef = useRef(null);
+  useNavigationWheel(rootRef, scrollContainerRef, 'horizontal');
   if (!show) return null;
   return (
     <div
+      ref={rootRef}
       style={{
         transform: `translateX(calc(-50% + ${shift}px))`,
         '--align-hilite': BASE_HILITE_BG,

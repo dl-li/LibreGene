@@ -1353,6 +1353,7 @@ function ProjectWorkspace({
                 show={isDna && visibleAlignments.length > 0}
                 shift={alignNavShift}
                 alignNavRef={alignNavRef}
+                scrollContainerRef={editorScrollRef}
               />
             </div>
           )}

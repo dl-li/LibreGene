@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { HEAD_FLARE, tipBuried, unwrapRuns, useThemedFeatures } from '../MapView';
+import useNavigationWheel from '../hooks/useNavigationWheel';
 
 const H = 64;
 const MARGIN = 12;
@@ -110,6 +111,7 @@ export default function ContinuousOverview({
   const tickRef = useRef(false);
   const metricsRef = useRef(metrics);
   metricsRef.current = metrics;
+  useNavigationWheel(rootRef, scrollContainerRef, 'horizontal');
 
   useEffect(() => {
     const el = scrollContainerRef?.current;

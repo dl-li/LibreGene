@@ -2936,6 +2936,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         show={isDna && alignmentTracks.length > 0}
         continuous={continuous}
         onJump={jumpToAlignSite}
+        scrollContainerRef={scrollContainerRef}
       />
       <div
         ref={mergeContainerRef}
