@@ -26,6 +26,7 @@ export default function ContinuousVerticalScrollbar({ scrollContainerRef }) {
   const trackRef = useRef(null);
   const handleRef = useRef(null);
   const dragStartRef = useRef(null);
+  const initializedRef = useRef(false);
   const metricsRef = useRef({ pos: 0, vp: 0, sz: 0 });
   const tickRef = useRef(false);
   const [metrics, setMetrics] = useState(metricsRef.current);
@@ -66,6 +67,19 @@ export default function ContinuousVerticalScrollbar({ scrollContainerRef }) {
   }, []);
 
   const scrollRange = metrics.sz - metrics.vp;
+
+  useEffect(() => {
+    const el = scrollContainerRef?.current;
+    if (!el) return;
+    if (scrollRange <= 1) {
+      initializedRef.current = false;
+      return;
+    }
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    el.scrollTop = Math.round(scrollRange / 2);
+  }, [scrollRange, scrollContainerRef]);
+
   const top = Math.max(0, (trackHeight - HANDLE_HEIGHT) / 2 + dragOffset);
 
   const onPointerDown = (event) => {

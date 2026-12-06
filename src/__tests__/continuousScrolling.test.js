@@ -141,6 +141,19 @@ describe('continuous vertical layout', () => {
     expect(result.handleTop).toBe(308);
   });
 
+  it('allows upward dragging from the centered initial scroll position', () => {
+    const result = continuousVerticalDrag({
+      startScrollTop: 500,
+      scrollRange: 1000,
+      trackHeight: 500,
+      handleHeight: 44,
+      delta: -80,
+    });
+    expect(result.appliedDelta).toBe(-80);
+    expect(result.scrollTop).toBe(420);
+    expect(result.handleTop).toBe(148);
+  });
+
   it('clamps the shared drag delta at the content and handle boundaries', () => {
     expect(
       continuousVerticalDrag({
