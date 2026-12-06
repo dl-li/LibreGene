@@ -1,8 +1,17 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { cw, bgColor, featLabelW, getX } from '../../editorConstants';
 import { BASE_HILITE_BG, alignmentGapSegments, insertionBases } from '../alignmentLayout';
 import { EyeOff } from 'lucide-react';
 import MonoRun from './MonoRun';
+
+export function buildAlignmentRenderTracks(alignmentTracks, templateLength, sp) {
+  return alignmentTracks.map((al) => ({
+    pieces: [...(al.segments || []), ...alignmentGapSegments(al, templateLength)].flatMap((seg) =>
+      sp(seg.start, seg.end).map((piece) => ({ ...piece, chars: seg.chars || '' })),
+    ),
+    insertions: insertionBases(al),
+  }));
+}
 
 // Read text lanes of the stored alignments (mismatch plates + italic read
 // bases + insertion slot bases). Read-only — no handlers.
@@ -11,7 +20,6 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
   visibleRows,
   rowBuf,
   numRows,
-  sp,
   getSeqY,
   lp,
   rowStarts,
@@ -22,7 +30,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
   insReserve,
   alignLaneInfo,
   sequence,
-  cleanSeq,
+  renderTracks,
   // Continuous mode: the visible stream-cell window; the single row's read
   // text is cropped to it instead of emitting every base.
   visibleCols,
@@ -39,95 +47,92 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
       (alignLaneInfo.perRow[row]?.get(ti) ?? 0) * lp.featTrackHeight +
       8;
     const rows = [];
-    const segs = [...(al.segments || []), ...alignmentGapSegments(al, cleanSeq.length)];
     // Segment pieces are keyed by position plus a running index: a model
     // whose segments overlap (older engine output) would otherwise repeat a
     // key, and React would drop or duplicate the lane content.
     let piece = 0;
-    for (const seg of segs) {
-      for (const v0 of sp(seg.start, seg.end)) {
-        if (v0.row < vs || v0.row > ve) continue;
-        let v = v0;
-        if (visibleCols) {
-          const t0 = colFromVis(Math.max(0, visibleCols.start), v0.row);
-          const t1 = colFromVis(visibleCols.end, v0.row);
-          const nc0 = Math.max(v0.colStart, t0);
-          const nc1 = Math.min(v0.colEnd, t1);
-          if (nc1 < nc0) continue;
-          v = {
-            ...v0,
-            colStart: nc0,
-            colEnd: nc1,
-            strOffset: v0.strOffset + nc0 - v0.colStart,
-            len: nc1 - nc0 + 1,
-          };
-        }
-        const pieceKey = `${v.row}-${v.colStart}-${piece++}`;
-        const y = laneY(v.row);
-        const chars = (seg.chars || '').slice(v.strOffset, v.strOffset + v.len);
-        // Visually contiguous runs (split at insertion slots): each run renders
-        // as ONE tspan pinned to len*cw by textLength, so a lane row costs a
-        // handful of nodes instead of one per base. Mismatch/gap plates merge
-        // the same way. Insertion-adjacent columns are not flagged: inserted
-        // cells mark themselves, and a red wash behind the flanking matches
-        // just muddies the lane.
-        const plates = [];
-        const tspans = [];
-        let cc = v.colStart;
-        for (const [visStart, runLen] of colRuns(v.colStart, v.colEnd, v.row)) {
-          const runChars = chars.slice(cc - v.colStart, cc - v.colStart + runLen);
-          let mStart = -1;
-          for (let i = 0; i < runLen; i++) {
-            const c = runChars[i];
-            const bad =
-              c === '-' ||
-              c.toUpperCase() !== (sequence[rowStarts[v.row] + cc + i] || '').toUpperCase();
-            if (bad) {
-              if (mStart < 0) mStart = i;
-            } else if (mStart >= 0) {
-              plates.push([visStart + mStart, i - mStart]);
-              mStart = -1;
-            }
-          }
-          if (mStart >= 0) plates.push([visStart + mStart, runLen - mStart]);
-          tspans.push(
-            <MonoRun
-              key={visStart}
-              visStart={visStart}
-              text={runChars}
-              fill="var(--editor-foreground)"
-              fillOpacity={0.55}
-            />,
-          );
-          cc += runLen;
-        }
-        rows.push(
-          <g key={pieceKey}>
-            {plates.map(([vis, n]) => (
-              <rect
-                key={vis}
-                x={getX(vis)}
-                y={y - 11}
-                width={n * cw}
-                height={14}
-                fill={BASE_HILITE_BG}
-                fillOpacity={0.6}
-                style={{ pointerEvents: 'none' }}
-              />
-            ))}
-            <text
-              y={y}
-              fontFamily="Cascadia Code"
-              fontSize="13px"
-              fontStyle="italic"
-              fontWeight="350"
-              style={{ userSelect: 'none' }}
-            >
-              {tspans}
-            </text>
-          </g>,
-        );
+    for (const v0 of renderTracks[ti].pieces) {
+      if (v0.row < vs || v0.row > ve) continue;
+      let v = v0;
+      if (visibleCols) {
+        const t0 = colFromVis(Math.max(0, visibleCols.start), v0.row);
+        const t1 = colFromVis(visibleCols.end, v0.row);
+        const nc0 = Math.max(v0.colStart, t0);
+        const nc1 = Math.min(v0.colEnd, t1);
+        if (nc1 < nc0) continue;
+        v = {
+          ...v0,
+          colStart: nc0,
+          colEnd: nc1,
+          strOffset: v0.strOffset + nc0 - v0.colStart,
+          len: nc1 - nc0 + 1,
+        };
       }
+      const pieceKey = `${v.row}-${v.colStart}-${piece++}`;
+      const y = laneY(v.row);
+      const chars = v0.chars.slice(v.strOffset, v.strOffset + v.len);
+      // Visually contiguous runs (split at insertion slots): each run renders
+      // as ONE tspan pinned to len*cw by textLength, so a lane row costs a
+      // handful of nodes instead of one per base. Mismatch/gap plates merge
+      // the same way. Insertion-adjacent columns are not flagged: inserted
+      // cells mark themselves, and a red wash behind the flanking matches
+      // just muddies the lane.
+      const plates = [];
+      const tspans = [];
+      let cc = v.colStart;
+      for (const [visStart, runLen] of colRuns(v.colStart, v.colEnd, v.row)) {
+        const runChars = chars.slice(cc - v.colStart, cc - v.colStart + runLen);
+        let mStart = -1;
+        for (let i = 0; i < runLen; i++) {
+          const c = runChars[i];
+          const bad =
+            c === '-' ||
+            c.toUpperCase() !== (sequence[rowStarts[v.row] + cc + i] || '').toUpperCase();
+          if (bad) {
+            if (mStart < 0) mStart = i;
+          } else if (mStart >= 0) {
+            plates.push([visStart + mStart, i - mStart]);
+            mStart = -1;
+          }
+        }
+        if (mStart >= 0) plates.push([visStart + mStart, runLen - mStart]);
+        tspans.push(
+          <MonoRun
+            key={visStart}
+            visStart={visStart}
+            text={runChars}
+            fill="var(--editor-foreground)"
+            fillOpacity={0.55}
+          />,
+        );
+        cc += runLen;
+      }
+      rows.push(
+        <g key={pieceKey}>
+          {plates.map(([vis, n]) => (
+            <rect
+              key={vis}
+              x={getX(vis)}
+              y={y - 11}
+              width={n * cw}
+              height={14}
+              fill={BASE_HILITE_BG}
+              fillOpacity={0.6}
+              style={{ pointerEvents: 'none' }}
+            />
+          ))}
+          <text
+            y={y}
+            fontFamily="Cascadia Code"
+            fontSize="13px"
+            fontStyle="italic"
+            fontWeight="350"
+            style={{ userSelect: 'none' }}
+          >
+            {tspans}
+          </text>
+        </g>,
+      );
     }
     // Inserted read bases (internal junctions and unalignable flank junk
     // alike) expand into their block's reserved cells: a merged block of
@@ -137,7 +142,7 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
     // Each base sits on a pink plate — the template row shows '-' there, so
     // the plate marks the read bases that have no template column.
     const insByRow = new Map();
-    for (const [pos, insBases] of insertionBases(al)) {
+    for (const [pos, insBases] of renderTracks[ti].insertions) {
       const slotN = insReserve.get(pos) || 0;
       const cell0 = streamOf(pos) - slotN;
       for (let k = 0; k < Math.min(slotN, insBases.length); k++) {
@@ -209,11 +214,10 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
   visibleRows,
   rowBuf,
   numRows,
-  sp,
   getSeqY,
   lp,
   alignLaneInfo,
-  cleanSeq,
+  renderTracks,
   colVis,
   insReserve,
   visCpl,
@@ -260,12 +264,10 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
     const rowLeft = {};
     // Real segments and gap-dash placeholder runs both mark a row as part
     // of this track, so gap-only rows get the right-margin label too.
-    for (const seg of [...(al.segments || []), ...alignmentGapSegments(al, cleanSeq.length)]) {
-      for (const v of sp(seg.start, seg.end)) {
-        if (v.row < vs || v.row > ve) continue;
-        if (!rowLabels[v.row] || v.colEnd > rowLabels[v.row].colEnd) rowLabels[v.row] = v;
-        if (!rowLeft[v.row] || v.colStart < rowLeft[v.row].colStart) rowLeft[v.row] = v;
-      }
+    for (const v of renderTracks[ti].pieces) {
+      if (v.row < vs || v.row > ve) continue;
+      if (!rowLabels[v.row] || v.colEnd > rowLabels[v.row].colEnd) rowLabels[v.row] = v;
+      if (!rowLeft[v.row] || v.colStart < rowLeft[v.row].colStart) rowLeft[v.row] = v;
     }
     const short = middleTruncate(al.name);
     const truncated = short !== al.name;
@@ -277,7 +279,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
     for (const v of Object.values(rowLabels)) {
       rowRight[v.row] = colVis(v.colEnd, v.row) + 1;
     }
-    for (const [pos, insBases] of insertionBases(al)) {
+    for (const [pos, insBases] of renderTracks[ti].insertions) {
       const slotN = insReserve.get(pos) || 0;
       const cell0 = streamOf(pos) - slotN;
       for (let k = 0; k < Math.min(slotN, insBases.length); k++) {
@@ -457,6 +459,10 @@ function AlignmentLayers(props) {
     visibleCols,
     labelViewport,
   } = props;
+  const renderTracks = useMemo(
+    () => buildAlignmentRenderTracks(alignmentTracks, cleanSeq.length, sp),
+    [alignmentTracks, cleanSeq.length, sp],
+  );
   const laneProps = {
     alignmentTracks,
     visibleRows,
@@ -473,7 +479,7 @@ function AlignmentLayers(props) {
     insReserve,
     alignLaneInfo,
     sequence,
-    cleanSeq,
+    renderTracks,
     visibleCols,
   };
   const labelProps = {
@@ -485,7 +491,7 @@ function AlignmentLayers(props) {
     getSeqY,
     lp,
     alignLaneInfo,
-    cleanSeq,
+    renderTracks,
     colVis,
     insReserve,
     visCpl,

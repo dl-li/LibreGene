@@ -5,7 +5,7 @@ import { continuousWheelDelta, createScrollAxisScheduler } from './continuousScr
 import { enzymeLabelIntersectsWindow } from './enzymeGeometry';
 
 // Horizontal virtualization buffer in stream cells (each side).
-const COL_BUF = 50;
+const COL_BUF = 16;
 
 // Scroll/viewport state: rAF-throttled scroll tracking, resize measurement and
 // the layoutKey re-measure. Must be called before useTrackPacking (which

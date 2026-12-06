@@ -93,6 +93,7 @@ import {
 const ALIGN_FEAT_GAP = 10;
 
 const ROW_BUF = 8; // rows above/below viewport to pre-render
+const ALIGN_ROW_BUF = 1;
 
 // Stable empty list for the optional textColors props (keeps layer memoization).
 const NO_TEXT_COLORS = [];
@@ -3010,7 +3011,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               <AlignmentLayers
                 alignmentTracks={alignmentTracks}
                 visibleRows={visibleRows}
-                rowBuf={ROW_BUF}
+                rowBuf={ALIGN_ROW_BUF}
                 numRows={numRows}
                 sp={sp}
                 getSeqY={getSeqY}
@@ -3040,7 +3041,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 alignmentTracks={alignmentTracks}
                 alignmentChromatograms={alignmentChromatograms}
                 visibleRows={visibleRows}
-                rowBuf={ROW_BUF}
+                rowBuf={ALIGN_ROW_BUF}
                 numRows={numRows}
                 rowStarts={rowStarts}
                 rowCounts={rowCounts}
