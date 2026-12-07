@@ -3,8 +3,17 @@ import { enzymeActiveBlue, selectionColor } from '../editorConstants';
 
 export default function useEditorSelection({ restoreState, onSelectionChange, topology }) {
   const [cursorIndex, setCursorIndex] = useState(null);
-  const [selStart, setSelStart] = useState(null);
-  const [selEnd, setSelEnd] = useState(null);
+  const [selStart, setSelStartValue] = useState(null);
+  const [selEnd, setSelEndValue] = useState(null);
+  const [selectionSegments, setSelectionSegments] = useState(null);
+  const setSelStart = useCallback((value) => {
+    setSelStartValue(value);
+    setSelectionSegments(null);
+  }, []);
+  const setSelEnd = useCallback((value) => {
+    setSelEndValue(value);
+    setSelectionSegments(null);
+  }, []);
   const [isDragging, setIsDragging] = useState(false);
   const [selectionTm, setSelectionTm] = useState(null);
   const tmLastRunRef = useRef(0);
@@ -70,9 +79,10 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
   }, []);
 
   const selectTextRange = useCallback(
-    (start, end, { resetCursor = false } = {}) => {
-      setSelStart(start);
-      setSelEnd(end);
+    (start, end, { resetCursor = false, segments = null } = {}) => {
+      setSelStartValue(start);
+      setSelEndValue(end);
+      setSelectionSegments(segments);
       setCursorIndex(end + 1);
       setSelectionMode('text');
       clearPrimerAndTranslationSelection();
@@ -110,7 +120,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       primerDimTimerRef.current = null;
       setPrimerDimActive(false);
     },
-    [clearCursorTimer],
+    [clearCursorTimer, setSelEnd, setSelStart],
   );
 
   const restoreVersionRef = useRef(0);
@@ -119,8 +129,9 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     if (!restoreState || restoreState.version === restoreVersionRef.current) return;
     restoreVersionRef.current = restoreState.version;
     setCursorIndex(restoreState.cursorIndex ?? null);
-    setSelStart(restoreState.selStart ?? null);
-    setSelEnd(restoreState.selEnd ?? null);
+    setSelStartValue(restoreState.selStart ?? null);
+    setSelEndValue(restoreState.selEnd ?? null);
+    setSelectionSegments(restoreState.selectionSegments ?? null);
     setSelectionMode(restoreState.selectionMode ?? 'text');
     setSelectedPrimerIds(restoreState.selectedPrimerIds ?? []);
     setSelectedPrimerSiteKeys(restoreState.selectedPrimerSiteKeys ?? []);
@@ -142,6 +153,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       cursorIndex,
       selStart,
       selEnd,
+      selectionSegments,
       selectionMode,
       selectedPrimerIds,
       selectedPrimerSiteKeys,
@@ -155,6 +167,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       cursorIndex,
       selStart,
       selEnd,
+      selectionSegments,
       selectionMode,
       selectedPrimerIds,
       selectedPrimerSiteKeys,
@@ -167,6 +180,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     cursorIndex,
     selStart,
     selEnd,
+    selectionSegments,
     selectionMode,
     selectedPrimerIds,
     selectedPrimerSiteKeys,
@@ -215,6 +229,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelStart,
     selEnd,
     setSelEnd,
+    selectionSegments,
     isDragging,
     setIsDragging,
     selectionTm,

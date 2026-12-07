@@ -347,6 +347,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setSelStart,
     selEnd,
     setSelEnd,
+    selectionSegments,
     isDragging,
     setIsDragging,
     selectionTm,
@@ -1251,7 +1252,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const selectFeature = useCallback(
     (f) => {
       const [fStart, fEnd] = featureSelRange(f);
-      selectTextRange(fStart, fEnd);
+      selectTextRange(fStart, fEnd, { segments: f.segments });
     },
     [selectTextRange],
   );
@@ -2147,7 +2148,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
         clearCursorTimer();
       } else {
         // 'seq' | 'feature'
-        selectTextRange(hit.start, hit.end, { resetCursor: true });
+        selectTextRange(hit.start, hit.end, {
+          resetCursor: true,
+          segments: hit.type === 'feature' ? hit.ref.segments : null,
+        });
         setHoveredEnzyme(null);
       }
       scrollToSeqIndex(hit.start);
@@ -3032,6 +3036,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               isEnzymeSelection={isEnzymeSelection}
               selStart={selStart}
               selEnd={selEnd}
+              selectionSegments={selectionSegments}
               getSeqY={getSeqY}
               sp={sp}
               currentSelColor={currentSelColor}
@@ -3156,6 +3161,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               isEnzymeSelection={isEnzymeSelection}
               selStart={selStart}
               selEnd={selEnd}
+              selectionSegments={selectionSegments}
               cleanSeq={cleanSeq}
               getSeqY={getSeqY}
               sp={sp}

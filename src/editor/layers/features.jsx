@@ -215,7 +215,7 @@ export function renderFeatures({
                   featureSelRef.current = f.orf
                     ? null
                     : { id: f.id, selStart: fStart, selEnd: fEnd };
-                  selectTextRange(fStart, fEnd);
+                  selectTextRange(fStart, fEnd, { segments: f.segments });
                 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
@@ -529,7 +529,7 @@ export function renderFeatureLabels({
 
               const [fStart, fEnd] = featureSelRange(f);
               featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
-              selectTextRange(fStart, fEnd);
+              selectTextRange(fStart, fEnd, { segments: f.segments });
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
@@ -577,7 +577,7 @@ export function renderFeatureLabels({
 
             const [fStart, fEnd] = featureSelRange(f);
             featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
-            selectTextRange(fStart, fEnd);
+            selectTextRange(fStart, fEnd, { segments: f.segments });
           }}
           onDoubleClick={(e) => {
             e.stopPropagation();

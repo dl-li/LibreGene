@@ -1,6 +1,9 @@
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderFeatures, renderFeatureLabels } from '../editor/layers/features';
 import { renderEnzymeLabels } from '../editor/layers/enzymes';
+import { SelectionLayer, SeqSelLayer } from '../editor/layers/selectionLayers';
+import { cw, getX } from '../editorConstants';
 
 const feature = {
   id: 'f1',
@@ -76,7 +79,7 @@ describe('selection type transitions', () => {
     const handlers = mouseDownHandlers(tree);
     expect(handlers).toHaveLength(1);
     handlers[0](mouseEvent);
-    expect(selectTextRange).toHaveBeenCalledWith(2, 5);
+    expect(selectTextRange).toHaveBeenCalledWith(2, 5, { segments: feature.segments });
   });
 
   it.each(['+', '-'])('uses the shared transition for %s feature labels', (strand) => {
@@ -89,7 +92,7 @@ describe('selection type transitions', () => {
     const handlers = mouseDownHandlers(tree);
     expect(handlers).toHaveLength(1);
     handlers[0](mouseEvent);
-    expect(selectTextRange).toHaveBeenCalledWith(2, 5);
+    expect(selectTextRange).toHaveBeenCalledWith(2, 5, { segments: feature.segments });
   });
 
   it('prepares a text-compatible selection before selecting an enzyme label', () => {
@@ -151,5 +154,53 @@ describe('selection type transitions', () => {
     expect(prepareEnzymeSelection.mock.invocationCallOrder[0]).toBeLessThan(
       setIsEnzymeSelection.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe('segmented feature selection rendering', () => {
+  const layerProps = {
+    hasSelection: true,
+    selectionMode: 'text',
+    isEnzymeSelection: false,
+    selStart: 1,
+    selEnd: 9,
+    selectionSegments: [
+      { start: 1, end: 2 },
+      { start: 7, end: 8 },
+    ],
+    cleanSeq: 'ACGTACGTACGT',
+    getSeqY: () => 40,
+    sp: (start, end) => [{ row: 0, colStart: start, colEnd: end }],
+    rowStarts: [0],
+    colVis: (col) => col,
+    colRuns: (start, end) => [[start, end - start + 1]],
+    currentSelColor: '#123456',
+  };
+
+  it('draws background only over feature segments', () => {
+    const html = renderToString(<SelectionLayer {...layerProps} />);
+    expect(html.match(/<rect/g)).toHaveLength(2);
+    expect(html).toContain(`x="${getX(1)}"`);
+    expect(html).toContain(`x="${getX(7)}"`);
+    expect(html).not.toContain(`x="${getX(3)}"`);
+    expect(html.match(new RegExp(`width="${2 * cw}"`, 'g'))).toHaveLength(2);
+  });
+
+  it('draws white selection text only over feature segments', () => {
+    const html = renderToString(<SeqSelLayer {...layerProps} />);
+    expect(html.match(/<tspan/g)).toHaveLength(4);
+    for (const col of [1, 2, 7, 8]) {
+      expect(html).toContain(`x="${getX(col) + cw / 2}"`);
+    }
+    expect(html).not.toContain(`x="${getX(3) + cw / 2}"`);
+  });
+
+  it('keeps ordinary text selections contiguous', () => {
+    const props = { ...layerProps, selectionSegments: null };
+    const background = renderToString(<SelectionLayer {...props} />);
+    const text = renderToString(<SeqSelLayer {...props} />);
+    expect(background.match(/<rect/g)).toHaveLength(1);
+    expect(background).toContain(`width="${9 * cw}"`);
+    expect(text.match(/<tspan/g)).toHaveLength(9);
   });
 });

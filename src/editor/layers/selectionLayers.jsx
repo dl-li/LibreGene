@@ -80,6 +80,7 @@ export const SelectionLayer = React.memo(function SelectionLayer({
   isEnzymeSelection,
   selStart,
   selEnd,
+  selectionSegments,
   getSeqY,
   sp,
   currentSelColor,
@@ -90,7 +91,8 @@ export const SelectionLayer = React.memo(function SelectionLayer({
   dsBottomY = 0,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
-  const segs = sp(selStart, selEnd);
+  const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
+  const segs = ranges.flatMap(({ start, end }) => sp(start, end));
   const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
   return (
     <g style={{ pointerEvents: 'none' }}>
@@ -118,6 +120,7 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   isEnzymeSelection,
   selStart,
   selEnd,
+  selectionSegments,
   cleanSeq,
   getSeqY,
   sp,
@@ -128,7 +131,8 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   bottomY = 0,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
-  const segs = sp(selStart, selEnd);
+  const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
+  const segs = ranges.flatMap(({ start, end }) => sp(start, end));
   // Group segments by row
   const byRow = {};
   for (const seg of segs) {
