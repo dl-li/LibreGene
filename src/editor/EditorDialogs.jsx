@@ -98,6 +98,7 @@ export default function EditorDialogs({
         projectId={projectId}
       />
       <PrimerDesignDialog
+        projectId={projectId}
         open={designDialog !== null}
         onOpenChange={(open) => {
           if (!open) setDesignDialog(null);
