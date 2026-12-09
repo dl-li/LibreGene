@@ -125,8 +125,9 @@ export default function useProjectMutations({
           setTracePath,
           setIsDirty,
           onProjectsSync,
+          onEnzymesStale,
         },
-        { defaultDirty: true, onError: onErrorRef.current, onEnzymesStale },
+        { defaultDirty: true, onError: onErrorRef.current },
       ),
     [
       latestRevisionRef,

@@ -1,6 +1,56 @@
-import { describe, expect, it, vi } from 'vitest';
-import { requirePrimerMutationData } from '../workspace/useProjectMutations';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import useProjectMutations, { requirePrimerMutationData } from '../workspace/useProjectMutations';
 import { applyInitialProject, applyProjectMutation } from '../workspace/projectMutation';
+import { transformSequence as transformSequenceCommand } from '../tauriApi';
+
+vi.mock('react', () => ({
+  useCallback: (fn) => fn,
+  useMemo: (fn) => fn(),
+  useRef: (value) => ({ current: value }),
+}));
+
+vi.mock('../tauriApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  transformSequence: vi.fn(),
+}));
+
+function MutationsHarness(props) {
+  return useProjectMutations(props);
+}
+
+beforeEach(() => {
+  transformSequenceCommand.mockReset();
+});
+
+describe('sequence transform mutations', () => {
+  it.each([
+    ['reverseComplement', undefined],
+    ['resetOrigin', 2],
+  ])('refreshes recomputed enzymes after %s', async (operation, newOrigin) => {
+    const onEnzymesStale = vi.fn();
+    transformSequenceCommand.mockResolvedValue({
+      revision: 1,
+      changedFields: ['sequence'],
+      sequence: 'GGATCCGAATTC',
+      enzymesStale: true,
+    });
+    const mutations = MutationsHarness({
+      agentLockedRef: { current: false },
+      operationGenRef: { current: 0 },
+      projectIdRef: { current: 'project' },
+      latestRevisionRef: { current: 0 },
+      myPrimerBinding: { results: [] },
+      myPrimers: [],
+      primers: [],
+      onEnzymesStale,
+    });
+
+    await expect(mutations.transformProjectSequence(operation, newOrigin)).resolves.toBe(true);
+
+    expect(transformSequenceCommand).toHaveBeenCalledWith('project', operation, newOrigin);
+    expect(onEnzymesStale).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('primer mutation responses', () => {
   it('accepts a response containing the updated primers', () => {

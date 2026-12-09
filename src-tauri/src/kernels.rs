@@ -2025,6 +2025,80 @@ mod tests {
         assert_eq!(again["enzymesStale"], serde_json::json!(false));
     }
 
+    #[tokio::test]
+    async fn sequence_transforms_recompute_enzyme_coordinates() {
+        use tauri::test::{mock_builder, mock_context, noop_assets};
+
+        let app = mock_builder()
+            .build(mock_context(noop_assets()))
+            .expect("mock app builds");
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        let mut project = ProjectData {
+            sequence: "GAATTCGGATCC".to_string(),
+            length: 12,
+            topology: "circular".to_string(),
+            ..Default::default()
+        };
+        enzyme::recompute(&mut project);
+        let initial = project
+            .derived
+            .enzymes
+            .iter()
+            .find(|enzyme| enzyme.name == "EcoRI")
+            .unwrap();
+        assert_eq!(initial.rec_start, 0);
+        pm.write().await.load("p", project).unwrap();
+        app.manage(AppState {
+            pm: pm.clone(),
+            agent_tabs: Arc::new(RwLock::new(HashMap::new())),
+            workspace: Arc::new(RwLock::new(Vec::new())),
+            session_edit_log: Arc::new(RwLock::new(Default::default())),
+            pending_opens: Arc::new(std::sync::Mutex::new(Vec::new())),
+            tray_status: Arc::new(std::sync::Mutex::new(None)),
+        });
+        let state = app.state::<AppState>();
+
+        let transformed = do_transform_sequence(
+            app.handle(),
+            &pm,
+            &state.agent_tabs,
+            Some("main"),
+            "p",
+            libregene_core::sequence_transform::SequenceTransform::ReverseComplement,
+        )
+        .await
+        .unwrap();
+        assert_eq!(transformed["sequence"], serde_json::json!("GGATCCGAATTC"));
+        assert_eq!(transformed["enzymesStale"], serde_json::json!(true));
+        let enzymes = do_get_enzymes(&pm, "p").await.unwrap();
+        let ecori = enzymes["enzymes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|enzyme| enzyme["name"] == "EcoRI")
+            .unwrap();
+        assert_eq!(ecori["recStart"], serde_json::json!(6));
+
+        do_transform_sequence(
+            app.handle(),
+            &pm,
+            &state.agent_tabs,
+            Some("main"),
+            "p",
+            libregene_core::sequence_transform::SequenceTransform::ResetOrigin(2),
+        )
+        .await
+        .unwrap();
+        let enzymes = do_get_enzymes(&pm, "p").await.unwrap();
+        let ecori = enzymes["enzymes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|enzyme| enzyme["name"] == "EcoRI")
+            .unwrap();
+        assert_eq!(ecori["recStart"], serde_json::json!(4));
+    }
+
     #[test]
     fn primer_alignment_rev_tail_at_circular_end() {
         // Regression: a reverse primer whose binding site ends at the very end
