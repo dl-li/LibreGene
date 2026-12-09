@@ -89,6 +89,10 @@ function reverseComplement(seq) {
     .join('');
 }
 
+export function beginPrimerPreviewUpdate(previous) {
+  return { data: previous?.data ?? null, loading: true, error: null };
+}
+
 export function AlignmentView({ data, primerColor: primerColorOverride }) {
   if (!data?.alignment) return null;
   const lines = data.alignment.split('\n');
@@ -374,7 +378,7 @@ export default function PrimerAlignmentDialog({
 
     const key = ++autoPreviewKey.current;
     debounceRef.current = setTimeout(async () => {
-      setPreview({ data: null, loading: true, error: null });
+      setPreview(beginPrimerPreviewUpdate);
       try {
         const result = isNewPrimer
           ? await computePrimerAlignment(projectId, null, seedLength, editSeq, editName, tmParams)

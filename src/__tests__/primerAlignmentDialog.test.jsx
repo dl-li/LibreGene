@@ -1,6 +1,10 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AlignmentView, OtherBindingSites } from '../dialogs/PrimerAlignmentDialog';
+import {
+  AlignmentView,
+  beginPrimerPreviewUpdate,
+  OtherBindingSites,
+} from '../dialogs/PrimerAlignmentDialog';
 
 const alignment = [
   '      TGCAAA',
@@ -14,6 +18,24 @@ const sites = [
   { start: 4, end: 10, strand: 1, alignment },
   { start: 19, end: 25, strand: -1, alignment: alignment.replaceAll('ACGTTT', 'GGGCCC') },
 ];
+
+describe('PrimerAlignmentDialog preview updates', () => {
+  it('keeps the current alignment mounted while the next alignment loads', () => {
+    const previous = {
+      data: { current: sites[0], alternatives: sites.slice(1) },
+      loading: false,
+      error: null,
+    };
+
+    expect(beginPrimerPreviewUpdate(previous)).toEqual({
+      data: previous.data,
+      loading: true,
+      error: null,
+    });
+    expect(previous.loading).toBe(false);
+    expect(beginPrimerPreviewUpdate(null)).toEqual({ data: null, loading: true, error: null });
+  });
+});
 
 describe('PrimerAlignmentDialog other binding sites', () => {
   it('collapses every alignment by default', () => {
