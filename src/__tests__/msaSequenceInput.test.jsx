@@ -21,12 +21,17 @@ describe('MSA sequence import', () => {
 });
 
 describe('sequence editor MSA navigation', () => {
-  it('exposes MSA as a top-level navigation action', () => {
-    const html = renderToString(
-      React.createElement(EditorNavMenu, {
-        onCreateMsa: () => {},
-      }),
-    );
-    expect(html).toContain('>MSA</span>');
-  });
+  it.each(['dna', 'rna', 'protein'])(
+    'keeps MSA creation within Align navigation for %s',
+    (type) => {
+      const html = renderToString(
+        React.createElement(EditorNavMenu, {
+          moleculeType: type,
+          onCreateMsa: () => {},
+        }),
+      );
+      expect(html).toContain('>Align</span>');
+      expect(html).not.toContain('>MSA</span>');
+    },
+  );
 });

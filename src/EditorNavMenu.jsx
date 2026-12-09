@@ -1002,71 +1002,75 @@ export default function EditorNavMenu({
           </NavMenu>
         )}
 
-        {/* Alignment (DNA only): right click opens menu. Left click: no alignments →
-            open the overview; some checked → toggle Show Alignments; all unchecked →
-            enable Show Alignments and check them all. */}
-        {isDna && alignmentEnabled && (
+        {/* Sanger alignment is DNA-only; MSA creation is available for every molecule type. */}
+        {((isDna && alignmentEnabled) || onCreateMsa) && (
           <NavMenu
             icon={ChartNoAxesGantt}
             label="Align"
             onLeftClick={
-              alignments.length === 0
-                ? onManageAlignments
-                : alignments.some((a) => !hiddenAlignIds.includes(a.id))
-                  ? toggleState('Show Alignments', showAlignments, onToggleAlignments)
-                  : () => {
-                      if (!showAlignments) {
-                        onToggleAlignments?.();
-                      } else {
-                        alignments.forEach((a) => {
-                          if (hiddenAlignIds.includes(a.id)) onToggleAlignmentVisible?.(a.id);
-                        });
+              !isDna || !alignmentEnabled
+                ? onCreateMsa
+                : alignments.length === 0
+                  ? onManageAlignments
+                  : alignments.some((a) => !hiddenAlignIds.includes(a.id))
+                    ? toggleState('Show Alignments', showAlignments, onToggleAlignments)
+                    : () => {
+                        if (!showAlignments) {
+                          onToggleAlignments?.();
+                        } else {
+                          alignments.forEach((a) => {
+                            if (hiddenAlignIds.includes(a.id)) onToggleAlignmentVisible?.(a.id);
+                          });
+                        }
+                        showNotice('Show Alignments', true);
                       }
-                      showNotice('Show Alignments', true);
-                    }
             }
             contentClassName="min-w-56"
           >
-            <DropdownMenuCheckboxItem
-              checked={showAlignments}
-              onCheckedChange={checkState('Show Alignments', onToggleAlignments)}
-            >
-              <T>{'Show Alignments'}</T>
-            </DropdownMenuCheckboxItem>
-            {alignments.length > 0 && <DropdownMenuSeparator />}
-            {alignments.map((a) => (
-              <DropdownMenuCheckboxItem
-                key={a.id}
-                checked={!hiddenAlignIds.includes(a.id)}
-                onCheckedChange={(value) => {
-                  onToggleAlignmentVisible?.(a.id);
-                  showNotice('Show {name}', value === true, { name: a.name });
-                }}
-              >
-                <span className="truncate">{a.name}</span>
-                <DropdownMenuShortcut className="ml-4 text-muted-foreground">
-                  {a.identity != null ? `${(a.identity * 100).toFixed(0)}%` : ''}
-                </DropdownMenuShortcut>
-              </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onAddAlignmentFile}>
-              <FileUp /> <T>{'Add from File…'}</T>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onAddAlignmentText}>
-              <Type /> <T>{'Add from Text…'}</T>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onManageAlignments}>
-              <ListChecks /> <T>{'Alignment Overview…'}</T>
-            </DropdownMenuItem>
-          </NavMenu>
-        )}
-
-        {onCreateMsa && (
-          <NavMenu icon={Rows3} label="MSA" onLeftClick={onCreateMsa} contentClassName="min-w-56">
-            <DropdownMenuItem onSelect={onCreateMsa}>
-              <Rows3 /> <T>{'New MSA from Sequence'}</T>
-            </DropdownMenuItem>
+            {isDna && alignmentEnabled && (
+              <>
+                <DropdownMenuCheckboxItem
+                  checked={showAlignments}
+                  onCheckedChange={checkState('Show Alignments', onToggleAlignments)}
+                >
+                  <T>{'Show Alignments'}</T>
+                </DropdownMenuCheckboxItem>
+                {alignments.length > 0 && <DropdownMenuSeparator />}
+                {alignments.map((a) => (
+                  <DropdownMenuCheckboxItem
+                    key={a.id}
+                    checked={!hiddenAlignIds.includes(a.id)}
+                    onCheckedChange={(value) => {
+                      onToggleAlignmentVisible?.(a.id);
+                      showNotice('Show {name}', value === true, { name: a.name });
+                    }}
+                  >
+                    <span className="truncate">{a.name}</span>
+                    <DropdownMenuShortcut className="ml-4 text-muted-foreground">
+                      {a.identity != null ? `${(a.identity * 100).toFixed(0)}%` : ''}
+                    </DropdownMenuShortcut>
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onAddAlignmentFile}>
+                  <FileUp /> <T>{'Add from File…'}</T>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onAddAlignmentText}>
+                  <Type /> <T>{'Add from Text…'}</T>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onManageAlignments}>
+                  <ListChecks /> <T>{'Alignment Overview…'}</T>
+                </DropdownMenuItem>
+              </>
+            )}
+            {onCreateMsa && (
+              <>
+                {isDna && alignmentEnabled && <DropdownMenuSeparator />}
+                <DropdownMenuItem onSelect={onCreateMsa}>
+                  <Rows3 /> <T>{'New MSA from Sequence'}</T>
+                </DropdownMenuItem>
+              </>
+            )}
           </NavMenu>
         )}
 
