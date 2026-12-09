@@ -15,6 +15,7 @@ use crate::payload::{
 };
 use crate::state::{
     new_memory_project_id, normalize_project_path, validate_user_path, AgentTabs, AppState,
+    SEQ_EXTS,
 };
 
 fn response(pm: &ProjectManager, project_id: &str) -> Result<serde_json::Value, serde_json::Value> {
@@ -180,6 +181,77 @@ fn apply_rows(
     Ok(())
 }
 
+fn parse_msa_sequence_files(paths: Vec<String>) -> Result<(Vec<MsaRow>, String), String> {
+    if paths.is_empty() {
+        return Err("Choose at least one sequence file".to_string());
+    }
+    let mut rows = Vec::new();
+    let mut molecule_type: Option<String> = None;
+    for path in paths {
+        let ext = validate_user_path(&path, SEQ_EXTS)?;
+        let path_buf = PathBuf::from(&path);
+        let mut project = if matches!(
+            ext.as_str(),
+            "fasta" | "fa" | "fna" | "fas" | "ffn" | "fsa" | "faa" | "frn"
+        ) {
+            file_io::fasta::parse_msa_fasta(&path_buf)
+        } else {
+            file_io::parse_file(&path_buf)
+        }
+        .map_err(|error| format!("{path}: {error}"))?;
+        let file_molecule = project.molecule_type.clone();
+        if let Some(existing) = &molecule_type {
+            if existing != &file_molecule {
+                return Err(format!(
+                    "All MSA files must use the same molecule type; '{path}' is {file_molecule}, expected {existing}"
+                ));
+            }
+        } else {
+            molecule_type = Some(file_molecule);
+        }
+
+        if project.project_kind == "msa" {
+            rows.append(&mut project.msa_rows);
+        } else {
+            if project.sequence.is_empty() {
+                return Err(format!("{path}: file contains no sequence"));
+            }
+            let name = if project.name.trim().is_empty() {
+                path_buf
+                    .file_stem()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("Sequence")
+                    .to_string()
+            } else {
+                project.name
+            };
+            rows.push(MsaRow {
+                name,
+                sequence: project.sequence,
+                ..Default::default()
+            });
+        }
+    }
+    for row in &mut rows {
+        row.id = new_memory_project_id("msa-row");
+    }
+    let rows = normalize_rows(rows)?;
+    let molecule_type = file_io::fasta::detect_msa_molecule_type(&rows);
+    Ok((rows, molecule_type))
+}
+
+#[tauri::command]
+pub(crate) async fn read_msa_sequences(paths: Vec<String>) -> Result<serde_json::Value, String> {
+    tokio::task::spawn_blocking(move || match parse_msa_sequence_files(paths) {
+        Ok((rows, molecule_type)) => {
+            serde_json::json!({ "rows": rows, "moleculeType": molecule_type })
+        }
+        Err(error) => serde_json::json!({ "error": error }),
+    })
+    .await
+    .map_err(|error| format!("task join error: {error}"))
+}
+
 #[tauri::command]
 pub(crate) async fn open_msa_fasta(
     state: State<'_, AppState>,
@@ -223,18 +295,21 @@ pub(crate) async fn open_msa_fasta(
 pub(crate) async fn create_msa_project(
     state: State<'_, AppState>,
     name: String,
-    sequence: String,
+    sequence: Option<String>,
+    rows: Option<Vec<MsaRow>>,
     molecule_type: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let id = new_memory_project_id("untitled-msa");
-    let row = MsaRow {
-        id: "row-1".to_string(),
-        name: "Sequence 1".to_string(),
-        sequence,
-        ..Default::default()
-    };
-    let molecule_type = molecule_type
-        .unwrap_or_else(|| file_io::fasta::detect_msa_molecule_type(std::slice::from_ref(&row)));
+    let rows = rows.unwrap_or_else(|| {
+        vec![MsaRow {
+            id: "row-1".to_string(),
+            name: "Sequence 1".to_string(),
+            sequence: sequence.unwrap_or_default(),
+            ..Default::default()
+        }]
+    });
+    let molecule_type =
+        molecule_type.unwrap_or_else(|| file_io::fasta::detect_msa_molecule_type(&rows));
     let mut project = ProjectData {
         name: if name.trim().is_empty() {
             "Untitled MSA".to_string()
@@ -245,7 +320,7 @@ pub(crate) async fn create_msa_project(
         project_kind: "msa".to_string(),
         ..Default::default()
     };
-    if let Err(error) = apply_rows(&mut project, vec![row], &molecule_type, false, None) {
+    if let Err(error) = apply_rows(&mut project, rows, &molecule_type, false, None) {
         return Ok(serde_json::json!({"error": error}));
     }
     let result = {
@@ -575,6 +650,32 @@ mod tests {
         assert!(apply_rows(&mut project, vec![invalid], "dna", false, None).is_err());
     }
 
+    #[test]
+    fn sequence_file_import_reads_multiple_files_and_records() {
+        let dir = std::env::temp_dir().join(format!("libregene-msa-import-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("first.fasta");
+        let second = dir.join("second.fa");
+        std::fs::write(&first, ">alpha first record\nAC-GT\n>beta\nAUGC\n").unwrap();
+        std::fs::write(&second, ">gamma\nTTTT\n").unwrap();
+
+        let (rows, molecule_type) = parse_msa_sequence_files(vec![
+            first.to_string_lossy().into_owned(),
+            second.to_string_lossy().into_owned(),
+        ])
+        .unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].name, "alpha");
+        assert_eq!(rows[0].description, "first record");
+        assert_eq!(rows[0].sequence, "ACGT");
+        assert_eq!(rows[1].name, "beta");
+        assert_eq!(rows[2].name, "gamma");
+        assert_eq!(molecule_type, "dna");
+        let ids = rows.iter().map(|row| &row.id).collect::<HashSet<_>>();
+        assert_eq!(ids.len(), rows.len());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[tokio::test]
     async fn desktop_ipc_create_align_save_reopen_and_export() {
         let app = tauri::test::mock_builder()
@@ -596,12 +697,23 @@ mod tests {
         let created = create_msa_project(
             state.clone(),
             "Workflow".to_string(),
-            "ACGTACGT".to_string(),
+            Some("ACGTACGT".to_string()),
+            None,
             Some("dna".to_string()),
         )
         .await
         .unwrap();
         let id = created["id"].as_str().unwrap().to_string();
+        let imported = create_msa_project(
+            state.clone(),
+            "Imported".to_string(),
+            None,
+            Some(vec![row("a", "ACGT"), row("b", "AUGC")]),
+            Some("dna".to_string()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(imported["msaRows"].as_array().unwrap().len(), 2);
         crate::session_log::register_project(app.handle(), &state.pm, &id).await;
         let updated = do_update_msa(
             window.clone(),

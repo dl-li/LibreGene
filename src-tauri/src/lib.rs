@@ -143,6 +143,7 @@ pub fn run() {
             commands::projects::take_pending_opens,
             commands::projects::create_project,
             commands::msa::create_msa_project,
+            commands::msa::read_msa_sequences,
             commands::msa::open_msa_fasta,
             commands::msa::update_msa,
             commands::msa::align_msa,

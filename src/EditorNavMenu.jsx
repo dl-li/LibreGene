@@ -480,9 +480,6 @@ export default function EditorNavMenu({
             <FileDown /> <T>{'Save As…'}</T>
             <DropdownMenuShortcut>⇧⌘S</DropdownMenuShortcut>
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onCreateMsa}>
-            <Rows3 /> <T>{'New MSA from Sequence'}</T>
-          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={!canUndo} onSelect={onUndo}>
             <Undo2 /> <T>{'Undo'}</T>
@@ -1061,6 +1058,14 @@ export default function EditorNavMenu({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onManageAlignments}>
               <ListChecks /> <T>{'Alignment Overview…'}</T>
+            </DropdownMenuItem>
+          </NavMenu>
+        )}
+
+        {onCreateMsa && (
+          <NavMenu icon={Rows3} label="MSA" onLeftClick={onCreateMsa} contentClassName="min-w-56">
+            <DropdownMenuItem onSelect={onCreateMsa}>
+              <Rows3 /> <T>{'New MSA from Sequence'}</T>
             </DropdownMenuItem>
           </NavMenu>
         )}

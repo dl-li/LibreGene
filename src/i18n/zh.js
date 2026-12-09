@@ -52,6 +52,7 @@ export const zh = {
   Dark: '深色',
   'Switch language': '切换语言',
   'New MSA from Sequence': '从序列新建 MSA',
+  MSA: 'MSA',
   'Multiple Sequence Alignment': '多序列比对',
   'Copy (+) Strand': '复制（+）链',
   'Copy (−) Strand': '复制（−）链',
@@ -256,7 +257,6 @@ export const zh = {
   'Molecule type': '分子类型',
   Topology: '拓扑',
   sequence: '序列',
-  'Exactly one sequence is required': '必须且只能输入一条序列',
   'Allowed:': '允许：',
   Folding: '折叠中',
   'Enter a sequence to fold': '输入要折叠的序列',
@@ -306,8 +306,14 @@ export const zh = {
   'Unmatched Primers': '未匹配引物',
   'Check Translation:': '检查翻译：',
   'Add Sequences': '添加序列',
-  'Paste one or more FASTA records. Existing gaps are removed; run Align afterwards.':
-    '粘贴一条或多条 FASTA 记录。已有 gap 会移除，之后请运行 Align。',
+  'Import sequence files or paste FASTA records. Existing gaps are removed; run Align afterwards.':
+    '导入序列文件或粘贴 FASTA 记录。已有 gap 会移除，之后请运行 Align。',
+  'Import Sequence Files…': '导入序列文件…',
+  'FASTA, GenBank, and SnapGene are supported. Select multiple files or a multi-record FASTA.':
+    '支持 FASTA、GenBank 和 SnapGene；可多选文件，也支持多记录 FASTA。',
+  '{count} file(s) imported': '已导入 {count} 个文件',
+  'Or paste FASTA or a plain sequence': '或粘贴 FASTA 或一条纯序列',
+  'No sequences found in the selected files': '所选文件中未找到序列',
   Sequences: '序列',
   'Rename, reorder, hide, remove, or pin a sequence as the display reference.':
     '可重命名、排序、隐藏、移除序列，或设为显示参考。',
@@ -454,15 +460,12 @@ export const zh = {
   'Remove from My Primers': '从我的引物库中移除',
   '{count} primer(s) can bind to the current sequence': '{count} 条引物可结合当前序列',
   'No binding primers to add': '没有可添加的结合引物',
-  'Paste exactly one sequence. Add more after creating the MSA.':
-    '请只粘贴一条序列，创建 MSA 后再添加其他序列。',
   'Failed to create {kind}': '创建{kind}失败',
   project: '项目',
-  'Start with one sequence. Annotations are not imported; add other sequences next.':
-    '从一条序列开始；不导入注释，之后可添加其他序列。',
+  'Import sequence files or paste FASTA records. Annotations are not imported.':
+    '导入序列文件或粘贴 FASTA 记录；不导入注释。',
   'Untitled MSA': '未命名 MSA',
   Untitled: '未命名',
-  'Sequence or FASTA': '序列或 FASTA',
   'Sequence (FASTA or plain text)': '序列（FASTA 或纯文本）',
   '{count} sequence(s)': '{count} 条序列',
   'Invalid characters: {chars}': '无效字符：{chars}',

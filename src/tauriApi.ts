@@ -18,6 +18,7 @@ import type {
   Feature,
   HistoryRestoreResponse,
   MoleculeType,
+  MsaRow,
   Primer,
   PrimerAlignmentResult,
   ProjectListResponse,
@@ -169,9 +170,18 @@ export async function annotateSequenceText(sequence, circular = false, moleculeT
 export async function createMsaProject(args: CreateMsaArgs): Promise<ProjectMutationResponse> {
   return tauriInvoke('create_msa_project', {
     name: args.name,
-    sequence: args.sequence,
+    sequence: args.sequence ?? null,
+    rows: args.rows ?? null,
     moleculeType: args.moleculeType ?? null,
   });
+}
+
+export async function readMsaSequences(paths: string[]): Promise<{
+  rows?: MsaRow[];
+  moleculeType?: MoleculeType;
+  error?: string;
+}> {
+  return tauriInvoke('read_msa_sequences', { paths });
 }
 
 export async function updateMsa(projectId, rows, moleculeType, aligned, referenceRowId = null) {

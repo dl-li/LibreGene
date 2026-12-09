@@ -24,7 +24,8 @@ import { locationString1based } from '../editorConstants';
 import { CircularMap, LinearMap } from '../MapView';
 import FornaView from '../plugins/builtin/rnaFold/FornaView';
 import useRnaFold, { countPairs, MAX_INTERACTIVE_NT } from '../plugins/builtin/rnaFold/useRnaFold';
-import { detectMsaMoleculeType, parseFastaRecords } from '../msa/msaAnalysis';
+import { detectMsaMoleculeType } from '../msa/msaAnalysis';
+import MsaSequenceInput from '../msa/MsaSequenceInput';
 import { convertFastaThymineToUracil } from '../sequenceShortcuts';
 import { T, useTranslation } from '@/i18n';
 
@@ -58,7 +59,7 @@ function validateSequence(molType, seq) {
 
 /**
  * New File dialog: create a sequence project with optional detected features,
- * or start an MSA from one sequence. Both callbacks resolve with `{ ok, error? }`.
+ * or start an MSA from imported or pasted records. Both callbacks resolve with `{ ok, error? }`.
  */
 export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCreateMsa }) {
   const { t } = useTranslation();
@@ -74,13 +75,13 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [msaRecords, setMsaRecords] = useState(EMPTY_ARRAY);
   const reqRef = useRef(0);
 
   const isMsa = fileType === 'msa';
   const parsed = useMemo(() => parseSequence(raw), [raw]);
   const validation = useMemo(() => validateSequence(molType, parsed), [molType, parsed]);
   const effectiveSeq = validation.sequence;
-  const msaRecords = useMemo(() => (isMsa ? parseFastaRecords(raw) : []), [isMsa, raw]);
   const unit = molType === 'protein' ? 'aa' : molType === 'rna' ? 'nt' : 'bp';
   const isRna = molType === 'rna';
 
@@ -105,6 +106,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
       setError('');
       setSubmitting(false);
       setSubmitError('');
+      setMsaRecords(EMPTY_ARRAY);
       reqRef.current++;
     }
   }, [open]);
@@ -183,10 +185,6 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
 
   const handleConfirm = useCallback(async () => {
     if (submitting || (isMsa ? !msaRecords.length : !validation.valid || !effectiveSeq)) return;
-    if (isMsa && msaRecords.length !== 1) {
-      setSubmitError(t('Paste exactly one sequence. Add more after creating the MSA.'));
-      return;
-    }
     setSubmitting(true);
     setSubmitError('');
     const features = items
@@ -202,7 +200,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
       const res = isMsa
         ? await onCreateMsa({
             name: name.trim() || 'Untitled MSA',
-            sequence: msaRecords[0].sequence,
+            rows: msaRecords,
             moleculeType: molType,
           })
         : await onConfirm({
@@ -283,9 +281,7 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
           </DialogTitle>
           {isMsa && (
             <DialogDescription>
-              <T>
-                {'Start with one sequence. Annotations are not imported; add other sequences next.'}
-              </T>
+              <T>{'Import sequence files or paste FASTA records. Annotations are not imported.'}</T>
             </DialogDescription>
           )}
         </DialogHeader>
@@ -340,83 +336,69 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
                 </div>
               </div>
             )}
-            <div className="flex min-h-0 flex-1 flex-col">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="new-file-input" className="text-xs text-muted-foreground">
-                  {isMsa ? <T>{'Sequence or FASTA'}</T> : <T>{'Sequence (FASTA or plain text)'}</T>}
-                </Label>
-                {!isMsa && isRna && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    disabled={!parsed.includes('T')}
-                    onClick={() => setRaw(convertFastaThymineToUracil(raw))}
-                  >
-                    T → U
-                  </Button>
-                )}
-              </div>
-              <textarea
-                id="new-file-input"
-                value={raw}
-                onChange={(e) => setRaw(e.target.value)}
-                placeholder={
-                  isMsa ? '>sequence_1\nACGT...' : '>Example plasmid\nATGCATGCATGCATGCATGC'
-                }
-                className="mt-1.5 min-h-[160px] flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                spellCheck={false}
+            {isMsa ? (
+              <MsaSequenceInput
+                open={open}
+                onRecordsChange={setMsaRecords}
+                disabled={submitting}
+                idPrefix="new-file"
               />
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                {isMsa ? (
-                  <>
-                    <span
-                      className={
-                        msaRecords.length === 1
-                          ? 'text-muted-foreground'
-                          : 'font-medium text-red-600 dark:text-red-400'
-                      }
+            ) : (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="new-file-input" className="text-xs text-muted-foreground">
+                    <T>{'Sequence (FASTA or plain text)'}</T>
+                  </Label>
+                  {isRna && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      disabled={!parsed.includes('T')}
+                      onClick={() => setRaw(convertFastaThymineToUracil(raw))}
                     >
-                      {t('{count} sequence(s)', { count: msaRecords.length })}
+                      T → U
+                    </Button>
+                  )}
+                </div>
+                <textarea
+                  id="new-file-input"
+                  value={raw}
+                  onChange={(e) => setRaw(e.target.value)}
+                  placeholder=">Example plasmid\nATGCATGCATGCATGCATGC"
+                  className="mt-1.5 min-h-[160px] flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  spellCheck={false}
+                />
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span
+                    className={
+                      validation.valid
+                        ? 'text-muted-foreground'
+                        : 'font-medium text-red-600 dark:text-red-400'
+                    }
+                  >
+                    {validation.valid
+                      ? `${effectiveSeq.length} ${unit}`
+                      : validation.invalidChars.length
+                        ? t('Invalid characters: {chars}', {
+                            chars: validation.invalidChars.join(', '),
+                          })
+                        : t('Enter a sequence')}
+                  </span>
+                  {!validation.valid && validation.invalidChars.length > 0 && (
+                    <span className="text-muted-foreground">
+                      <T>{'Allowed:'}</T>{' '}
+                      {molType === 'protein' ? (
+                        <T>{'A–Z (* only as trailing stop)'}</T>
+                      ) : (
+                        <T>{'ACGTURYSWKMBDHVN'}</T>
+                      )}
                     </span>
-                    {msaRecords.length !== 1 && (
-                      <span className="text-muted-foreground">
-                        <T>{'Exactly one sequence is required'}</T>
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className={
-                        validation.valid
-                          ? 'text-muted-foreground'
-                          : 'font-medium text-red-600 dark:text-red-400'
-                      }
-                    >
-                      {validation.valid
-                        ? `${effectiveSeq.length} ${unit}`
-                        : validation.invalidChars.length
-                          ? t('Invalid characters: {chars}', {
-                              chars: validation.invalidChars.join(', '),
-                            })
-                          : t('Enter a sequence')}
-                    </span>
-                    {!validation.valid && validation.invalidChars.length > 0 && (
-                      <span className="text-muted-foreground">
-                        <T>{'Allowed:'}</T>{' '}
-                        {molType === 'protein' ? (
-                          <T>{'A–Z (* only as trailing stop)'}</T>
-                        ) : (
-                          <T>{'ACGTURYSWKMBDHVN'}</T>
-                        )}
-                      </span>
-                    )}
-                  </>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {!isMsa && (

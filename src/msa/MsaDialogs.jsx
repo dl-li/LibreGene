@@ -10,19 +10,19 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pin, PinOff, Trash2 } from 'lucide-react';
-import { computePairwiseMatrix, parseFastaRecords } from './msaAnalysis';
+import { computePairwiseMatrix } from './msaAnalysis';
+import MsaSequenceInput from './MsaSequenceInput';
 import { T, useTranslation } from '@/i18n';
 
 export function AddSequencesDialog({ open, onOpenChange, onConfirm }) {
   const { t } = useTranslation();
-  const [raw, setRaw] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const records = useMemo(() => parseFastaRecords(raw), [raw]);
+  const [records, setRecords] = useState([]);
 
   useEffect(() => {
     if (open) {
-      setRaw('');
+      setRecords([]);
       setError('');
       setSubmitting(false);
     }
@@ -42,27 +42,26 @@ export function AddSequencesDialog({ open, onOpenChange, onConfirm }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             <T>{'Add Sequences'}</T>
           </DialogTitle>
           <DialogDescription>
             <T>
-              {'Paste one or more FASTA records. Existing gaps are removed; run Align afterwards.'}
+              {
+                'Import sequence files or paste FASTA records. Existing gaps are removed; run Align afterwards.'
+              }
             </T>
           </DialogDescription>
         </DialogHeader>
-        <textarea
-          value={raw}
-          onChange={(event) => setRaw(event.target.value)}
-          placeholder=">sequence_2 description&#10;ACGT...&#10;>sequence_3&#10;ACGT..."
-          className="min-h-64 w-full resize-y rounded-md border border-input bg-background p-3 font-mono text-sm outline-none focus:border-ring focus:ring-[3px] focus:ring-ring/50"
+        <MsaSequenceInput
+          open={open}
+          onRecordsChange={setRecords}
+          disabled={submitting}
+          idPrefix="add-sequences"
         />
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{t('{count} sequence(s)', { count: records.length })}</span>
-          {error && <span className="text-destructive">{error}</span>}
-        </div>
+        {error && <div className="text-xs text-destructive">{error}</div>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             <T>{'Cancel'}</T>

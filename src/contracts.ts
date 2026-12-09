@@ -215,7 +215,8 @@ export interface CreateProjectArgs {
 
 export interface CreateMsaArgs {
   name: string;
-  sequence: string;
+  sequence?: string;
+  rows?: MsaRow[];
   moleculeType?: MoleculeType;
 }
 
