@@ -261,7 +261,7 @@ impl ProjectManager {
     ) -> Option<crate::models::Alignment> {
         let p = self.projects.get(id)?;
         let circular = p.topology == "circular";
-        let mut aln = crate::align::align_read_with(&p.sequence, seq, circular, algorithm)?;
+        let mut aln = crate::align::align_query_with(&p.sequence, seq, circular, algorithm)?;
         aln.name = name.to_string();
         aln.id = crate::align::next_alignment_id(&p.alignments);
         let p = self.projects.get_mut(id)?;

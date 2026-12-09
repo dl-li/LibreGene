@@ -1,5 +1,5 @@
 use libregene_core::align::{
-    align_read_checked_with, align_read_checked_with_quality, align_reads_with_quality,
+    align_queries_with_quality, align_query_checked_with, align_query_checked_with_quality,
     alignment_diff, AlignAlgorithm,
 };
 use libregene_core::models::{Alignment, ProjectData};
@@ -44,7 +44,7 @@ fn rebuild_read(aln: &Alignment) -> String {
 }
 
 fn hybrid(template: &str, read: &str, circular: bool) -> Alignment {
-    let aln = align_read_checked_with(template, read, circular, AlignAlgorithm::SnapGene)
+    let aln = align_query_checked_with(template, read, circular, AlignAlgorithm::SnapGene)
         .expect("hybrid alignment");
     assert_eq!(aln.algorithm, "snapgene");
     assert_eq!(rebuild_read(&aln), aln.seq);
@@ -205,7 +205,7 @@ fn real_sanger_read_aligns_with_the_hybrid_engine() {
         read.read_quality.is_some(),
         "the Sanger fixture must carry PCON scores"
     );
-    let aln = align_read_checked_with_quality(
+    let aln = align_query_checked_with_quality(
         &template.sequence,
         &read.sequence,
         read.read_quality.as_deref(),
@@ -224,9 +224,14 @@ fn low_quality_chimeric_ends_cannot_drive_the_seed_chain() {
     let t = make_template(20_000, 43);
     let read = format!("{}{}{}", &t[1000..1500], &t[5000..5800], &t[7000..7400]);
     let quality = [vec![5; 500], vec![40; 800], vec![5; 400]].concat();
-    let aln =
-        align_read_checked_with_quality(&t, &read, Some(&quality), false, AlignAlgorithm::SnapGene)
-            .expect("quality-aware alignment");
+    let aln = align_query_checked_with_quality(
+        &t,
+        &read,
+        Some(&quality),
+        false,
+        AlignAlgorithm::SnapGene,
+    )
+    .expect("quality-aware alignment");
     assert_eq!(rebuild_read(&aln), aln.seq);
     assert_eq!(aln.segments.len(), 1, "{:?}", aln.segments);
     assert!(aln.segments[0].start.abs_diff(5000) <= 2);
@@ -249,7 +254,7 @@ fn low_quality_chimeric_ends_cannot_drive_the_seed_chain() {
     let raw = libregene_core::utils::reverse_complement(&read);
     let mut raw_quality = quality.clone();
     raw_quality.reverse();
-    let reverse = align_read_checked_with_quality(
+    let reverse = align_query_checked_with_quality(
         &t,
         &raw,
         Some(&raw_quality),
@@ -269,7 +274,7 @@ fn uniform_quality_profiles_do_not_trim_non_sanger_reads() {
     let read = &t[2000..5000];
     for phred in [40, 10] {
         let quality = vec![phred; read.len()];
-        let aln = align_read_checked_with_quality(
+        let aln = align_query_checked_with_quality(
             &t,
             read,
             Some(&quality),
@@ -287,7 +292,7 @@ fn uniform_quality_profiles_do_not_trim_non_sanger_reads() {
 fn unrelated_read_is_rejected() {
     let t = make_template(100_000, 19);
     let read = make_template(2_000, 23);
-    assert!(align_read_checked_with(&t, &read, false, AlignAlgorithm::SnapGene).is_err());
+    assert!(align_query_checked_with(&t, &read, false, AlignAlgorithm::SnapGene).is_err());
 }
 
 #[test]
@@ -301,10 +306,10 @@ fn batch_alignment_matches_single_alignment_and_preserves_order() {
         (reverse, Some(vec![35; 1400])),
         (unrelated, None),
     ];
-    let batch = align_reads_with_quality(&t, &reads, false, AlignAlgorithm::SnapGene);
+    let batch = align_queries_with_quality(&t, &reads, false, AlignAlgorithm::SnapGene);
     assert_eq!(batch.len(), reads.len());
     for (result, (read, quality)) in batch.into_iter().zip(&reads) {
-        let single = align_read_checked_with_quality(
+        let single = align_query_checked_with_quality(
             &t,
             read,
             quality.as_deref(),

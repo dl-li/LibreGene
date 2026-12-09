@@ -1,5 +1,5 @@
 //! Temporary diagnostic: align two real files and dump the conversion result.
-use libregene_core::align::{align_read_with, AlignAlgorithm};
+use libregene_core::align::{align_query_with, AlignAlgorithm};
 
 fn main() {
     let template_path = std::env::args().nth(1).expect("template path");
@@ -14,7 +14,7 @@ fn main() {
         circular
     );
     println!("read: {} len={}", r.name, r.sequence.len());
-    let aln = match align_read_with(&t.sequence, &r.sequence, circular, AlignAlgorithm::BlastN) {
+    let aln = match align_query_with(&t.sequence, &r.sequence, circular, AlignAlgorithm::BlastN) {
         Some(a) => a,
         None => {
             println!("rejected: no significant alignment");

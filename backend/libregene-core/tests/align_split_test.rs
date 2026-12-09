@@ -42,7 +42,7 @@ fn split_read_two_flanks_with_junction_insert() {
     let insert = "CTGCTAGCTGGGAATTCCG";
     let read = format!("{}{}{}{}", &t[6500..], &t[..4000], insert, &t[5200..6500]);
 
-    let aln = libregene_core::align::align_read(&t, &read, true).expect("alignment");
+    let aln = libregene_core::align::align_query(&t, &read, true).expect("alignment");
 
     // Flank A spans the circular origin, so it renders as two segments; the
     // read order is [6500..8999, 0..3999, 5200..6499].

@@ -5,7 +5,8 @@
 
 use super::*;
 use crate::align::{
-    align_read_with, alignment_diff, blast_align_read, AlignAlgorithm, AlignReject, MIN_ALIGNED_LEN,
+    align_query_with, alignment_diff, blast_align_query, AlignAlgorithm, AlignReject,
+    MIN_ALIGNED_LEN,
 };
 
 // xorshift32 taking the high 2 bits: LCG low bits have long same-value runs
@@ -377,7 +378,7 @@ fn blast_split_read_two_segments_conversion() {
     read.extend_from_slice(&template[1500..2000]);
     let read_len = read.len();
 
-    let aln = blast_align_read(
+    let aln = blast_align_query(
         &String::from_utf8(template.clone()).unwrap(),
         &String::from_utf8(read).unwrap(),
         false,
@@ -407,7 +408,7 @@ fn blast_perfect_match_conversion_full_length() {
     let mut rnd = XorShift(777);
     let template = rnd.seq(3000);
     let read = template[500..1200].to_vec();
-    let aln = blast_align_read(
+    let aln = blast_align_query(
         &String::from_utf8(template).unwrap(),
         &String::from_utf8(read.clone()).unwrap(),
         false,
@@ -428,7 +429,7 @@ fn blast_circular_origin_spanning_read_two_segments() {
     let template = rnd.seq(3000);
     let mut read = template[2800..3000].to_vec();
     read.extend_from_slice(&template[0..200]);
-    let aln = blast_align_read(
+    let aln = blast_align_query(
         &String::from_utf8(template.clone()).unwrap(),
         &String::from_utf8(read).unwrap(),
         true,
@@ -450,7 +451,7 @@ fn blast_divergent_read_rejected() {
     let mut rnd = XorShift(424242);
     let template = rnd.seq(5000);
     let read = rnd.seq(3000);
-    let err = blast_align_read(
+    let err = blast_align_query(
         &String::from_utf8(template).unwrap(),
         &String::from_utf8(read).unwrap(),
         false,
@@ -464,7 +465,7 @@ fn blast_too_short_rejected() {
     let mut rnd = XorShift(5150);
     let template = rnd.seq(2000);
     let read = template[100..130].to_vec();
-    let err = blast_align_read(
+    let err = blast_align_query(
         &String::from_utf8(template).unwrap(),
         &String::from_utf8(read).unwrap(),
         false,
@@ -498,7 +499,7 @@ fn algorithm_parse_and_defaults() {
 }
 
 #[test]
-fn align_read_with_selects_engine() {
+fn align_query_with_selects_engine() {
     let mut rnd = XorShift(616);
     let template = rnd.seq(2000);
     let read = template[300..800].to_vec();
@@ -510,7 +511,7 @@ fn align_read_with_selects_engine() {
         AlignAlgorithm::SmithWaterman,
         AlignAlgorithm::BlastN,
     ] {
-        let aln = align_read_with(&t, &r, false, algorithm).unwrap();
+        let aln = align_query_with(&t, &r, false, algorithm).unwrap();
         assert_eq!(aln.strand, "+");
         assert_eq!(aln.segments[0].start, 300);
         assert_eq!(aln.segments[0].end, 799);
@@ -533,7 +534,7 @@ fn blast_read_tails_stored_as_insertions() {
     read.extend_from_slice(&template[500..1200]);
     read.extend_from_slice(&trailing);
 
-    let aln = blast_align_read(
+    let aln = blast_align_query(
         &String::from_utf8(template).unwrap(),
         &String::from_utf8(read.clone()).unwrap(),
         false,

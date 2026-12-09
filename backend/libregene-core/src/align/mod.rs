@@ -37,7 +37,7 @@ pub const MIN_IDENTITY: f64 = 0.6;
 pub const MIN_ALIGNED_LEN: usize = 50;
 /// Per-indel-run penalty used only for significance, not reported identity.
 const GAP_RUN_SIGNIFICANCE_COST: usize = 20;
-/// Minimum aligned span for a secondary flank of a split-read alignment.
+/// Minimum aligned span for a secondary flank of a split-query alignment.
 #[cfg(feature = "legacy-aligners")]
 const MIN_FLANK_LEN: usize = 20;
 /// Minimum identity for a secondary flank (it extends an already-accepted
@@ -46,13 +46,13 @@ const MIN_FLANK_LEN: usize = 20;
 const MIN_FLANK_IDENTITY: f64 = 0.75;
 /// A run of this many non-match columns within [`GARBAGE_WINDOW`] marks a
 /// garbage stretch: SW bridged a template region that is absent from the
-/// read (split read) with mismatches and gaps.
+/// query (split query) with mismatches and gaps.
 #[cfg(feature = "legacy-aligners")]
 const GARBAGE_CLUSTER: usize = 6;
 #[cfg(feature = "legacy-aligners")]
 const GARBAGE_WINDOW: usize = 50;
 
-/// Why `align_read_checked` rejected an alignment candidate.
+/// Why `align_query_checked` rejected an alignment candidate.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AlignReject {
     /// No local alignment with a positive score.
@@ -70,7 +70,7 @@ pub enum AlignReject {
 #[cfg(feature = "legacy-aligners")]
 const FULL_SW_CELL_CAP: u64 = 16_000_000;
 /// Cell budget for the banded SW around a seeded diagonal. Caps the band
-/// width for long reads so the banded pass stays fast in debug builds.
+/// width for long queries so the banded pass stays fast in debug builds.
 #[cfg(feature = "legacy-aligners")]
 const MAX_BANDED_CELLS: usize = 8_000_000;
 /// Exact-match anchor length for seed-and-extend.
@@ -80,7 +80,7 @@ const SEED_K: usize = 15;
 #[cfg(feature = "legacy-aligners")]
 const MAX_SEED_HITS: usize = 100;
 
-/// Append read bases to an alignment's insertion model, merging into an
+/// Append query bases to an alignment's insertion model, merging into an
 /// existing anchor at the same template column. Two entries at one column
 /// would render on top of each other and, worse, the display walk (and the
 /// chromatogram peak numbering that rides on it) keeps only one of them, so
@@ -122,13 +122,13 @@ struct SwResult {
     score: i32,
     /// Aligned template chars ('-' = gap in template), 5'→3'.
     t_aln: Vec<u8>,
-    /// Aligned read chars ('-' = gap in read), 5'→3'.
+    /// Aligned query chars ('-' = gap in query), 5'→3'.
     r_aln: Vec<u8>,
     /// Template coordinates (in the possibly doubled template) of the
     /// first and last template-consuming column, inclusive.
     t_start: usize,
     t_end: usize,
-    /// Read coordinates of the first and last read base consumed by the
+    /// Query coordinates of the first and last query base consumed by the
     /// traceback, inclusive.
     r_start: usize,
     r_end: usize,
@@ -143,7 +143,7 @@ fn smith_waterman(t: &[u8], r: &[u8]) -> Option<SwResult> {
     }
 
     // Gotoh affine-gap local alignment. h floors at 0 (local); ix = gap in
-    // template (consumes a read base), iy = gap in read (consumes a template
+    // template (consumes a query base), iy = gap in query (consumes a template
     // base). Per-cell trace byte packs the winning h source (bits 0-1:
     // 0 = stop, 1 = diag, 2 = ix, 3 = iy) plus how each gap state was
     // reached (bit 2: ix extended, bit 3: iy extended) so the traceback can
@@ -281,7 +281,7 @@ fn smith_waterman_banded(t: &[u8], r: &[u8], diag: i64, band: usize) -> (Option<
 
     // prev/cur are indexed by absolute template column; only the band
     // window [lo, hi] is written per row and the left fringe is zeroed, so
-    // out-of-band reads always see 0 (the window shifts right by ≤ 1/row).
+    // out-of-band queries always see 0 (the window shifts right by ≤ 1/row).
     // Same packed-trace Gotoh scheme as `smith_waterman`.
     let mut trace = vec![0u8; width * (m + 1)];
     let mut prev = vec![0i32; n + 1];
@@ -427,9 +427,9 @@ fn smith_waterman_banded(t: &[u8], r: &[u8], diag: i64, band: usize) -> (Option<
 
 /// Seed-and-extend for matrices too large for a full traceback: index
 /// template k-mers, vote on the implied diagonal (template_pos − read_pos),
-/// then run banded SW around the top diagonals, widening to a read-length
+/// then run banded SW around the top diagonals, widening to a query-length
 /// windowed full SW when the band is too narrow (indels shift the diagonal
-/// mid-read). Returns `None` when no anchor exists (divergent read).
+/// mid-query). Returns `None` when no anchor exists (divergent query).
 #[cfg(feature = "legacy-aligners")]
 fn smith_waterman_seeded(t: &[u8], r: &[u8]) -> Option<SwResult> {
     use std::collections::HashMap;
@@ -511,7 +511,7 @@ fn smith_waterman_seeded(t: &[u8], r: &[u8]) -> Option<SwResult> {
 }
 
 /// A [`SwResult`] clipped and rendered into an [`Alignment`], keeping the
-/// counts needed to merge several blocks (split-read flanks) afterwards.
+/// counts needed to merge several blocks (split-query flanks) afterwards.
 #[cfg_attr(not(feature = "legacy-aligners"), allow(dead_code))]
 struct BuiltAln {
     aln: Alignment,
@@ -521,7 +521,7 @@ struct BuiltAln {
     /// Clipped template span in the possibly doubled template, inclusive.
     t_start: usize,
     t_end: usize,
-    /// Read interval consumed by the traceback, inclusive.
+    /// Query interval consumed by the traceback, inclusive.
     r_start: usize,
     r_end: usize,
 }
@@ -531,14 +531,14 @@ struct BuiltAln {
 #[allow(clippy::too_many_arguments)]
 fn build_alignment(
     sw: &SwResult,
-    oriented_read: String,
+    oriented_query: String,
     strand: &str,
-    read_len: usize,
+    query_len: usize,
     tlen: usize,
     min_identity: f64,
     min_span: usize,
 ) -> Result<BuiltAln, AlignReject> {
-    // Clip read-only overhang: leading/trailing columns that don't consume template.
+    // Clip query-only overhang: leading/trailing columns that don't consume template.
     let lead = sw.t_aln.iter().take_while(|&&c| c == b'-').count();
     let trail = sw.t_aln.iter().rev().take_while(|&&c| c == b'-').count();
     let cols = &sw.t_aln[lead..sw.t_aln.len() - trail];
@@ -594,7 +594,7 @@ fn build_alignment(
 
     for (&t, &r) in cols.iter().zip(rcols) {
         if t == b'-' {
-            // Gap in template: extra read bases, attached to the next template column.
+            // Gap in template: extra query bases, attached to the next template column.
             pending_ins.push(r as char);
             continue;
         }
@@ -617,18 +617,18 @@ fn build_alignment(
         seg.chars.push(r as char);
         consumed += 1;
     }
-    // Trailing read-only columns were clipped; any leftover pending insertion is dropped.
+    // Trailing query-only columns were clipped; any leftover pending insertion is dropped.
 
     Ok(BuiltAln {
         aln: Alignment {
             id: String::new(),
             name: String::new(),
-            length: read_len,
+            length: query_len,
             strand: strand.to_string(),
             identity,
             segments,
             insertions,
-            seq: oriented_read,
+            seq: oriented_query,
             algorithm: "blast".to_string(),
             quality: None,
             trace_path: None,
@@ -646,13 +646,13 @@ fn build_alignment(
 struct FlankHit {
     flank: BuiltAln,
     downstream: bool,
-    /// Read bases between the two aligned blocks (oriented coords).
+    /// Query bases between the two aligned blocks (oriented coords).
     junction: String,
-    /// Template column the second block (in read order) resumes at.
+    /// Template column the second block (in query order) resumes at.
     junction_pos: usize,
 }
 
-/// Try to align a leftover read piece (the part the primary block did not
+/// Try to align a leftover query piece (the part the primary block did not
 /// consume) as a second flank against the template arc the primary block
 /// left unused.
 #[allow(clippy::too_many_arguments)]
@@ -665,7 +665,7 @@ fn find_flank(
     primary: &BuiltAln,
     oriented: &str,
     strand: &str,
-    read_len: usize,
+    query_len: usize,
     tlen: usize,
 ) -> Option<FlankHit> {
     if piece.len() < MIN_FLANK_LEN {
@@ -676,7 +676,7 @@ fn find_flank(
         &sw,
         oriented.to_string(),
         strand,
-        read_len,
+        query_len,
         tlen,
         MIN_FLANK_IDENTITY,
         MIN_FLANK_LEN,
@@ -704,7 +704,7 @@ fn find_flank(
         }
     }
 
-    // Read bases between the two blocks (insert, plus any unalignable
+    // Query bases between the two blocks (insert, plus any unalignable
     // low-quality bases) become an insertion at the junction.
     let junction = if downstream {
         &oriented[primary.r_end + 1..piece_offset + flank.r_start]
@@ -749,7 +749,7 @@ fn merge_flank(primary: BuiltAln, hit: FlankHit) -> Alignment {
 /// Confident core of a clipped alignment: trim end stretches where
 /// mismatches/gaps cluster (≥ [`GARBAGE_CLUSTER`] non-match columns within
 /// [`GARBAGE_WINDOW`]), which is how SW renders a template region that is
-/// absent from the read. Returns `(left, right)` column bounds into the
+/// absent from the query. Returns `(left, right)` column bounds into the
 /// clipped columns; `(0, cols.len())` when the whole block is confident.
 #[cfg(feature = "legacy-aligners")]
 fn confident_core(cols: &[u8], rcols: &[u8]) -> (usize, usize) {
@@ -798,16 +798,16 @@ fn confident_core(cols: &[u8], rcols: &[u8]) -> (usize, usize) {
     (left, right)
 }
 
-/// Split-read path for a primary traceback that bridged a large absent
+/// Split-query path for a primary traceback that bridged a large absent
 /// template region: trim the block back to its confident core, then re-align
-/// the remaining read piece against the template arc the core left unused.
+/// the remaining query piece against the template arc the core left unused.
 #[cfg(feature = "legacy-aligners")]
 fn split_at_garbage(
     sw: &SwResult,
     t2: &[u8],
     oriented: &str,
     strand: &str,
-    read_len: usize,
+    query_len: usize,
     tlen: usize,
 ) -> Option<Alignment> {
     let lead = sw.t_aln.iter().take_while(|&&c| c == b'-').count();
@@ -841,60 +841,60 @@ fn split_at_garbage(
         &trimmed,
         oriented.to_string(),
         strand,
-        read_len,
+        query_len,
         tlen,
         MIN_IDENTITY,
         MIN_ALIGNED_LEN,
     )
     .ok()?;
-    let read = oriented.as_bytes();
+    let query = oriented.as_bytes();
     let hit = find_flank(
         t2,
-        &read[core.r_end + 1..],
+        &query[core.r_end + 1..],
         core.r_end + 1,
         true,
         &core,
         oriented,
         strand,
-        read_len,
+        query_len,
         tlen,
     )
     .or_else(|| {
         find_flank(
             t2,
-            &read[..core.r_start],
+            &query[..core.r_start],
             0,
             false,
             &core,
             oriented,
             strand,
-            read_len,
+            query_len,
             tlen,
         )
     })?;
     Some(merge_flank(core, hit))
 }
 
-/// Align one read orientation, then look for a second flank in the read
-/// bases the primary block left unaligned (split read: two template flanks
-/// with a large internal template region absent from the read).
+/// Align one query orientation, then look for a second flank in the query
+/// bases the primary block left unaligned (split query: two template flanks
+/// with a large internal template region absent from the query).
 #[cfg(feature = "legacy-aligners")]
 fn align_oriented(
     t2: &[u8],
     oriented: &str,
     strand: &str,
-    read_len: usize,
+    query_len: usize,
     tlen: usize,
 ) -> Result<Alignment, AlignReject> {
     let sw = sw_dispatch(t2, oriented.as_bytes()).ok_or(AlignReject::NoSignificantAlignment)?;
-    if let Some(aln) = split_at_garbage(&sw, t2, oriented, strand, read_len, tlen) {
+    if let Some(aln) = split_at_garbage(&sw, t2, oriented, strand, query_len, tlen) {
         return Ok(aln);
     }
     let primary = build_alignment(
         &sw,
         oriented.to_string(),
         strand,
-        read_len,
+        query_len,
         tlen,
         MIN_IDENTITY,
         MIN_ALIGNED_LEN,
@@ -908,7 +908,7 @@ fn align_oriented(
         &primary,
         oriented,
         strand,
-        read_len,
+        query_len,
         tlen,
     )
     .or_else(|| {
@@ -920,7 +920,7 @@ fn align_oriented(
             &primary,
             oriented,
             strand,
-            read_len,
+            query_len,
             tlen,
         )
     });
@@ -967,8 +967,8 @@ pub fn alignment_diff(a: &Alignment, template: &str) -> AlignmentDiff {
         }
     }
 
-    // Template gap between consecutive segments (split-read flanks): the
-    // region absent from the read between two blocks, reported as a deletion.
+    // Template gap between consecutive segments (split-query flanks): the
+    // region absent from the query between two blocks, reported as a deletion.
     if tlen > 0 {
         for w in a.segments.windows(2) {
             let gap = (w[1].start + tlen - w[0].end - 1) % tlen;
@@ -1023,17 +1023,17 @@ fn deletion_at(tbytes: &[u8], start: usize, end: usize) -> AlignDeletion {
     }
 }
 
-/// Align `read` against `template`, returning the better orientation, or the
+/// Align `query` against `template`, returning the better orientation, or the
 /// reason no alignment is significant. A strong forward match (identity
 /// ≥ 0.9) is returned immediately; otherwise the reverse complement is
 /// aligned too and the better orientation wins.
 #[cfg(feature = "legacy-aligners")]
-pub fn align_read_checked(
+pub fn align_query_checked(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
 ) -> Result<Alignment, AlignReject> {
-    let mut aln = align_read_checked_raw(template, read, circular)?;
+    let mut aln = align_query_checked_raw(template, query, circular)?;
     left_align_indels(
         &mut aln,
         &template.to_ascii_uppercase(),
@@ -1046,20 +1046,20 @@ pub fn align_read_checked(
 }
 
 #[cfg(feature = "legacy-aligners")]
-fn align_read_checked_raw(
+fn align_query_checked_raw(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
 ) -> Result<Alignment, AlignReject> {
     let t = template.to_ascii_uppercase();
-    let r = read.to_ascii_uppercase();
+    let r = query.to_ascii_uppercase();
     let tlen = t.len();
     if tlen == 0 || r.is_empty() {
         return Err(AlignReject::NoSignificantAlignment);
     }
 
     let t2 = if circular { format!("{}{}", t, t) } else { t };
-    let fwd = align_oriented(t2.as_bytes(), &r, "+", read.len(), tlen);
+    let fwd = align_oriented(t2.as_bytes(), &r, "+", query.len(), tlen);
     if let Ok(ref a) = fwd {
         if a.identity >= 0.9 {
             return fwd;
@@ -1067,7 +1067,7 @@ fn align_read_checked_raw(
     }
 
     let rc = crate::utils::reverse_complement(&r);
-    let rev = align_oriented(t2.as_bytes(), &rc, "-", read.len(), tlen);
+    let rev = align_oriented(t2.as_bytes(), &rc, "-", query.len(), tlen);
 
     match (fwd, rev) {
         (Ok(f), Ok(v)) => {
@@ -1106,12 +1106,12 @@ fn better_reject(a: AlignReject, b: AlignReject) -> AlignReject {
     }
 }
 
-/// Align `read` against `template`. A strong forward match (identity ≥ 0.9)
+/// Align `query` against `template`. A strong forward match (identity ≥ 0.9)
 /// is returned immediately; otherwise the reverse complement is aligned too
 /// and the better orientation wins. Returns `None` when neither works.
 #[cfg(feature = "legacy-aligners")]
-pub fn align_read(template: &str, read: &str, circular: bool) -> Option<Alignment> {
-    align_read_checked(template, read, circular).ok()
+pub fn align_query(template: &str, query: &str, circular: bool) -> Option<Alignment> {
+    align_query_checked(template, query, circular).ok()
 }
 
 /// Alignment algorithm selectable by the user. `SnapGene` chains exact seeds
@@ -1145,35 +1145,35 @@ impl AlignAlgorithm {
     }
 }
 
-/// `align_read_checked` with an explicit algorithm.
-pub fn align_read_checked_with(
+/// `align_query_checked` with an explicit algorithm.
+pub fn align_query_checked_with(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Result<Alignment, AlignReject> {
-    align_read_checked_with_quality(template, read, None, circular, algorithm)
+    align_query_checked_with_quality(template, query, None, circular, algorithm)
 }
 
-pub fn align_read_checked_with_quality(
+pub fn align_query_checked_with_quality(
     template: &str,
-    read: &str,
+    query: &str,
     quality: Option<&[u8]>,
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Result<Alignment, AlignReject> {
-    align_read_with_shared_index(template, read, quality, circular, algorithm, None)
+    align_query_with_shared_index(template, query, quality, circular, algorithm, None)
 }
 
-fn align_read_with_shared_index(
+fn align_query_with_shared_index(
     template: &str,
-    read: &str,
+    query: &str,
     quality: Option<&[u8]>,
     circular: bool,
     _algorithm: AlignAlgorithm,
     shared: Option<&snapgene::SnapGeneAligner>,
 ) -> Result<Alignment, AlignReject> {
-    let quality = quality.filter(|q| q.len() == read.len());
+    let quality = quality.filter(|q| q.len() == query.len());
     #[cfg(feature = "legacy-aligners")]
     let algorithm = _algorithm;
     #[cfg(not(feature = "legacy-aligners"))]
@@ -1184,11 +1184,11 @@ fn align_read_with_shared_index(
     let mut alignment = match algorithm {
         AlignAlgorithm::SnapGene => hybrid
             .expect("SnapGene aligner initialized")
-            .align_with_quality(read, quality),
+            .align_with_quality(query, quality),
         #[cfg(feature = "legacy-aligners")]
-        AlignAlgorithm::SmithWaterman => align_read_checked(template, read, circular),
+        AlignAlgorithm::SmithWaterman => align_query_checked(template, query, circular),
         #[cfg(feature = "legacy-aligners")]
-        AlignAlgorithm::BlastN => blast_align_read(template, read, circular),
+        AlignAlgorithm::BlastN => blast_align_query(template, query, circular),
         #[cfg(not(feature = "legacy-aligners"))]
         _ => unreachable!("the algorithm is unified before dispatch"),
     }?;
@@ -1203,22 +1203,22 @@ fn align_read_with_shared_index(
     Ok(alignment)
 }
 
-pub fn align_reads_with_quality(
+pub fn align_queries_with_quality(
     template: &str,
-    reads: &[(String, Option<Vec<u8>>)],
+    queries: &[(String, Option<Vec<u8>>)],
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Vec<Result<Alignment, AlignReject>> {
     use rayon::prelude::*;
 
-    reads
+    queries
         .par_iter()
         .map_init(
             || snapgene::SnapGeneAligner::new(template, circular),
-            |aligner, (read, quality)| {
-                align_read_with_shared_index(
+            |aligner, (query, quality)| {
+                align_query_with_shared_index(
                     template,
-                    read,
+                    query,
                     quality.as_deref(),
                     circular,
                     algorithm,
@@ -1235,7 +1235,7 @@ pub fn align_reads_with_quality(
 /// which is how two stretches that match each other end up drawn a few bases
 /// out of step. Sliding each run upstream while the swap stays score-neutral
 /// (the base before the run equals the run's last base) is the standard
-/// canonicalisation: it never changes the read's base order.
+/// canonicalisation: it never changes the query's base order.
 fn left_align_indels(aln: &mut Alignment, template: &str, tlen: usize, circular: bool) {
     let t = template.as_bytes();
     if tlen == 0 {
@@ -1269,7 +1269,7 @@ fn left_align_indels(aln: &mut Alignment, template: &str, tlen: usize, circular:
     }
     // Deletions: a '-' run covers template columns; shift it upstream while
     // the base before the run equals the run's last base (a rotation of the
-    // template letters the run spans, so the read's bases are untouched).
+    // template letters the run spans, so the query's bases are untouched).
     for seg in aln.segments.iter_mut() {
         let chars: Vec<u8> = seg.chars.bytes().collect();
         if chars.is_empty() {
@@ -1314,11 +1314,11 @@ fn left_align_indels(aln: &mut Alignment, template: &str, tlen: usize, circular:
     }
 }
 
-/// The read bases the display walk emits, in walk order: per segment column,
-/// insertions anchored there first, then the char unless it is a read gap,
+/// The query bases the display walk emits, in walk order: per segment column,
+/// insertions anchored there first, then the char unless it is a query gap,
 /// then any insertions the walk never reached. Mirrors the frontend's
 /// `buildColumnAnchors`.
-fn walked_read(aln: &Alignment) -> String {
+fn walked_query(aln: &Alignment) -> String {
     let mut out = String::new();
     let mut used = vec![false; aln.insertions.len()];
     for seg in &aln.segments {
@@ -1350,15 +1350,15 @@ fn walked_read(aln: &Alignment) -> String {
     out
 }
 
-/// Anchor read bases the traceback left out at the ends of the model (short
-/// unalignable stretches the flank search rejects). The display numbers read
+/// Anchor query bases the traceback left out at the ends of the model (short
+/// unalignable stretches the flank search rejects). The display numbers query
 /// bases by walking the model and indexes the chromatogram peaks with that
-/// number, so a dropped *leading* stretch would shift every peak of that read.
+/// number, so a dropped *leading* stretch would shift every peak of that query.
 fn anchor_loose_ends(aln: &mut Alignment, tlen: usize, circular: bool) {
     if tlen == 0 || aln.seq.is_empty() || aln.segments.is_empty() {
         return;
     }
-    let walked = walked_read(aln);
+    let walked = walked_query(aln);
     if walked == aln.seq {
         return;
     }
@@ -1382,39 +1382,39 @@ fn anchor_loose_ends(aln: &mut Alignment, tlen: usize, circular: bool) {
     }
 }
 
-/// `align_read` with an explicit algorithm.
-pub fn align_read_with(
+/// `align_query` with an explicit algorithm.
+pub fn align_query_with(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Option<Alignment> {
-    align_read_checked_with(template, read, circular, algorithm).ok()
+    align_query_checked_with(template, query, circular, algorithm).ok()
 }
 
-pub fn align_read_with_quality(
+pub fn align_query_with_quality(
     template: &str,
-    read: &str,
+    query: &str,
     quality: Option<&[u8]>,
     circular: bool,
     algorithm: AlignAlgorithm,
 ) -> Option<Alignment> {
-    align_read_checked_with_quality(template, read, quality, circular, algorithm).ok()
+    align_query_checked_with_quality(template, query, quality, circular, algorithm).ok()
 }
 
 /// blastn path: full-length fast paths against the linear template first
 /// (they include a rotation search for circular references), then the local
-/// engine against the doubled template when circular — a read spanning the
+/// engine against the doubled template when circular — a query spanning the
 /// circular origin must stay colinear on the doubled subject, which the
 /// linear subject cannot offer. The colinear hit chain of the dominant
 /// strand becomes the multi-segment [`Alignment`].
 #[cfg(feature = "legacy-aligners")]
-fn blast_align_read(
+fn blast_align_query(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
 ) -> Result<Alignment, AlignReject> {
-    let mut aln = blast_align_read_raw(template, read, circular)?;
+    let mut aln = blast_align_query_raw(template, query, circular)?;
     left_align_indels(
         &mut aln,
         &template.to_ascii_uppercase(),
@@ -1426,13 +1426,13 @@ fn blast_align_read(
 }
 
 #[cfg(feature = "legacy-aligners")]
-fn blast_align_read_raw(
+fn blast_align_query_raw(
     template: &str,
-    read: &str,
+    query: &str,
     circular: bool,
 ) -> Result<Alignment, AlignReject> {
     let t = template.to_ascii_uppercase();
-    let r = read.to_ascii_uppercase();
+    let r = query.to_ascii_uppercase();
     let tlen = t.len();
     if tlen == 0 || r.is_empty() {
         return Err(AlignReject::NoSignificantAlignment);
@@ -1470,9 +1470,9 @@ fn blast_align_read_raw(
     let mut compared = 0usize;
     let mut prev_q_last: Option<u64> = None;
 
-    // Leading read bases before the first hit (adapter/junk tail): stored as
+    // Leading query bases before the first hit (adapter/junk tail): stored as
     // an insertion anchored at the first hit's first template column, exactly
-    // like GenePad's leading gapSegment — every read base must be either in a
+    // like GenePad's leading gapSegment — every query base must be either in a
     // hit column or an insertion, or the chromatogram mapping would shift.
     if hits[0].columns.iter().any(|c| c.query_base != b'-') {
         let first_q = hits[0]
@@ -1519,7 +1519,7 @@ fn blast_align_read_raw(
     }
 
     for hit in &hits {
-        // Read bases between the previous hit's last consumed base and this
+        // Query bases between the previous hit's last consumed base and this
         // hit's first: the junction insertion (real inserted sequence plus
         // any unalignable low-quality bases), anchored at the template
         // column this hit resumes at.
@@ -1643,7 +1643,7 @@ pub fn next_alignment_id(existing: &[Alignment]) -> String {
 
 /// Re-run every stored alignment against the current template after a
 /// sequence edit. Each alignment keeps its id/name/trace_path (and its
-/// stored oriented read `seq`, which is the alignment input); an alignment
+/// stored oriented query `seq`, which is the alignment input); an alignment
 /// that no longer aligns keeps its previous blocks so the display stays an
 /// honest stale snapshot rather than vanishing.
 pub fn realign_project(p: &mut crate::models::ProjectData) {
@@ -1664,11 +1664,11 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
         if aln.seq.is_empty() {
             continue;
         }
-        // Realign the read in its original orientation: the stored `seq` is
+        // Realign the query in its original orientation: the stored `seq` is
         // already oriented for display, so feeding it straight back would make
         // the engine report it on the plus strand — flipping `strand`, which
         // is what the frontend orients the chromatogram by, and mirroring
-        // every peak of a minus-strand read. Rebuild the raw read from the
+        // every peak of a minus-strand query. Rebuild the raw query from the
         // stored strand and let the engine decide the orientation again.
         let raw = if aln.strand == "-" {
             crate::utils::reverse_complement(&aln.seq)
@@ -1685,7 +1685,7 @@ pub fn realign_project_with(p: &mut crate::models::ProjectData, algorithm: Align
         let result = if let Some(aligner) = &hybrid {
             aligner.align_with_quality(&raw, raw_quality.as_deref())
         } else {
-            align_read_checked_with_quality(
+            align_query_checked_with_quality(
                 &template,
                 &raw,
                 raw_quality.as_deref(),
@@ -1722,7 +1722,7 @@ mod tests {
 
     /// Higher-quality random template (splitmix64): the LCG above correlates
     /// with itself at kilobase offsets, which lets SW bridge large deletions
-    /// and defeats the split-read tests.
+    /// and defeats the split-query tests.
     fn make_template_smx(len: usize, seed: u64) -> String {
         let mut x = seed;
         (0..len)
@@ -1740,8 +1740,8 @@ mod tests {
     #[test]
     fn test_perfect_match() {
         let t = make_template(200, 7);
-        let read = &t[50..120];
-        let aln = align_read(&t, read, false).unwrap();
+        let query = &t[50..120];
+        let aln = align_query(&t, query, false).unwrap();
         assert_eq!(aln.strand, "+");
         assert_eq!(aln.length, 70);
         assert!((aln.identity - 1.0).abs() < 1e-9);
@@ -1755,9 +1755,9 @@ mod tests {
     #[test]
     fn test_read_with_deletion() {
         let t = make_template(200, 11);
-        // 5 bp deleted from the middle of the read
-        let read = format!("{}{}", &t[50..100], &t[105..120]);
-        let aln = align_read(&t, &read, false).unwrap();
+        // 5 bp deleted from the middle of the query
+        let query = format!("{}{}", &t[50..100], &t[105..120]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.segments[0].start, 50);
         assert_eq!(aln.segments[0].end, 119);
@@ -1777,8 +1777,8 @@ mod tests {
                 t.replace_range(i..i + 1, "A");
             }
         }
-        let read = format!("{}GGGGG{}", &t[50..100], &t[100..120]);
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = format!("{}GGGGG{}", &t[50..100], &t[100..120]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.segments[0].start, 50);
         assert_eq!(aln.segments[0].end, 119);
@@ -1796,8 +1796,8 @@ mod tests {
     fn test_long_insertion_consolidates() {
         let t = make_template_smx(3000, 99);
         let insert = make_template_smx(55, 12345);
-        let read = format!("{}{}{}", &t[500..1000], insert, &t[1000..2500]);
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = format!("{}{}{}", &t[500..1000], insert, &t[1000..2500]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.insertions.len(), 1, "{:?}", aln.insertions);
         assert_eq!(aln.insertions[0].bases.len(), insert.len());
@@ -1809,8 +1809,8 @@ mod tests {
     fn test_long_insertion_consolidates_seeded() {
         let t = make_template_smx(9000, 7);
         let insert = make_template_smx(120, 999);
-        let read = format!("{}{}{}", &t[2000..4000], insert, &t[4000..7000]);
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = format!("{}{}{}", &t[2000..4000], insert, &t[4000..7000]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.insertions.len(), 1, "{:?}", aln.insertions);
         assert_eq!(aln.insertions[0].bases.len(), insert.len());
         assert!(aln.insertions[0].pos.abs_diff(4000) <= 2);
@@ -1819,10 +1819,10 @@ mod tests {
     #[test]
     fn test_reverse_complement_match() {
         let t = make_template(200, 17);
-        let read = crate::utils::reverse_complement(&t[50..120]);
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = crate::utils::reverse_complement(&t[50..120]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.strand, "-");
-        // seq is stored as oriented for display: rev-comp of the raw read.
+        // seq is stored as oriented for display: rev-comp of the raw query.
         assert_eq!(aln.seq, t[50..120]);
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.segments[0].start, 50);
@@ -1833,11 +1833,11 @@ mod tests {
     #[test]
     fn test_realign_project_after_template_deletion() {
         let t = make_template_smx(1200, 42);
-        let read = t[300..1000].to_string();
-        let aln = align_read_checked_with(&t, &read, false, AlignAlgorithm::BlastN).unwrap();
+        let query = t[300..1000].to_string();
+        let aln = align_query_checked_with(&t, &query, false, AlignAlgorithm::BlastN).unwrap();
         assert!(aln.insertions.is_empty());
 
-        // Delete 150 bp from the template; the read's now-unalignable middle
+        // Delete 150 bp from the template; the query's now-unalignable middle
         // must come back as one insertion at the junction.
         let mut edited = t.clone();
         edited.replace_range(600..750, "");
@@ -1858,13 +1858,13 @@ mod tests {
     #[test]
     fn test_realign_project_with_explicit_algorithm() {
         let t = make_template_smx(1200, 42);
-        let read = t[300..1000].to_string();
-        let aln = align_read_checked_with(&t, &read, false, AlignAlgorithm::BlastN).unwrap();
+        let query = t[300..1000].to_string();
+        let aln = align_query_checked_with(&t, &query, false, AlignAlgorithm::BlastN).unwrap();
         // A stored alignment from an older engine: stale blocks, no name/id
         // beyond what the user sees.
         let mut stale = aln.clone();
         stale.id = "aln-7".to_string();
-        stale.name = "read-7".to_string();
+        stale.name = "query-7".to_string();
         stale.insertions = vec![AlignInsertion {
             pos: 5,
             bases: "GGGGGG".to_string(),
@@ -1881,7 +1881,7 @@ mod tests {
         realign_project_with(&mut p, AlignAlgorithm::BlastN);
         let aln = &p.alignments[0];
         assert_eq!(aln.id, "aln-7");
-        assert_eq!(aln.name, "read-7");
+        assert_eq!(aln.name, "query-7");
         assert!(aln.insertions.is_empty(), "{:?}", aln.insertions);
         assert_eq!(alignment_diff(aln, &db).mismatches.len(), 0);
         assert!(!aln.segments[0].chars.contains('-'));
@@ -1889,13 +1889,13 @@ mod tests {
 
     /// A minus-strand alignment must survive a re-align pointing the same way:
     /// `strand` tells the frontend whether the chromatogram needs rev-comping,
-    /// so flipping it mirrors every peak of the read.
+    /// so flipping it mirrors every peak of the query.
     #[test]
     fn test_realign_keeps_the_read_orientation() {
         let t = make_template_smx(1_200, 42);
         let raw = crate::utils::reverse_complement(&t[300..1000]);
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
-            let aln = align_read_checked_with(&t, &raw, false, algo).unwrap();
+            let aln = align_query_checked_with(&t, &raw, false, algo).unwrap();
             assert_eq!(aln.strand, "-", "[{}] setup", algo.as_str());
             let stored_seq = aln.seq.clone();
             let mut p = crate::models::ProjectData {
@@ -1918,10 +1918,10 @@ mod tests {
     #[test]
     fn test_realign_project_keeps_unalignable_read() {
         let t = make_template_smx(400, 43);
-        let read = t[100..200].to_string();
-        let aln = align_read_checked_with(&t, &read, false, AlignAlgorithm::BlastN).unwrap();
+        let query = t[100..200].to_string();
+        let aln = align_query_checked_with(&t, &query, false, AlignAlgorithm::BlastN).unwrap();
         let old_segments = aln.segments.len();
-        // A template the read has no hit against: the stale snapshot stays.
+        // A template the query has no hit against: the stale snapshot stays.
         let other = make_template_smx(400, 99);
         let mut p = crate::models::ProjectData {
             sequence: other.to_string(),
@@ -1936,9 +1936,9 @@ mod tests {
     #[test]
     fn test_circular_spanning_origin() {
         let t = make_template(80, 23);
-        // Read wraps the origin: last 30 bp + first 30 bp
-        let read = format!("{}{}", &t[50..80], &t[0..30]);
-        let aln = align_read(&t, &read, true).unwrap();
+        // Query wraps the origin: last 30 bp + first 30 bp
+        let query = format!("{}{}", &t[50..80], &t[0..30]);
+        let aln = align_query(&t, &query, true).unwrap();
         assert_eq!(aln.segments.len(), 2);
         assert_eq!(aln.segments[0].start, 50);
         assert_eq!(aln.segments[0].end, 79);
@@ -1952,20 +1952,20 @@ mod tests {
     #[test]
     fn test_no_significant_alignment() {
         let t = make_template(200, 29);
-        // Homopolymer read has no significant local alignment against random template.
-        assert!(align_read(&t, &"A".repeat(70), false).is_none());
+        // Homopolymer query has no significant local alignment against random template.
+        assert!(align_query(&t, &"A".repeat(70), false).is_none());
         // Too short
-        assert!(align_read(&t, &t[10..40], false).is_none());
+        assert!(align_query(&t, &t[10..40], false).is_none());
     }
 
     #[test]
     fn test_short_read_reject_reason() {
         let t = make_template(200, 47);
         assert_eq!(
-            align_read_checked(&t, &t[10..40], false).unwrap_err(),
+            align_query_checked(&t, &t[10..40], false).unwrap_err(),
             AlignReject::TooShort { span: 30 }
         );
-        assert!(align_read_checked(&t, &"A".repeat(70), false).is_err());
+        assert!(align_query_checked(&t, &"A".repeat(70), false).is_err());
     }
 
     #[test]
@@ -1979,9 +1979,9 @@ mod tests {
             }
         }
         let sub_base = if t.as_bytes()[60] == b'A' { 'C' } else { 'A' };
-        // Read: substitution at template 60, t[80..83] deleted from the read,
+        // Query: substitution at template 60, t[80..83] deleted from the query,
         // "GG" inserted before template column 90.
-        let read = format!(
+        let query = format!(
             "{}{}{}{}{}{}",
             &t[50..60],
             sub_base,
@@ -1990,7 +1990,7 @@ mod tests {
             "GG",
             &t[90..120]
         );
-        let aln = align_read(&t, &read, false).unwrap();
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.strand, "+");
         let diff = alignment_diff(&aln, &t);
 
@@ -2024,10 +2024,10 @@ mod tests {
     #[test]
     fn test_alignment_diff_circular_deletion_merge() {
         let t = make_template(80, 43);
-        // Delete template bases 78, 79, 0, 1 from the read: one 4 bp deletion
+        // Delete template bases 78, 79, 0, 1 from the query: one 4 bp deletion
         // straddling the circular origin.
-        let read = format!("{}{}", &t[50..78], &t[2..30]);
-        let aln = align_read(&t, &read, true).unwrap();
+        let query = format!("{}{}", &t[50..78], &t[2..30]);
+        let aln = align_query(&t, &query, true).unwrap();
         assert_eq!(aln.segments.len(), 2);
         let diff = alignment_diff(&aln, &t);
 
@@ -2055,21 +2055,21 @@ mod tests {
     #[test]
     fn test_long_template_anchored() {
         let t = make_template(100_000, 101);
-        // 3 kb read from mid-template with 3 substitutions, a 4 bp deletion
+        // 3 kb query from mid-template with 3 substitutions, a 4 bp deletion
         // and a 3 bp insertion.
-        let mut read: Vec<u8> = t[40_000..43_000].bytes().collect();
+        let mut query: Vec<u8> = t[40_000..43_000].bytes().collect();
         for (i, b) in [(100, b'C'), (1_500, b'A'), (2_900, b'G')] {
-            if read[i] == b {
-                read[i] = b'T';
+            if query[i] == b {
+                query[i] = b'T';
             } else {
-                read[i] = b;
+                query[i] = b;
             }
         }
-        read.drain(2_000..2_004); // 4 bp deletion
-        read.splice(500..500, b"TTT".iter().copied()); // 3 bp insertion
-        let read = String::from_utf8(read).unwrap();
+        query.drain(2_000..2_004); // 4 bp deletion
+        query.splice(500..500, b"TTT".iter().copied()); // 3 bp insertion
+        let query = String::from_utf8(query).unwrap();
 
-        let aln = align_read(&t, &read, false).unwrap();
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.strand, "+");
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.segments[0].start, 40_000);
@@ -2087,8 +2087,8 @@ mod tests {
     #[test]
     fn test_long_template_reverse_complement() {
         let t = make_template(100_000, 103);
-        let read = crate::utils::reverse_complement(&t[50_000..53_000]);
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = crate::utils::reverse_complement(&t[50_000..53_000]);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.strand, "-");
         assert_eq!(aln.seq, t[50_000..53_000]);
         assert_eq!(aln.segments.len(), 1);
@@ -2100,9 +2100,9 @@ mod tests {
     #[test]
     fn test_long_template_circular_wrap() {
         let t = make_template(60_000, 107);
-        // 3 kb read straddling the origin: last 1500 bp + first 1500 bp.
-        let read = format!("{}{}", &t[58_500..60_000], &t[0..1_500]);
-        let aln = align_read(&t, &read, true).unwrap();
+        // 3 kb query straddling the origin: last 1500 bp + first 1500 bp.
+        let query = format!("{}{}", &t[58_500..60_000], &t[0..1_500]);
+        let aln = align_query(&t, &query, true).unwrap();
         assert_eq!(aln.segments.len(), 2);
         assert_eq!(aln.segments[0].start, 58_500);
         assert_eq!(aln.segments[0].end, 59_999);
@@ -2116,14 +2116,14 @@ mod tests {
     #[test]
     fn test_long_template_divergent_read() {
         let t = make_template(100_000, 109);
-        let read = make_template(3_000, 113);
-        assert!(align_read(&t, &read, false).is_none());
-        assert!(align_read_checked(&t, &read, false).is_err());
+        let query = make_template(3_000, 113);
+        assert!(align_query(&t, &query, false).is_none());
+        assert!(align_query_checked(&t, &query, false).is_err());
     }
 
     /// Random template restricted to a subset alphabet: regions with
     /// disjoint composition cannot be bridged by a gapped SW extension,
-    /// which forces a clean split at the junction in split-read tests.
+    /// which forces a clean split at the junction in split-query tests.
     fn make_biased(len: usize, seed: u64, alphabet: &[u8]) -> String {
         let mut x = seed;
         (0..len)
@@ -2139,21 +2139,21 @@ mod tests {
     }
 
     /// Template: left flank (AC-only), 1 kb middle (GT-only, absent from the
-    /// read), right flank (AC-only). Read = left + insert + right.
-    fn split_read_fixture() -> (String, String, String) {
+    /// query), right flank (AC-only). Query = left + insert + right.
+    fn split_query_fixture() -> (String, String, String) {
         let left = make_biased(500, 61, b"AC");
         let middle = make_biased(1_000, 63, b"GT");
         let right = make_biased(500, 67, b"AC");
         let insert = "AACCCAAACACCAACCCAC".to_string();
         let t = format!("{}{}{}", left, middle, right);
-        let read = format!("{}{}{}", left, insert, right);
-        (t, read, insert)
+        let query = format!("{}{}{}", left, insert, right);
+        (t, query, insert)
     }
 
     #[test]
-    fn test_split_read_internal_deletion_with_insert() {
-        let (t, read, insert) = split_read_fixture();
-        let aln = align_read(&t, &read, false).unwrap();
+    fn test_split_query_internal_deletion_with_insert() {
+        let (t, query, insert) = split_query_fixture();
+        let aln = align_query(&t, &query, false).unwrap();
 
         assert_eq!(aln.segments.len(), 2, "segments {:?}", aln.segments);
         let (a, b) = (&aln.segments[0], &aln.segments[1]);
@@ -2181,10 +2181,10 @@ mod tests {
     }
 
     #[test]
-    fn test_split_read_full_match_unchanged() {
+    fn test_split_query_full_match_unchanged() {
         let t = make_template_smx(3_000, 63);
-        let read = &t[500..1500];
-        let aln = align_read(&t, read, false).unwrap();
+        let query = &t[500..1500];
+        let aln = align_query(&t, query, false).unwrap();
         assert_eq!(aln.segments.len(), 1);
         assert_eq!(aln.segments[0].start, 500);
         assert_eq!(aln.segments[0].end, 1499);
@@ -2193,20 +2193,20 @@ mod tests {
     }
 
     #[test]
-    fn test_split_read_junk_tail_anchored() {
+    fn test_split_query_junk_tail_anchored() {
         let t = make_template_smx(3_000, 67);
         // Matching body + a poly-A tail that aligns nowhere.
-        let read = format!("{}{}", &t[1000..1500], "A".repeat(200));
-        let aln = align_read(&t, &read, false).unwrap();
+        let query = format!("{}{}", &t[1000..1500], "A".repeat(200));
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.segments.len(), 1, "segments {:?}", aln.segments);
         assert_eq!(aln.segments[0].start, 1000);
         assert!(aln.segments[0].end <= 1_510, "end {}", aln.segments[0].end);
         assert!(aln.identity >= 0.9, "identity {}", aln.identity);
-        // The unalignable tail belongs to the read: it is anchored at the
-        // junction so the walk still emits every base in read order (the
+        // The unalignable tail belongs to the query: it is anchored at the
+        // junction so the walk still emits every base in query order (the
         // display numbers bases by that walk and indexes the chromatogram
         // peaks with the number).
-        assert_eq!(walked_read(&aln), aln.seq);
+        assert_eq!(walked_query(&aln), aln.seq);
         let inserted: usize = aln.insertions.iter().map(|i| i.bases.len()).sum();
         assert!(inserted >= 150, "inserted {inserted}: {:?}", aln.insertions);
     }
@@ -2215,10 +2215,10 @@ mod tests {
     fn test_linear_template_end_tail_is_reconstructable() {
         let t = make_template_smx(200, 70);
         let tail = "N".repeat(20);
-        let read = format!("{}{}", &t[100..], tail);
+        let query = format!("{}{}", &t[100..], tail);
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
-            let aln = align_read_checked_with(&t, &read, false, algo).unwrap();
-            assert_eq!(walked_read(&aln), aln.seq, "[{}]", algo.as_str());
+            let aln = align_query_checked_with(&t, &query, false, algo).unwrap();
+            assert_eq!(walked_query(&aln), aln.seq, "[{}]", algo.as_str());
             let terminal = aln.insertions.iter().find(|ins| ins.pos == t.len());
             assert!(
                 terminal.is_some_and(|ins| ins.bases == tail),
@@ -2257,10 +2257,10 @@ mod tests {
             }
         }
         // One extra A beside the run: the gap can sit anywhere inside it.
-        let read = format!("{}A{}", &t[900..1000], &t[1000..1200]);
+        let query = format!("{}A{}", &t[900..1000], &t[1000..1200]);
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
-            let aln = align_read_checked_with(&t, &read, false, algo).unwrap();
-            assert_eq!(walked_read(&aln), aln.seq, "[{}]", algo.as_str());
+            let aln = align_query_checked_with(&t, &query, false, algo).unwrap();
+            assert_eq!(walked_query(&aln), aln.seq, "[{}]", algo.as_str());
             let anchors: Vec<usize> = aln.insertions.iter().map(|i| i.pos).collect();
             assert!(
                 !anchors.is_empty(),
@@ -2292,7 +2292,7 @@ mod tests {
         };
         left_align_indels(&mut aln, "AAAAT", 5, false);
         assert_eq!(aln.segments[0].chars, "-ABCD");
-        assert_eq!(walked_read(&aln), aln.seq);
+        assert_eq!(walked_query(&aln), aln.seq);
     }
 
     #[test]
@@ -2302,15 +2302,15 @@ mod tests {
         t.replace_range(1000..1000 + run.len(), &run);
         // An extra repeat unit inside/next to the run: the gap is equivalent
         // anywhere in the ambiguity window.
-        let read = format!("{}{}{}", &t[900..1012], "ACGT", &t[1012..1200]);
+        let query = format!("{}{}{}", &t[900..1012], "ACGT", &t[1012..1200]);
 
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
             let raw = match algo {
                 AlignAlgorithm::SnapGene => {
-                    snapgene::align_read_with_quality(&t, &read, None, false)
+                    snapgene::align_query_with_quality(&t, &query, None, false)
                 }
-                AlignAlgorithm::BlastN => blast_align_read_raw(&t, &read, false),
-                AlignAlgorithm::SmithWaterman => align_read_checked_raw(&t, &read, false),
+                AlignAlgorithm::BlastN => blast_align_query_raw(&t, &query, false),
+                AlignAlgorithm::SmithWaterman => align_query_checked_raw(&t, &query, false),
             }
             .unwrap();
             let mut norm = raw.clone();
@@ -2332,8 +2332,8 @@ mod tests {
                 "[{}] inserted bases changed",
                 algo.as_str()
             );
-            // The walk still rebuilds the read, in order.
-            assert_eq!(walked_read(&norm), norm.seq, "[{}]", algo.as_str());
+            // The walk still rebuilds the query, in order.
+            assert_eq!(walked_query(&norm), norm.seq, "[{}]", algo.as_str());
             // And no insertion can slide any further upstream.
             for ins in &norm.insertions {
                 let prev = (ins.pos + t.len() - 1) % t.len();
@@ -2352,11 +2352,11 @@ mod tests {
     fn test_short_leading_junk_does_not_shift_the_walk() {
         let t = make_template_smx(3_000, 68);
         // 7 unalignable bases in front of a matching body — shorter than the
-        // split-read flank minimum, so they used to be dropped and every base
+        // split-query flank minimum, so they used to be dropped and every base
         // after them shifted by 7 (the chromatogram rode on that numbering).
-        let read = format!("TTTTAAA{}", &t[800..1600]);
-        let aln = align_read(&t, &read, false).unwrap();
-        assert_eq!(walked_read(&aln), aln.seq);
+        let query = format!("TTTTAAA{}", &t[800..1600]);
+        let aln = align_query(&t, &query, false).unwrap();
+        assert_eq!(walked_query(&aln), aln.seq);
         let first = aln.segments[0].start % t.len();
         assert!(
             aln.insertions
@@ -2368,10 +2368,10 @@ mod tests {
     }
 
     #[test]
-    fn test_split_read_minus_strand() {
-        let (t, fwd, insert) = split_read_fixture();
-        let read = crate::utils::reverse_complement(&fwd);
-        let aln = align_read(&t, &read, false).unwrap();
+    fn test_split_query_minus_strand() {
+        let (t, fwd, insert) = split_query_fixture();
+        let query = crate::utils::reverse_complement(&fwd);
+        let aln = align_query(&t, &query, false).unwrap();
         assert_eq!(aln.strand, "-");
         assert_eq!(aln.segments.len(), 2, "segments {:?}", aln.segments);
         assert_eq!(aln.insertions.len(), 1);

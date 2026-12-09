@@ -415,7 +415,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         });
         let algorithm = crate::align::AlignAlgorithm::parse(algorithm)
             .unwrap_or(crate::align::AlignAlgorithm::BlastN);
-        if let Some(mut aln) = crate::align::align_read_with_quality(
+        if let Some(mut aln) = crate::align::align_query_with_quality(
             &sequence,
             &raw,
             raw_quality.as_deref(),
@@ -1432,7 +1432,7 @@ mod tests {
             })
             .collect();
         let read = sequence[100..180].to_string();
-        let mut aln = crate::align::align_read_checked_with(
+        let mut aln = crate::align::align_query_checked_with(
             &sequence,
             &read,
             false,
@@ -1481,7 +1481,7 @@ mod tests {
             topology: "circular".to_string(),
             ..Default::default()
         };
-        let mut aln = crate::align::align_read(&sequence, &read, true).unwrap();
+        let mut aln = crate::align::align_query(&sequence, &read, true).unwrap();
         aln.quality = Some(vec![40; read.len()]);
         aln.id = "aln-1".to_string();
         aln.name = "read1".to_string();
@@ -1535,7 +1535,7 @@ mod tests {
             crate::align::AlignAlgorithm::SmithWaterman,
         ] {
             let mut aln =
-                crate::align::align_read_checked_with(&sequence, &raw, false, algorithm).unwrap();
+                crate::align::align_query_checked_with(&sequence, &raw, false, algorithm).unwrap();
             aln.quality = Some(vec![40; aln.seq.len()]);
             aln.id = "aln-1".to_string();
             aln.name = "reverse-read".to_string();

@@ -72,24 +72,24 @@ impl SnapGeneAligner {
 
     pub fn align_with_quality(
         &self,
-        read: &str,
+        query: &str,
         quality: Option<&[u8]>,
     ) -> Result<Alignment, AlignReject> {
-        let read = read.as_bytes().to_ascii_uppercase();
-        if self.template.is_empty() || read.is_empty() {
+        let query = query.as_bytes().to_ascii_uppercase();
+        if self.template.is_empty() || query.is_empty() {
             return Err(AlignReject::NoSignificantAlignment);
         }
-        let quality = quality.filter(|q| q.len() == read.len());
-        let forward = self.align_oriented(&read, "+", quality);
+        let quality = quality.filter(|q| q.len() == query.len());
+        let forward = self.align_oriented(&query, "+", quality);
         let confident = forward.as_ref().is_ok_and(|aln| {
             aln.identity >= 0.9
-                && compared_columns(aln) as f64 / read.len() as f64 >= CONFIDENT_QUERY_COVERAGE
+                && compared_columns(aln) as f64 / query.len() as f64 >= CONFIDENT_QUERY_COVERAGE
         });
         let reverse = if confident {
             None
         } else {
             let reverse = crate::utils::reverse_complement(
-                std::str::from_utf8(&read).expect("ASCII sequence"),
+                std::str::from_utf8(&query).expect("ASCII sequence"),
             );
             let reverse_quality = quality.map(|q| q.iter().rev().copied().collect::<Vec<_>>());
             Some(self.align_oriented(reverse.as_bytes(), "-", reverse_quality.as_deref()))
@@ -121,22 +121,22 @@ impl SnapGeneAligner {
 
     fn align_oriented(
         &self,
-        read: &[u8],
+        query: &[u8],
         strand: &str,
         quality: Option<&[u8]>,
     ) -> Result<Alignment, AlignReject> {
         let chain = self
-            .best_chain(read, quality)
+            .best_chain(query, quality)
             .ok_or(AlignReject::NoSignificantAlignment)?;
-        let sw = refine_chain(&self.subject, read, &chain);
-        let sw = trim_read_overhang(sw);
+        let sw = refine_chain(&self.subject, query, &chain);
+        let sw = trim_query_overhang(sw);
         let BuiltAln { mut aln, .. } = build_alignment(
             &sw,
-            std::str::from_utf8(read)
+            std::str::from_utf8(query)
                 .expect("ASCII sequence")
                 .to_string(),
             strand,
-            read.len(),
+            query.len(),
             self.template.len(),
             MIN_IDENTITY,
             MIN_ALIGNED_LEN,
@@ -145,18 +145,18 @@ impl SnapGeneAligner {
         Ok(aln)
     }
 
-    fn best_chain(&self, read: &[u8], quality: Option<&[u8]>) -> Option<Vec<Seed>> {
-        let target = (read.len() / 2).clamp(20, 100);
-        let trusted = quality.map_or((0, read.len()), trusted_read_range);
+    fn best_chain(&self, query: &[u8], quality: Option<&[u8]>) -> Option<Vec<Seed>> {
+        let target = (query.len() / 2).clamp(20, 100);
+        let trusted = quality.map_or((0, query.len()), trusted_query_range);
         let mut best: Option<(i32, Vec<Seed>)> = None;
         for &k in &SEED_SIZES {
-            if read.len() < k || self.template.len() < k {
+            if query.len() < k || self.template.len() < k {
                 continue;
             }
             self.ensure_index(k);
             let indices = self.indices.borrow();
             let index = indices.get(&k).expect("index inserted");
-            let seeds = find_seeds(read, index, self.template.len(), self.circular, k, trusted);
+            let seeds = find_seeds(query, index, self.template.len(), self.circular, k, trusted);
             drop(indices);
             if let Some((score, chain)) = chain_seeds(seeds) {
                 let matched = chain.iter().map(Seed::len).sum::<usize>();
@@ -231,7 +231,7 @@ fn exact_base(a: u8, b: u8) -> bool {
     a == b && matches!(a, b'A' | b'C' | b'G' | b'T')
 }
 
-fn trusted_read_range(quality: &[u8]) -> (usize, usize) {
+fn trusted_query_range(quality: &[u8]) -> (usize, usize) {
     if quality.len() < QUALITY_WINDOW {
         return (0, quality.len());
     }
@@ -265,18 +265,18 @@ fn trusted_read_range(quality: &[u8]) -> (usize, usize) {
 }
 
 fn find_seeds(
-    read: &[u8],
+    query: &[u8],
     index: &KmerIndex,
     template_len: usize,
     circular: bool,
     k: usize,
     trusted: (usize, usize),
 ) -> Vec<Seed> {
-    let codes = kmer_codes(read, k);
+    let codes = kmer_codes(query, k);
     let mut seeds = Vec::new();
     let copies = if circular { 2 } else { 1 };
     let step = (k / 2).max(1);
-    'read: for (r_pos, code) in codes.into_iter().enumerate().step_by(step) {
+    'query: for (r_pos, code) in codes.into_iter().enumerate().step_by(step) {
         if r_pos < trusted.0 || r_pos + k > trusted.1 {
             continue;
         }
@@ -302,7 +302,7 @@ fn find_seeds(
                     r_end: r_pos + k - 1,
                 });
                 if seeds.len() >= MAX_SEEDS {
-                    break 'read;
+                    break 'query;
                 }
             }
         }
@@ -401,7 +401,7 @@ impl MaxTree {
         }
     }
 
-    fn read(&self, count: usize) -> Option<ChainNode> {
+    fn query(&self, count: usize) -> Option<ChainNode> {
         let mut best = None;
         let mut i = count;
         while i > 0 {
@@ -451,7 +451,7 @@ fn chain_seeds(mut seeds: Vec<Seed>) -> Option<(i32, Vec<Seed>)> {
         }
         for i in start..end {
             let allowed = coordinates.partition_point(|&p| p < seeds[i].t_start);
-            let predecessor = tree.read(allowed);
+            let predecessor = tree.query(allowed);
             dp[i] =
                 seeds[i].len() as i32 + predecessor.map_or(0, |node| node.score - CHAIN_BREAK_COST);
             previous[i] = predecessor.map(|node| node.index);
@@ -488,7 +488,7 @@ fn gap_score(len: usize) -> i32 {
     }
 }
 
-fn refine_chain(subject: &[u8], read: &[u8], chain: &[Seed]) -> SwResult {
+fn refine_chain(subject: &[u8], query: &[u8], chain: &[Seed]) -> SwResult {
     let first = &chain[0];
     let last = &chain[chain.len() - 1];
     let left_t_start = first
@@ -499,9 +499,9 @@ fn refine_chain(subject: &[u8], read: &[u8], chain: &[Seed]) -> SwResult {
         .rev()
         .copied()
         .collect();
-    let left_r: Vec<u8> = read[..first.r_start].iter().rev().copied().collect();
+    let left_r: Vec<u8> = query[..first.r_start].iter().rev().copied().collect();
     let left = extend_end(&left_t, &left_r, true);
-    let right = extend_end(&subject[last.t_end + 1..], &read[last.r_end + 1..], false);
+    let right = extend_end(&subject[last.t_end + 1..], &query[last.r_end + 1..], false);
 
     let mut t_aln = Vec::new();
     let mut r_aln = Vec::new();
@@ -516,14 +516,14 @@ fn refine_chain(subject: &[u8], read: &[u8], chain: &[Seed]) -> SwResult {
             let prev = &chain[i - 1];
             let (t_gap, r_gap, gap_score) = refine_gap(
                 &subject[prev.t_end + 1..seed.t_start],
-                &read[prev.r_end + 1..seed.r_start],
+                &query[prev.r_end + 1..seed.r_start],
             );
             t_aln.extend_from_slice(&t_gap);
             r_aln.extend_from_slice(&r_gap);
             score += gap_score;
         }
         t_aln.extend_from_slice(&subject[seed.t_start..=seed.t_end]);
-        r_aln.extend_from_slice(&read[seed.r_start..=seed.r_end]);
+        r_aln.extend_from_slice(&query[seed.r_start..=seed.r_end]);
         score += seed.len() as i32 * MATCH_SCORE;
     }
     if let Some(ext) = &right {
@@ -554,11 +554,11 @@ struct EndExtension {
     score: i32,
 }
 
-fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> {
-    if template.is_empty() || read.is_empty() {
+fn extend_end(template: &[u8], query: &[u8], left: bool) -> Option<EndExtension> {
+    if template.is_empty() || query.is_empty() {
         return None;
     }
-    let m = read.len();
+    let m = query.len();
     let n = template.len().min(m + 2 * END_BAND + 1);
     let width = 2 * END_BAND + 1;
     let bounds = |i: usize| (i.saturating_sub(END_BAND), (i + END_BAND).min(n));
@@ -602,7 +602,7 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
         }
         let mut row_best = NEG_INF;
         for j in lower.max(1)..=upper {
-            let score = substitution_score(read[i - 1], template[j - 1]);
+            let score = substitution_score(query[i - 1], template[j - 1]);
             cur_m[j] = prev_m[j - 1].max(prev_ix[j - 1]).max(prev_iy[j - 1]) + score;
             let ix_open = prev_m[j] + OPEN_GAP_SCORE + EXTEND_GAP_SCORE;
             let ix_ext = prev_ix[j] + EXTEND_GAP_SCORE;
@@ -665,7 +665,7 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
         }
         if j == 0 {
             t_aln.push(b'-');
-            r_aln.push(read[i - 1]);
+            r_aln.push(query[i - 1]);
             i -= 1;
             state = 0;
             continue;
@@ -674,7 +674,7 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
         match state {
             2 => {
                 t_aln.push(b'-');
-                r_aln.push(read[i - 1]);
+                r_aln.push(query[i - 1]);
                 i -= 1;
                 state = if code & 0b100 != 0 {
                     2
@@ -694,7 +694,7 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
             }
             _ => {
                 t_aln.push(template[j - 1]);
-                r_aln.push(read[i - 1]);
+                r_aln.push(query[i - 1]);
                 i -= 1;
                 j -= 1;
                 state = code_at(i, j) & 0b11;
@@ -714,45 +714,45 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
     })
 }
 
-fn refine_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
-    if template.len() == read.len() && template.iter().zip(read).all(|(&t, &r)| exact_base(t, r))
+fn refine_gap(template: &[u8], query: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
+    if template.len() == query.len() && template.iter().zip(query).all(|(&t, &r)| exact_base(t, r))
     {
         return (
             template.to_vec(),
-            read.to_vec(),
+            query.to_vec(),
             template.len() as i32 * MATCH_SCORE,
         );
     }
-    if template.is_empty() || read.is_empty() {
+    if template.is_empty() || query.is_empty() {
         return (
             if template.is_empty() {
-                vec![b'-'; read.len()]
+                vec![b'-'; query.len()]
             } else {
                 template.to_vec()
             },
-            if read.is_empty() {
+            if query.is_empty() {
                 vec![b'-'; template.len()]
             } else {
-                read.to_vec()
+                query.to_vec()
             },
-            gap_score(template.len().max(read.len())),
+            gap_score(template.len().max(query.len())),
         );
     }
-    if (template.len() + 1).saturating_mul(read.len() + 1) > MAX_GAP_CELLS {
-        let mut t = Vec::with_capacity(template.len() + read.len());
-        let mut r = Vec::with_capacity(template.len() + read.len());
+    if (template.len() + 1).saturating_mul(query.len() + 1) > MAX_GAP_CELLS {
+        let mut t = Vec::with_capacity(template.len() + query.len());
+        let mut r = Vec::with_capacity(template.len() + query.len());
         t.extend_from_slice(template);
         r.extend(std::iter::repeat_n(b'-', template.len()));
-        t.extend(std::iter::repeat_n(b'-', read.len()));
-        r.extend_from_slice(read);
-        return (t, r, gap_score(template.len()) + gap_score(read.len()));
+        t.extend(std::iter::repeat_n(b'-', query.len()));
+        r.extend_from_slice(query);
+        return (t, r, gap_score(template.len()) + gap_score(query.len()));
     }
-    global_gap(template, read)
+    global_gap(template, query)
 }
 
-fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
+fn global_gap(template: &[u8], query: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
     let n = template.len();
-    let m = read.len();
+    let m = query.len();
     let width = n + 1;
     let index = |i: usize, j: usize| i * width + j;
     let mut trace = vec![0u8; width * (m + 1)];
@@ -775,7 +775,7 @@ fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
         trace[index(i, 0)] = if i == 1 { 2 } else { 3 };
         for j in 1..=n {
             cur_m[j] = prev_m[j - 1].max(prev_ix[j - 1]).max(prev_iy[j - 1])
-                + substitution_score(read[i - 1], template[j - 1]);
+                + substitution_score(query[i - 1], template[j - 1]);
             let ix_open = prev_m[j] + OPEN_GAP_SCORE + EXTEND_GAP_SCORE;
             let ix_ext = prev_ix[j] + EXTEND_GAP_SCORE;
             cur_ix[j] = ix_open.max(ix_ext);
@@ -821,7 +821,7 @@ fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
         }
         if j == 0 {
             t.push(b'-');
-            r.push(read[i - 1]);
+            r.push(query[i - 1]);
             i -= 1;
             continue;
         }
@@ -829,7 +829,7 @@ fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
         match state {
             2 => {
                 t.push(b'-');
-                r.push(read[i - 1]);
+                r.push(query[i - 1]);
                 i -= 1;
                 state = if code & 0b100 != 0 {
                     2
@@ -849,7 +849,7 @@ fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
             }
             _ => {
                 t.push(template[j - 1]);
-                r.push(read[i - 1]);
+                r.push(query[i - 1]);
                 i -= 1;
                 j -= 1;
                 state = trace[index(i, j)] & 0b11;
@@ -861,7 +861,7 @@ fn global_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
     (t, r, score)
 }
 
-fn trim_read_overhang(mut sw: SwResult) -> SwResult {
+fn trim_query_overhang(mut sw: SwResult) -> SwResult {
     let lead = sw.t_aln.iter().take_while(|&&c| c == b'-').count();
     let trail = sw.t_aln.iter().rev().take_while(|&&c| c == b'-').count();
     if lead > 0 {
@@ -892,26 +892,26 @@ mod tests {
         let mut quality = vec![5; 40];
         quality.extend(vec![40; 200]);
         quality.extend(vec![7; 30]);
-        assert_eq!(trusted_read_range(&quality), (40, 240));
+        assert_eq!(trusted_query_range(&quality), (40, 240));
 
         quality[120..140].fill(0);
-        assert_eq!(trusted_read_range(&quality), (40, 240));
-        assert_eq!(trusted_read_range(&vec![40; 270]), (0, 270));
-        assert_eq!(trusted_read_range(&vec![10; 270]), (0, 270));
-        assert_eq!(trusted_read_range(&[5; 10]), (0, 10));
+        assert_eq!(trusted_query_range(&quality), (40, 240));
+        assert_eq!(trusted_query_range(&vec![40; 270]), (0, 270));
+        assert_eq!(trusted_query_range(&vec![10; 270]), (0, 270));
+        assert_eq!(trusted_query_range(&[5; 10]), (0, 10));
     }
 
     #[test]
     fn seeds_cannot_overlap_masked_end_bases() {
-        let read = b"ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT";
+        let query = b"ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT";
         let k = 5;
-        let positions = kmer_codes(read, k)
+        let positions = kmer_codes(query, k)
             .into_iter()
             .enumerate()
             .filter_map(|(i, code)| code.map(|code| (code, vec![i as u32])))
             .collect();
         let index = KmerIndex { positions };
-        let seeds = find_seeds(read, &index, read.len(), false, k, (10, 30));
+        let seeds = find_seeds(query, &index, query.len(), false, k, (10, 30));
         assert!(!seeds.is_empty());
         assert!(seeds.iter().all(|s| s.r_start >= 10 && s.r_end < 30));
     }
@@ -952,9 +952,9 @@ mod tests {
             dna(900, 5),
             exons[2]
         );
-        let read = exons.concat();
+        let query = exons.concat();
         let aln = SnapGeneAligner::new(&template, false)
-            .align_with_quality(&read, None)
+            .align_with_quality(&query, None)
             .unwrap();
         assert!(aln.identity > 0.999, "identity {}", aln.identity);
         let reconstructed = aln
@@ -963,7 +963,7 @@ mod tests {
             .flat_map(|segment| segment.chars.chars())
             .filter(|&base| base != '-')
             .collect::<String>();
-        assert_eq!(reconstructed, read);
+        assert_eq!(reconstructed, query);
     }
 
     #[test]
@@ -971,7 +971,7 @@ mod tests {
         let left = dna(20, 6);
         let intron = dna(500, 7);
         let right = dna(20, 8);
-        let read = format!("{}{}", left, right);
+        let query = format!("{}{}", left, right);
         let sw = SwResult {
             score: 40,
             t_aln: format!("{}{}{}", left, intron, right).into_bytes(),
@@ -981,7 +981,7 @@ mod tests {
             r_start: 0,
             r_end: 39,
         };
-        let error = match build_alignment(&sw, read, "+", 40, 540, 0.6, 50) {
+        let error = match build_alignment(&sw, query, "+", 40, 540, 0.6, 50) {
             Err(error) => error,
             Ok(_) => panic!("short base-paired alignment was accepted"),
         };
@@ -992,7 +992,7 @@ mod tests {
     fn fragmented_matches_fail_significance_despite_gap_excluded_identity() {
         let t_aln = "ACGT".repeat(19) + "ACG";
         let r_aln = "ACG-".repeat(19) + "ACG";
-        let read = "ACG".repeat(20);
+        let query = "ACG".repeat(20);
         let sw = SwResult {
             score: 60,
             t_aln: t_aln.into_bytes(),
@@ -1002,7 +1002,7 @@ mod tests {
             r_start: 0,
             r_end: 59,
         };
-        let error = match build_alignment(&sw, read, "+", 60, 80, 0.6, 50) {
+        let error = match build_alignment(&sw, query, "+", 60, 80, 0.6, 50) {
             Err(error) => error,
             Ok(_) => panic!("fragmented alignment was accepted"),
         };

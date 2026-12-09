@@ -18,7 +18,7 @@
 //! Real data: the shipped pVA task (pVA-MCS.dna + pVA-read-1.ab1).
 
 use libregene_core::align::blastn::{full_length_hits, ColType};
-use libregene_core::align::{align_read_checked_with, realign_project_with, AlignAlgorithm};
+use libregene_core::align::{align_query_checked_with, realign_project_with, AlignAlgorithm};
 use libregene_core::models::{Alignment, ProjectData};
 use std::path::Path;
 
@@ -132,7 +132,7 @@ fn edited_template_keeps_one_insertion() {
     let mut edited = tpl.sequence.clone();
     edited.replace_range(del_start..del_start + del_len, "");
 
-    let mut aln = align_read_checked_with(
+    let mut aln = align_query_checked_with(
         &tpl.sequence,
         &read.sequence,
         circular,

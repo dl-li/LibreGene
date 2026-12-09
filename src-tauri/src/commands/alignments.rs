@@ -137,7 +137,7 @@ pub(crate) async fn add_alignments(
             .map(|(_, _, _, _, project)| (project.sequence.clone(), project.read_quality.clone()))
             .collect::<Vec<_>>();
         let results =
-            libregene_core::align::align_reads_with_quality(&sequence, &reads, circular, algorithm);
+            libregene_core::align::align_queries_with_quality(&sequence, &reads, circular, algorithm);
         let mut alignments = Vec::new();
         for ((index, path, path_buf, ext, _), result) in parsed_files.into_iter().zip(results) {
             match result {

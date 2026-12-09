@@ -9,7 +9,7 @@
 //! starting mid-template came back rotated to the template origin), so the
 //! rebuilt read began at the wrong base.
 
-use libregene_core::align::{align_read_checked_with, AlignAlgorithm};
+use libregene_core::align::{align_query_checked_with, AlignAlgorithm};
 use libregene_core::models::Alignment;
 
 /// Walk the display model the way the frontend does: per segment column in
@@ -53,7 +53,7 @@ fn every_read_base_appears_once_in_read_order() {
     let read = String::from_utf8(bytes).unwrap();
 
     for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
-        let aln = align_read_checked_with(&t, &read, true, algo).unwrap();
+        let aln = align_query_checked_with(&t, &read, true, algo).unwrap();
         // One insertion per template column: duplicates would render on top of
         // each other and the display walk would drop the later bases.
         let mut positions: Vec<usize> = aln.insertions.iter().map(|i| i.pos).collect();
@@ -88,7 +88,7 @@ fn rotation_hit_reports_segments_in_read_order() {
     // read's first base, with the subject wrapping once at the origin.
     let t = make_template_smx(4000, 11);
     let read = format!("{}{}", &t[2500..], &t[..500]);
-    let aln = align_read_checked_with(&t, &read, true, AlignAlgorithm::BlastN).unwrap();
+    let aln = align_query_checked_with(&t, &read, true, AlignAlgorithm::BlastN).unwrap();
 
     assert!(aln.segments.len() >= 2, "segments {:?}", aln.segments);
     let first = aln.segments[0].chars.chars().next().unwrap();
@@ -116,7 +116,7 @@ fn circular_read_spanning_origin_has_no_overlapping_segments() {
     // Read covers ~1200 bp starting 2400: it wraps the origin.
     let read = format!("{}{}", &t[2400..], &t[..600]);
     for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
-        let aln = align_read_checked_with(&t, &read, true, algo).unwrap();
+        let aln = align_query_checked_with(&t, &read, true, algo).unwrap();
         // Overlap check in the wrap-aware sense: sort arcs, ensure none lies
         // inside another and that the union count matches the base count.
         let mut covered = 0usize;

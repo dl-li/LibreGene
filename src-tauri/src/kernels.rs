@@ -1560,7 +1560,7 @@ pub(crate) async fn do_add_alignment_seq<R: Runtime>(
     let computed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
         let mut p = project_clone;
         let circular = p.topology == "circular";
-        let mut aln = libregene_core::align::align_read_checked_with_quality(
+        let mut aln = libregene_core::align::align_query_checked_with_quality(
             &p.sequence,
             &clean_seq,
             quality.as_deref(),
