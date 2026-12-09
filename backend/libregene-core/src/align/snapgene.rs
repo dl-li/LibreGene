@@ -921,4 +921,63 @@ mod tests {
         let normalized = normalize_chain(chain, 100, 300, true).unwrap();
         assert_eq!(normalized, vec![seed(110, 0), seed(131, 21), seed(173, 63)]);
     }
+
+    fn dna(len: usize, seed: u64) -> String {
+        let mut state = seed;
+        (0..len)
+            .map(|_| {
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                b"ACGT"[(state >> 33) as usize & 3] as char
+            })
+            .collect()
+    }
+
+    #[test]
+    fn spliced_read_identity_excludes_introns() {
+        let exons = [dna(120, 1), dna(110, 2), dna(90, 3)];
+        let template = format!(
+            "{}{}{}{}{}",
+            exons[0],
+            dna(700, 4),
+            exons[1],
+            dna(900, 5),
+            exons[2]
+        );
+        let read = exons.concat();
+        let aln = SnapGeneAligner::new(&template, false)
+            .align_with_quality(&read, None)
+            .unwrap();
+        assert!(aln.identity > 0.999, "identity {}", aln.identity);
+        let reconstructed = aln
+            .segments
+            .iter()
+            .flat_map(|segment| segment.chars.chars())
+            .filter(|&base| base != '-')
+            .collect::<String>();
+        assert_eq!(reconstructed, read);
+    }
+
+    #[test]
+    fn large_deletion_does_not_satisfy_minimum_aligned_length() {
+        let left = dna(20, 6);
+        let intron = dna(500, 7);
+        let right = dna(20, 8);
+        let read = format!("{}{}", left, right);
+        let sw = SwResult {
+            score: 40,
+            t_aln: format!("{}{}{}", left, intron, right).into_bytes(),
+            r_aln: format!("{}{}{}", left, "-".repeat(intron.len()), right).into_bytes(),
+            t_start: 0,
+            t_end: 539,
+            r_start: 0,
+            r_end: 39,
+        };
+        let error = match build_alignment(&sw, read, "+", 40, 540, 0.6, 50) {
+            Err(error) => error,
+            Ok(_) => panic!("short base-paired alignment was accepted"),
+        };
+        assert_eq!(error, AlignReject::TooShort { span: 40 });
+    }
 }

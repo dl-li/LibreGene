@@ -33,7 +33,7 @@ const NEG_INF: i32 = i32::MIN / 2;
 
 /// Minimum identity (fraction) for an alignment to be kept.
 pub const MIN_IDENTITY: f64 = 0.6;
-/// Minimum aligned span (template positions) for an alignment to be kept.
+/// Minimum base-paired columns for an alignment to be kept.
 pub const MIN_ALIGNED_LEN: usize = 50;
 /// Minimum aligned span for a secondary flank of a split-read alignment.
 #[cfg(feature = "legacy-aligners")]
@@ -55,7 +55,7 @@ const GARBAGE_WINDOW: usize = 50;
 pub enum AlignReject {
     /// No local alignment with a positive score.
     NoSignificantAlignment,
-    /// Aligned span below [`MIN_ALIGNED_LEN`].
+    /// Base-paired columns below [`MIN_ALIGNED_LEN`].
     TooShort { span: usize },
     /// Identity below [`MIN_IDENTITY`].
     LowIdentity { identity: f64, span: usize },
@@ -514,8 +514,8 @@ fn smith_waterman_seeded(t: &[u8], r: &[u8]) -> Option<SwResult> {
 struct BuiltAln {
     aln: Alignment,
     matched: usize,
-    /// Clipped aligned columns (template-consuming + internal read-only).
-    cols: usize,
+    /// Base-paired columns (matches + mismatches), excluding both gap types.
+    compared: usize,
     /// Clipped template span in the possibly doubled template, inclusive.
     t_start: usize,
     t_end: usize,
@@ -547,20 +547,31 @@ fn build_alignment(
 
     let t_start = sw.t_start + lead;
     let t_end = sw.t_end - trail;
-    let span = t_end - t_start + 1;
 
     let matched = cols
         .iter()
         .zip(rcols)
         .filter(|(&t, &r)| t != b'-' && r != b'-' && matches_base(t, r))
         .count();
-    let identity = matched as f64 / cols.len() as f64;
+    let compared = cols
+        .iter()
+        .zip(rcols)
+        .filter(|(&t, &r)| t != b'-' && r != b'-')
+        .count();
+    let identity = if compared > 0 {
+        matched as f64 / compared as f64
+    } else {
+        0.0
+    };
 
     if identity < min_identity {
-        return Err(AlignReject::LowIdentity { identity, span });
+        return Err(AlignReject::LowIdentity {
+            identity,
+            span: compared,
+        });
     }
-    if span < min_span {
-        return Err(AlignReject::TooShort { span });
+    if compared < min_span {
+        return Err(AlignReject::TooShort { span: compared });
     }
 
     let mut segments: Vec<AlignSegment> = Vec::new();
@@ -610,7 +621,7 @@ fn build_alignment(
             trace_path: None,
         },
         matched,
-        cols: cols.len(),
+        compared,
         t_start,
         t_end,
         r_start: sw.r_start,
@@ -707,13 +718,13 @@ fn merge_flank(primary: BuiltAln, hit: FlankHit) -> Alignment {
         (hit.flank, primary)
     };
     let matched = first.matched + second.matched;
-    let cols = first.cols + second.cols + hit.junction.len();
+    let compared = first.compared + second.compared;
 
     let BuiltAln {
         aln: mut merged, ..
     } = first;
     let second = second.aln;
-    merged.identity = matched as f64 / cols as f64;
+    merged.identity = matched as f64 / compared as f64;
     if !hit.junction.is_empty() {
         push_insertion(&mut merged.insertions, hit.junction_pos, hit.junction);
     }
@@ -1569,7 +1580,6 @@ fn blast_align_read_raw(
         }
     }
 
-    let span: usize = segments.iter().map(|s| s.end - s.start + 1).sum();
     let identity = if compared > 0 {
         matched as f64 / compared as f64
     } else {
@@ -1577,10 +1587,13 @@ fn blast_align_read_raw(
     };
 
     if identity < MIN_IDENTITY {
-        return Err(AlignReject::LowIdentity { identity, span });
+        return Err(AlignReject::LowIdentity {
+            identity,
+            span: compared,
+        });
     }
-    if span < MIN_ALIGNED_LEN {
-        return Err(AlignReject::TooShort { span });
+    if compared < MIN_ALIGNED_LEN {
+        return Err(AlignReject::TooShort { span: compared });
     }
 
     Ok(Alignment {
