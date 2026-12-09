@@ -324,6 +324,15 @@ export default function App() {
     unsavedPendingRef.current = pendingAction;
   }, []);
 
+  const openProjectFile = useCallback(
+    (path, recordIndex) =>
+      openFile(path, recordIndex, {
+        systems: methylationSystems,
+        overlap: methylationOverlap,
+      }),
+    [methylationSystems, methylationOverlap],
+  );
+
   const handleOpenFile = useCallback(async () => {
     if (!isTauri) return;
     // Start the native dialog in the directory of the last opened file,
@@ -359,7 +368,7 @@ export default function App() {
         // Peek failure is not fatal — open normally below.
       }
       try {
-        const data = await openFile(p);
+        const data = await openProjectFile(p);
         if (isOpenedProjectData(data)) {
           // Hand the response to the new workspace so it doesn't refetch
           initialDataRef.current[data.id || p] = data;
@@ -374,7 +383,7 @@ export default function App() {
     await refreshProjects();
     if (failed.length > 0) setOpenError(failed);
     if (splitPending) setFastaSplit(splitPending);
-  }, [projects, refreshProjects, handleSwitchProject, initialDataRef, t]);
+  }, [projects, refreshProjects, handleSwitchProject, initialDataRef, t, openProjectFile]);
 
   // FastaSplitDialog choice: 'split' opens every record as its own project
   // (project id `<path>#record-<i>`), 'first' opens record 0 only, null = cancel.
@@ -403,7 +412,7 @@ export default function App() {
       setRecentFiles(addRecentFile(target.path));
       for (const i of indices) {
         try {
-          const data = await openFile(target.path, i);
+          const data = await openProjectFile(target.path, i);
           if (isOpenedProjectData(data)) {
             initialDataRef.current[data.id || `${target.path}#record-${i}`] = data;
           } else {
@@ -422,7 +431,7 @@ export default function App() {
       await refreshProjects();
       if (failed.length > 0) setOpenError(failed);
     },
-    [fastaSplit, refreshProjects, initialDataRef, t],
+    [fastaSplit, refreshProjects, initialDataRef, t, openProjectFile],
   );
 
   // Create an in-memory project from the New File dialog; hand the
@@ -502,7 +511,7 @@ export default function App() {
         return;
       }
       try {
-        const data = await openFile(path);
+        const data = await openProjectFile(path);
         if (isOpenedProjectData(data)) {
           initialDataRef.current[data.id || path] = data;
           setRecentFiles(addRecentFile(path));
@@ -514,7 +523,7 @@ export default function App() {
         setRecentFiles(removeRecentFile(path));
       }
     },
-    [projects, refreshProjects, handleSwitchProject, initialDataRef],
+    [projects, refreshProjects, handleSwitchProject, initialDataRef, openProjectFile],
   );
 
   const handleRemoveRecent = useCallback((path) => {
@@ -535,7 +544,7 @@ export default function App() {
           handleSwitchProject(path);
           return;
         }
-        const data = await openFile(path);
+        const data = await openProjectFile(path);
         if (isOpenedProjectData(data)) {
           initialDataRef.current[data.id || path] = data;
           setRecentFiles(addRecentFile(path));
@@ -549,7 +558,7 @@ export default function App() {
         openingRef.current.delete(path);
       }
     },
-    [refreshProjects, handleSwitchProject, initialDataRef, projectsRef],
+    [refreshProjects, handleSwitchProject, initialDataRef, projectsRef, openProjectFile],
   );
 
   // Public close handler with dirty check

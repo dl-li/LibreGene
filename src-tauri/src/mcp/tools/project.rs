@@ -413,8 +413,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
         if already_loaded {
             return self.reuse_open_project(&id).await;
         }
-        // Parse + recompute off the executor with no locks held (the same
-        // pipeline do_open_file runs for the frontend open_file command).
+        // Agent reads expect derived data immediately; the desktop open_file
+        // path defers the enzyme list until after its lightweight first paint.
         let path_buf = std::path::PathBuf::from(&id);
         let parsed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
             let mut project =

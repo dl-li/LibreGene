@@ -147,7 +147,13 @@ export default function useProjectData({
     [methylationSystems, methylationOverlap],
   );
   const syncedMethKeyRef = useRef('');
+  const initialMethKey = initialData
+    ? `${(initialData.methylationSystems || initialData.methylation_systems || []).join(',')}|${
+        initialData.methylationOverlap ?? initialData.methylation_overlap ?? 2
+      }`
+    : null;
   useEffect(() => {
+    if (initialMethKey === methKey) syncedMethKeyRef.current = methKey;
     // Methylation/Dam/Dcm only applies to DNA; skip for rna/protein projects.
     if (hidden || !isDna) return;
     if (syncedMethKeyRef.current === methKey) return;
@@ -169,7 +175,16 @@ export default function useProjectData({
     return () => {
       cancelled = true;
     };
-  }, [methKey, hidden, backendStatus, sequence, methylationSystems, methylationOverlap, isDna]);
+  }, [
+    methKey,
+    initialMethKey,
+    hidden,
+    backendStatus,
+    sequence,
+    methylationSystems,
+    methylationOverlap,
+    isDna,
+  ]);
 
   const [showOrfs, setShowOrfs] = useState(false);
   const orfEnabled = isDna && !disabledPlugins.includes('orf') && showOrfs;

@@ -106,6 +106,18 @@ describe('initial project loading', () => {
     expect(baselineSnapshotRef.current.features).toEqual(data.features);
   });
 
+  it('requests deferred enzymes while hydrating the opening snapshot', () => {
+    const onEnzymesStale = vi.fn();
+    expect(
+      applyInitialProject(
+        { sequence: 'ACGT', revision: 1, enzymesStale: true },
+        '/tmp/deferred.gbk',
+        { latestRevisionRef: { current: 0 }, onEnzymesStale },
+      ),
+    ).toBe(true);
+    expect(onEnzymesStale).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects an opening snapshot that is older than the current edit', () => {
     const setSequence = vi.fn();
     const latestRevisionRef = { current: 8 };

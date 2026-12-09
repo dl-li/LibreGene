@@ -376,6 +376,7 @@ function ProjectWorkspace({
         setTextColorsTop,
         setTextColorsBottom,
         setIsDirty,
+        onEnzymesStale: refreshEnzymes,
       });
     if (initialData && initialData.sequence) {
       applyData(initialData);
@@ -411,6 +412,7 @@ function ProjectWorkspace({
     setTextColorsTop,
     setTopologyLive,
     setTracePath,
+    refreshEnzymes,
   ]);
 
   // Listen for external mutations on this project (MCP tools)

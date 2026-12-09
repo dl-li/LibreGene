@@ -113,8 +113,14 @@ export async function getProject(filter = 'unique', cpl = 60): Promise<ProjectMu
 export async function openFile(
   path: string,
   recordIndex?: number,
+  methylation?: { systems: string[]; overlap: number },
 ): Promise<ProjectMutationResponse> {
-  return tauriInvoke('open_file', { path, recordIndex: recordIndex ?? null });
+  return tauriInvoke('open_file', {
+    path,
+    recordIndex: recordIndex ?? null,
+    methylationSystems: methylation?.systems ?? null,
+    methylationOverlap: methylation?.overlap ?? null,
+  });
 }
 
 /**

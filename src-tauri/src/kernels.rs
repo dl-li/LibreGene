@@ -39,6 +39,8 @@ pub(crate) async fn do_open_file(
     workspace: &crate::mcp::Workspace,
     path: String,
     record_index: Option<usize>,
+    methylation_systems: Option<Vec<String>>,
+    methylation_overlap: Option<i64>,
 ) -> Result<serde_json::Value, String> {
     validate_user_path(&path, SEQ_EXTS)?;
     let path = normalize_project_path(&path)?;
@@ -69,8 +71,18 @@ pub(crate) async fn do_open_file(
             }
             None => file_io::parse_file(&path_buf).map_err(|e| e.to_string())?,
         };
+        if let Some(systems) = methylation_systems {
+            project.methylation_systems = systems
+                .into_iter()
+                .map(|s| s.trim().to_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
+        if let Some(overlap) = methylation_overlap {
+            project.methylation_overlap = overlap;
+        }
+        project.derived.enzymes.clear();
         if project.project_kind != "msa" {
-            enzyme::recompute(&mut project);
             primer::recompute(&mut project);
         }
         Ok(project)
@@ -86,7 +98,7 @@ pub(crate) async fn do_open_file(
                 row_end: None,
                 cpl: None,
             };
-            let mut return_data = filter_project(&project, &params);
+            let mut return_data = filter_project_without_enzymes(&project, &params);
             return_data["id"] = serde_json::json!(id);
 
             let (projects, active_id) = {
@@ -100,6 +112,9 @@ pub(crate) async fn do_open_file(
                 }
                 if let Err(e) = pm.load(&id, project) {
                     return Ok(serde_json::json!({"error": e}));
+                }
+                if let Some(project) = pm.get_project_mut_by_id(&id) {
+                    project.derived.template_revision = 0;
                 }
                 // A fresh load reflects the file on disk — clear any stale
                 // dirty marker from a previous in-memory incarnation.
@@ -721,23 +736,56 @@ pub(crate) async fn do_transform_sequence<R: Runtime>(
     sequence_mutation_response(pm, agent_tabs, project_id, true).await
 }
 
-/// Refresh only the derived enzyme list. The sequence-edit response omits it,
-/// so the editor asks for the authoritative copy here once it has painted the
-/// edit with its locally adjusted sites.
+/// Refresh only the derived enzyme list, computing it first when an open or
+/// edit invalidated the cache. The editor asks after painting the lightweight
+/// project response.
 pub(crate) async fn do_get_enzymes(
     pm: &Arc<RwLock<ProjectManager>>,
     project_id: &str,
 ) -> Result<serde_json::Value, String> {
-    let pm = pm.read().await;
-    let Some(project) = pm.get_project_by_id(project_id) else {
-        return Ok(serde_json::json!({"error": "Project not found"}));
-    };
-    Ok(serde_json::json!({
-        "projectId": project_id,
-        "revision": pm.revision(project_id),
-        "enzymeCount": project.derived.enzymes.len(),
-        "enzymes": &project.derived.enzymes,
-    }))
+    loop {
+        let (mut snapshot, expected_revision) = {
+            let pm = pm.read().await;
+            let Some(project) = pm.get_project_by_id(project_id) else {
+                return Ok(serde_json::json!({"error": "Project not found"}));
+            };
+            if pm.derived_is_current(project_id) {
+                return Ok(serde_json::json!({
+                    "projectId": project_id,
+                    "revision": pm.revision(project_id),
+                    "enzymeCount": project.derived.enzymes.len(),
+                    "enzymes": &project.derived.enzymes,
+                }));
+            }
+            (
+                ProjectData {
+                    sequence: project.sequence.clone(),
+                    topology: project.topology.clone(),
+                    molecule_type: project.molecule_type.clone(),
+                    methylation_systems: project.methylation_systems.clone(),
+                    methylation_overlap: project.methylation_overlap,
+                    ..Default::default()
+                },
+                pm.revision(project_id),
+            )
+        };
+
+        let computed = tokio::task::spawn_blocking(move || {
+            enzyme::recompute(&mut snapshot);
+            snapshot.derived.enzymes
+        })
+        .await
+        .map_err(|e| format!("task join error: {}", e))?;
+
+        let mut pm = pm.write().await;
+        if pm.revision(project_id) == expected_revision {
+            let template_revision = pm.template_revision(project_id);
+            if let Some(project) = pm.get_project_mut_by_id(project_id) {
+                project.derived.enzymes = computed;
+                project.derived.template_revision = template_revision;
+            }
+        }
+    }
 }
 
 pub(crate) async fn do_activate_project(
@@ -2420,6 +2468,8 @@ mod tests {
             &workspace,
             path.to_string_lossy().into_owned(),
             None,
+            None,
+            None,
         )
         .await
         .unwrap();
@@ -2429,6 +2479,44 @@ mod tests {
         assert!(revision > 0);
         assert_eq!(out["revision"], revision);
         assert_eq!(out["projectId"], id);
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn open_file_defers_enzymes_and_preserves_methylation_settings() {
+        let path = std::env::temp_dir().join(format!(
+            "libregene-open-deferred-enzymes-{}.fasta",
+            std::process::id()
+        ));
+        std::fs::write(&path, ">sequence\nGAATTCGAATTC\n").unwrap();
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        let agent_tabs: AgentTabs = Arc::new(RwLock::new(HashMap::new()));
+        let workspace: crate::mcp::Workspace = Arc::new(RwLock::new(Vec::new()));
+        let out = do_open_file(
+            &pm,
+            &agent_tabs,
+            &workspace,
+            path.to_string_lossy().into_owned(),
+            None,
+            Some(vec!["Dam".to_string(), "dcm".to_string()]),
+            Some(3),
+        )
+        .await
+        .unwrap();
+        assert!(out.get("error").is_none(), "{out}");
+        assert_eq!(out["enzymesStale"], true);
+        assert!(out.get("enzymes").is_none());
+        let id = out["id"].as_str().unwrap();
+        assert!(!pm.read().await.derived_is_current(id));
+
+        let enzymes = do_get_enzymes(&pm, id).await.unwrap();
+        assert!(!enzymes["enzymes"].as_array().unwrap().is_empty());
+        let pm = pm.read().await;
+        let project = pm.get_project_by_id(id).unwrap();
+        assert_eq!(project.methylation_systems, ["dam", "dcm"]);
+        assert_eq!(project.methylation_overlap, 3);
+        assert!(pm.derived_is_current(id));
+        drop(pm);
         std::fs::remove_file(&path).ok();
     }
 

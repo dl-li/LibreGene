@@ -247,11 +247,9 @@ pub(crate) fn filter_project(project: &ProjectData, params: &ProjectParams) -> s
     filter_project_inner(project, params, true)
 }
 
-/// Sequence-edit response: the recomputed enzyme list is the single heaviest
-/// part of the payload (~1.5–4 MB for a typical plasmid) and the editor keeps
-/// its own locally adjusted copy until the follow-up `get_enzymes` refresh
-/// lands, so the response omits it and flags the client instead of blocking
-/// the visual update on the whole list.
+/// Lightweight response without the recomputed enzyme list, the single
+/// heaviest part of the payload (~1.5–4 MB for a typical plasmid and much more
+/// for long templates). The client follows `enzymesStale` with `get_enzymes`.
 pub(crate) fn filter_project_without_enzymes(
     project: &ProjectData,
     params: &ProjectParams,

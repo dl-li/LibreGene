@@ -57,6 +57,8 @@ pub(crate) async fn open_file(
     state: State<'_, AppState>,
     path: String,
     record_index: Option<usize>,
+    methylation_systems: Option<Vec<String>>,
+    methylation_overlap: Option<i64>,
 ) -> Result<serde_json::Value, String> {
     do_open_file(
         &state.pm,
@@ -64,6 +66,8 @@ pub(crate) async fn open_file(
         &state.workspace,
         path,
         record_index,
+        methylation_systems,
+        methylation_overlap,
     )
     .await
 }
