@@ -35,6 +35,8 @@ const NEG_INF: i32 = i32::MIN / 2;
 pub const MIN_IDENTITY: f64 = 0.6;
 /// Minimum base-paired columns for an alignment to be kept.
 pub const MIN_ALIGNED_LEN: usize = 50;
+/// Per-indel-run penalty used only for significance, not reported identity.
+const GAP_RUN_SIGNIFICANCE_COST: usize = 20;
 /// Minimum aligned span for a secondary flank of a split-read alignment.
 #[cfg(feature = "legacy-aligners")]
 const MIN_FLANK_LEN: usize = 20;
@@ -563,10 +565,21 @@ fn build_alignment(
     } else {
         0.0
     };
+    let mut gap_runs = 0usize;
+    let mut in_gap = false;
+    for (&t, &r) in cols.iter().zip(rcols) {
+        let gap = t == b'-' || r == b'-';
+        if gap && !in_gap {
+            gap_runs += 1;
+        }
+        in_gap = gap;
+    }
+    let significance_identity =
+        matched as f64 / (compared + GAP_RUN_SIGNIFICANCE_COST * gap_runs).max(1) as f64;
 
-    if identity < min_identity {
+    if significance_identity < min_identity {
         return Err(AlignReject::LowIdentity {
-            identity,
+            identity: significance_identity,
             span: compared,
         });
     }
@@ -1396,7 +1409,11 @@ pub fn align_read_with_quality(
 /// linear subject cannot offer. The colinear hit chain of the dominant
 /// strand becomes the multi-segment [`Alignment`].
 #[cfg(feature = "legacy-aligners")]
-fn blast_align_read(template: &str, read: &str, circular: bool) -> Result<Alignment, AlignReject> {
+fn blast_align_read(
+    template: &str,
+    read: &str,
+    circular: bool,
+) -> Result<Alignment, AlignReject> {
     let mut aln = blast_align_read_raw(template, read, circular)?;
     left_align_indels(
         &mut aln,

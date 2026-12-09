@@ -18,6 +18,15 @@ const MAX_GAP_CELLS: usize = 16_000_000;
 const NEG_INF: i32 = -1_000_000_000;
 const QUALITY_WINDOW: usize = 20;
 const MIN_CORE_QUALITY: u32 = 20;
+const CONFIDENT_QUERY_COVERAGE: f64 = 0.8;
+
+fn compared_columns(alignment: &Alignment) -> usize {
+    alignment
+        .segments
+        .iter()
+        .map(|segment| segment.chars.bytes().filter(|&base| base != b'-').count())
+        .sum()
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Seed {
@@ -72,7 +81,10 @@ impl SnapGeneAligner {
         }
         let quality = quality.filter(|q| q.len() == read.len());
         let forward = self.align_oriented(&read, "+", quality);
-        let confident = forward.as_ref().is_ok_and(|aln| aln.identity >= 0.9);
+        let confident = forward.as_ref().is_ok_and(|aln| {
+            aln.identity >= 0.9
+                && compared_columns(aln) as f64 / read.len() as f64 >= CONFIDENT_QUERY_COVERAGE
+        });
         let reverse = if confident {
             None
         } else {
@@ -84,13 +96,7 @@ impl SnapGeneAligner {
         };
         let mut alignment = match (forward, reverse) {
             (Ok(f), Some(Ok(r))) => {
-                let quality = |a: &Alignment| {
-                    a.identity
-                        * a.segments
-                            .iter()
-                            .map(|s| s.end - s.start + 1)
-                            .sum::<usize>() as f64
-                };
+                let quality = |a: &Alignment| a.identity * compared_columns(a) as f64;
                 if quality(&r) > quality(&f) {
                     r
                 } else {
@@ -270,7 +276,7 @@ fn find_seeds(
     let mut seeds = Vec::new();
     let copies = if circular { 2 } else { 1 };
     let step = (k / 2).max(1);
-    'query: for (r_pos, code) in codes.into_iter().enumerate().step_by(step) {
+    'read: for (r_pos, code) in codes.into_iter().enumerate().step_by(step) {
         if r_pos < trusted.0 || r_pos + k > trusted.1 {
             continue;
         }
@@ -296,7 +302,7 @@ fn find_seeds(
                     r_end: r_pos + k - 1,
                 });
                 if seeds.len() >= MAX_SEEDS {
-                    break 'query;
+                    break 'read;
                 }
             }
         }
@@ -395,7 +401,7 @@ impl MaxTree {
         }
     }
 
-    fn query(&self, count: usize) -> Option<ChainNode> {
+    fn read(&self, count: usize) -> Option<ChainNode> {
         let mut best = None;
         let mut i = count;
         while i > 0 {
@@ -445,7 +451,7 @@ fn chain_seeds(mut seeds: Vec<Seed>) -> Option<(i32, Vec<Seed>)> {
         }
         for i in start..end {
             let allowed = coordinates.partition_point(|&p| p < seeds[i].t_start);
-            let predecessor = tree.query(allowed);
+            let predecessor = tree.read(allowed);
             dp[i] =
                 seeds[i].len() as i32 + predecessor.map_or(0, |node| node.score - CHAIN_BREAK_COST);
             previous[i] = predecessor.map(|node| node.index);
@@ -709,7 +715,8 @@ fn extend_end(template: &[u8], read: &[u8], left: bool) -> Option<EndExtension> 
 }
 
 fn refine_gap(template: &[u8], read: &[u8]) -> (Vec<u8>, Vec<u8>, i32) {
-    if template.len() == read.len() && template.iter().zip(read).all(|(&t, &r)| exact_base(t, r)) {
+    if template.len() == read.len() && template.iter().zip(read).all(|(&t, &r)| exact_base(t, r))
+    {
         return (
             template.to_vec(),
             read.to_vec(),
@@ -979,5 +986,26 @@ mod tests {
             Ok(_) => panic!("short base-paired alignment was accepted"),
         };
         assert_eq!(error, AlignReject::TooShort { span: 40 });
+    }
+
+    #[test]
+    fn fragmented_matches_fail_significance_despite_gap_excluded_identity() {
+        let t_aln = "ACGT".repeat(19) + "ACG";
+        let r_aln = "ACG-".repeat(19) + "ACG";
+        let read = "ACG".repeat(20);
+        let sw = SwResult {
+            score: 60,
+            t_aln: t_aln.into_bytes(),
+            r_aln: r_aln.into_bytes(),
+            t_start: 0,
+            t_end: 79,
+            r_start: 0,
+            r_end: 59,
+        };
+        let error = match build_alignment(&sw, read, "+", 60, 80, 0.6, 50) {
+            Err(error) => error,
+            Ok(_) => panic!("fragmented alignment was accepted"),
+        };
+        assert!(matches!(error, AlignReject::LowIdentity { .. }));
     }
 }
