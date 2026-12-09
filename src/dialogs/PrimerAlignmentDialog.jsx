@@ -89,6 +89,27 @@ function reverseComplement(seq) {
     .join('');
 }
 
+export function hasReversePrimerSuffix(name) {
+  return /(?:^|[-_\s])(?:r|rev|rvs|reverse)$/i.test(name.trim());
+}
+
+export function shouldAutoReverseComplement({
+  enabled,
+  isNewPrimer,
+  name,
+  site,
+  alreadyTriggered,
+}) {
+  return (
+    enabled &&
+    !alreadyTriggered &&
+    isNewPrimer &&
+    hasReversePrimerSuffix(name) &&
+    site?.strand === 1 &&
+    site?.perfectMatch === true
+  );
+}
+
 export function beginPrimerPreviewUpdate(previous) {
   return { data: previous?.data ?? null, loading: true, error: null };
 }
@@ -265,6 +286,7 @@ export default function PrimerAlignmentDialog({
   primerTmMode = 'annealCore',
   onPrimerTmModeChange,
   projectId,
+  autoDetectReversePrimerName = true,
 }) {
   const { t, locale } = useTranslation();
   const labelCls = `${locale === 'zh' ? 'w-10' : 'w-[76px]'} ${LABEL_CLS}`;
@@ -276,6 +298,12 @@ export default function PrimerAlignmentDialog({
   const [confirmClose, setConfirmClose] = useState(false);
   const [primerType, setPrimerType] = useState('fwd');
   const sequenceInputRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const editSeqRef = useRef(editSeq);
+  const editNameRef = useRef(editName);
+  const autoReverseTriggeredRef = useRef(false);
+  editSeqRef.current = editSeq;
+  editNameRef.current = editName;
 
   const isNewPrimer = !primer && newPrimerSeq !== undefined;
 
@@ -284,6 +312,7 @@ export default function PrimerAlignmentDialog({
     if (!open) return;
     setNameCopyVisible(false);
     if (isNewPrimer) {
+      autoReverseTriggeredRef.current = false;
       setEditSeq(newPrimerSeq || '');
       setEditName('New Primer');
       setPrimerType('fwd');
@@ -359,6 +388,7 @@ export default function PrimerAlignmentDialog({
   const autoPreviewKey = useRef(0); // tracks latest request to avoid stale results
   useEffect(() => {
     if (!open) return;
+    const key = ++autoPreviewKey.current;
     if (shortcuts.hasSyntax || shortcuts.loading || isInvalid) {
       setPreview(null);
       return;
@@ -367,7 +397,6 @@ export default function PrimerAlignmentDialog({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const stripped = stripIUPAC(editSeq);
     if (!isNewPrimer && stripped === primer?.primerSeq) {
-      autoPreviewKey.current += 1;
       setPreview(null);
       return;
     }
@@ -376,7 +405,6 @@ export default function PrimerAlignmentDialog({
       return;
     }
 
-    const key = ++autoPreviewKey.current;
     debounceRef.current = setTimeout(async () => {
       setPreview(beginPrimerPreviewUpdate);
       try {
@@ -392,6 +420,21 @@ export default function PrimerAlignmentDialog({
             );
         if (key === autoPreviewKey.current) {
           setPreview({ data: result, loading: false, error: null });
+          if (
+            editSeqRef.current === editSeq &&
+            editNameRef.current === editName &&
+            shouldAutoReverseComplement({
+              enabled: autoDetectReversePrimerName,
+              isNewPrimer,
+              name: editName,
+              site: result.current,
+              alreadyTriggered: autoReverseTriggeredRef.current,
+            })
+          ) {
+            autoReverseTriggeredRef.current = true;
+            setEditSeq(reverseComplement(editSeq));
+            setPrimerType('rev');
+          }
         }
       } catch (e) {
         if (key === autoPreviewKey.current) {
@@ -415,6 +458,7 @@ export default function PrimerAlignmentDialog({
     shortcuts.hasSyntax,
     shortcuts.loading,
     isInvalid,
+    autoDetectReversePrimerName,
   ]);
 
   const handleApply = useCallback(async () => {
@@ -502,7 +546,12 @@ export default function PrimerAlignmentDialog({
         onOpenAutoFocus={(e) => {
           if (isNewPrimer) {
             e.preventDefault();
-            sequenceInputRef.current?.focus();
+            if (newPrimerSeq) {
+              nameInputRef.current?.focus();
+              nameInputRef.current?.select();
+            } else {
+              sequenceInputRef.current?.focus();
+            }
           }
         }}
         onEscapeKeyDown={(e) => {
@@ -535,6 +584,7 @@ export default function PrimerAlignmentDialog({
               onMouseLeave={() => setNameCopyVisible(false)}
             >
               <input
+                ref={nameInputRef}
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
                 onKeyDown={(e) => {

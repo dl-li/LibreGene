@@ -2249,6 +2249,38 @@ mod tests {
     }
 
     #[test]
+    fn primer_alignment_reports_only_full_length_exact_matches() {
+        let template = "GGATCCGATGCTAGCTAACCGGTATCGATGCCATGCACTAGCTAGCGTACGATCG";
+        let forward = template[6..30].to_string();
+        let mut mismatch = forward.clone().into_bytes();
+        mismatch[12] = if mismatch[12] == b'A' { b'C' } else { b'A' };
+        let mismatch = String::from_utf8(mismatch).unwrap();
+        let reverse = libregene_core::utils::reverse_complement(&forward);
+
+        for (primer, expected) in [
+            (forward.clone(), true),
+            (format!("GTCACT{forward}"), false),
+            (mismatch, false),
+            (reverse, true),
+        ] {
+            let res = compute_primer_alignment_sync(
+                template,
+                false,
+                "match-classification-primer",
+                &primer,
+                None,
+                &Default::default(),
+            )
+            .unwrap_or_else(|error| panic!("{primer}: {error}"));
+            assert_eq!(
+                res["current"]["perfectMatch"],
+                serde_json::json!(expected),
+                "{primer}"
+            );
+        }
+    }
+
+    #[test]
     fn primer_alignment_gap_disables_alignment_tm_mode() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -2274,6 +2306,7 @@ mod tests {
 
         assert_eq!(cur["alignmentTmAvailable"], serde_json::json!(false));
         assert_eq!(cur["alignmentHasGaps"], serde_json::json!(true));
+        assert_eq!(cur["perfectMatch"], serde_json::json!(false));
         assert_eq!(
             cur["tmOptions"]["alignment"],
             cur["tmOptions"]["annealCore"]

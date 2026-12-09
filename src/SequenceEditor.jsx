@@ -228,6 +228,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   onAddAllPrimersToMyPrimers,
   autoAddPrimers = false,
   onToggleAutoAddPrimers,
+  autoDetectReversePrimerName = true,
   myEnzymes = [],
   moleculeType = 'dna',
   // Per-molecule-type case display preference: { dna, rna, protein } each
@@ -3263,6 +3264,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           primerTmMode={primerTmMode}
           onPrimerTmModeChange={onPrimerTmModeChange}
           projectId={projectId}
+          autoDetectReversePrimerName={autoDetectReversePrimerName}
           designDialog={designDialog}
           setDesignDialog={setDesignDialog}
           topology={topology}

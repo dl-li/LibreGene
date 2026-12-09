@@ -44,6 +44,7 @@ export interface PrimerBindingSite {
   tmScope?: 'fullDuplex' | 'matchedCore';
   alignmentTmAvailable?: boolean;
   alignmentHasGaps?: boolean;
+  perfectMatch?: boolean;
   tmOptions?: {
     alignment: number;
     annealCore: number;

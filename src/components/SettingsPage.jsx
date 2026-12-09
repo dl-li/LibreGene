@@ -185,6 +185,8 @@ export default function SettingsPage({
   setTmParams,
   primerTmMode = 'annealCore',
   onPrimerTmModeChange,
+  autoDetectReversePrimerName = true,
+  onToggleAutoDetectReversePrimerName,
   caseDisplay = { dna: 'asis', rna: 'asis', protein: 'upper' },
   onCaseDisplayChange,
   highContrastTextColors = false,
@@ -598,6 +600,15 @@ export default function SettingsPage({
 
             {activeSection.id === 'primers' && (
               <div className="divide-y divide-border/60">
+                <SettingRow
+                  label="Auto-detect reverse primer names"
+                  hint="For a new primer ending in -R, -Rev, -Rvs or -Reverse, reverse-complement a perfectly matched forward sequence once per window"
+                >
+                  <Checkbox
+                    checked={autoDetectReversePrimerName}
+                    onCheckedChange={onToggleAutoDetectReversePrimerName}
+                  />
+                </SettingRow>
                 <SettingRow
                   label="Seed region length"
                   hint="3′ seed used when checking primer binding"

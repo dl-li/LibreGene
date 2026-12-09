@@ -100,6 +100,7 @@ function ProjectWorkspace({
   onMyEnzymesChange,
   autoAddPrimers = false,
   onToggleAutoAddPrimers,
+  autoDetectReversePrimerName = true,
   // True while an MCP agent holds this project's edit lock: dirty-producing
   // edits are refused; viewing/scrolling/selection stay live.
   agentLocked = false,
@@ -1311,6 +1312,7 @@ function ProjectWorkspace({
               onAddAllPrimersToMyPrimers={handleAddAllPrimersToMyPrimers}
               autoAddPrimers={autoAddPrimers}
               onToggleAutoAddPrimers={onToggleAutoAddPrimers}
+              autoDetectReversePrimerName={autoDetectReversePrimerName}
               myEnzymes={myEnzymes}
               topology={topologyLive}
               onToggleTopology={handleToggleTopology}

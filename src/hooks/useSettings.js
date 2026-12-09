@@ -106,6 +106,9 @@ export default function useSettings() {
       return false;
     }
   });
+  const [autoDetectReversePrimerName, setAutoDetectReversePrimerName] = useState(() =>
+    readStoredBool('autoDetectReversePrimerName', true),
+  );
   const handleTogglePlugin = useCallback((pluginId) => {
     setDisabledPlugins((prev) => {
       const next = prev.includes(pluginId)
@@ -425,6 +428,20 @@ export default function useSettings() {
     [],
   );
 
+  const onToggleAutoDetectReversePrimerName = useCallback(
+    () =>
+      setAutoDetectReversePrimerName((v) => {
+        const next = !v;
+        try {
+          localStorage.setItem('autoDetectReversePrimerName', JSON.stringify(next));
+        } catch {
+          // storage may be unavailable; toggle still applies in-memory
+        }
+        return next;
+      }),
+    [],
+  );
+
   const onEnzymeFilterChange = useCallback((next) => {
     if (!ENZYME_FILTER_VALUES.has(next)) return;
     setEnzymeFilter(next);
@@ -504,6 +521,8 @@ export default function useSettings() {
     handleTogglePlugin,
     autoAddPrimers,
     onToggleAutoAddPrimers,
+    autoDetectReversePrimerName,
+    onToggleAutoDetectReversePrimerName,
     showFeatures,
     onToggleFeatures,
     alwaysExpandFeatures,

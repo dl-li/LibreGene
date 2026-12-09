@@ -38,6 +38,7 @@ export default function EditorDialogs({
   primerTmMode,
   onPrimerTmModeChange,
   projectId,
+  autoDetectReversePrimerName,
   designDialog,
   setDesignDialog,
   topology,
@@ -96,6 +97,7 @@ export default function EditorDialogs({
         primerTmMode={primerTmMode}
         onPrimerTmModeChange={onPrimerTmModeChange}
         projectId={projectId}
+        autoDetectReversePrimerName={autoDetectReversePrimerName}
       />
       <PrimerDesignDialog
         projectId={projectId}

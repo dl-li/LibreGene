@@ -448,11 +448,17 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
                     .ops
                     .iter()
                     .any(|pair| pair.primer_pos.is_none() || pair.template_pos.is_none());
+                let perfect_match = result.primer_start == 0
+                    && result.primer_end == plen
+                    && result.ops.iter().all(|pair| {
+                        matches!(pair.op, libregene_core::primer::alignment::Op::Match)
+                    });
                 results.push(serde_json::json!({
                     "tm": alignment_tm,
                     "tmScope": sw_tm.scope,
                     "alignmentTmAvailable": alignment_tm_available,
                     "alignmentHasGaps": alignment_has_gaps,
+                    "perfectMatch": perfect_match,
                     "tmOptions": tm_options_json(alignment_tm, core_tm, full_primer_tm),
                     "strand": -1,
                     "start": (result.template_start + win_start) as i64,
@@ -502,11 +508,17 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
                     .ops
                     .iter()
                     .any(|pair| pair.primer_pos.is_none() || pair.template_pos.is_none());
+                let perfect_match = result.primer_start == 0
+                    && result.primer_end == plen
+                    && result.ops.iter().all(|pair| {
+                        matches!(pair.op, libregene_core::primer::alignment::Op::Match)
+                    });
                 results.push(serde_json::json!({
                     "tm": alignment_tm,
                     "tmScope": sw_tm.scope,
                     "alignmentTmAvailable": alignment_tm_available,
                     "alignmentHasGaps": alignment_has_gaps,
+                    "perfectMatch": perfect_match,
                     "tmOptions": tm_options_json(alignment_tm, core_tm, full_primer_tm),
                     "strand": 1,
                     "start": (result.template_start + win_start) as i64,
@@ -554,6 +566,7 @@ fn fallback_site_json(
         "tmScope": "matchedCore",
         "alignmentTmAvailable": false,
         "alignmentHasGaps": false,
+        "perfectMatch": false,
         "tmOptions": tm_options_json(core_tm, core_tm, full_primer_tm),
         "strand": if c.is_rev { -1 } else { 1 },
         "start": start,

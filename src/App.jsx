@@ -66,6 +66,8 @@ export default function App() {
     handleTogglePlugin,
     autoAddPrimers,
     onToggleAutoAddPrimers,
+    autoDetectReversePrimerName,
+    onToggleAutoDetectReversePrimerName,
     showFeatures,
     onToggleFeatures,
     alwaysExpandFeatures,
@@ -740,6 +742,7 @@ export default function App() {
       onMyEnzymesChange: setMyEnzymes,
       autoAddPrimers,
       onToggleAutoAddPrimers,
+      autoDetectReversePrimerName,
       onOpenSnapshot: handleOpenSnapshot,
     }),
     [
@@ -791,6 +794,7 @@ export default function App() {
       myEnzymes,
       autoAddPrimers,
       onToggleAutoAddPrimers,
+      autoDetectReversePrimerName,
       handleOpenSnapshot,
     ],
   );
@@ -981,6 +985,8 @@ export default function App() {
           setTmParams={setTmParams}
           primerTmMode={primerTmMode}
           onPrimerTmModeChange={onPrimerTmModeChange}
+          autoDetectReversePrimerName={autoDetectReversePrimerName}
+          onToggleAutoDetectReversePrimerName={onToggleAutoDetectReversePrimerName}
           caseDisplay={caseDisplay}
           onCaseDisplayChange={onCaseDisplayChange}
           highContrastTextColors={highContrastTextColors}

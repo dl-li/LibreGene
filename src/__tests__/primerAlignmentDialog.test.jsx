@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   AlignmentView,
   beginPrimerPreviewUpdate,
+  hasReversePrimerSuffix,
   OtherBindingSites,
+  shouldAutoReverseComplement,
 } from '../dialogs/PrimerAlignmentDialog';
 
 const alignment = [
@@ -18,6 +20,43 @@ const sites = [
   { start: 4, end: 10, strand: 1, alignment },
   { start: 19, end: 25, strand: -1, alignment: alignment.replaceAll('ACGTTT', 'GGGCCC') },
 ];
+
+describe('reverse primer name detection', () => {
+  it.each(['Primer-R', 'Primer-r', 'Primer-Rev', 'Primer_RVS', 'Primer Reverse', 'R'])(
+    'recognizes the reverse suffix in %s',
+    (name) => {
+      expect(hasReversePrimerSuffix(name)).toBe(true);
+    },
+  );
+
+  it.each(['New Primer', 'TIGR', 'Primer-R-extra', 'Primer-Forward'])(
+    'does not treat %s as a reverse suffix',
+    (name) => {
+      expect(hasReversePrimerSuffix(name)).toBe(false);
+    },
+  );
+
+  it('only converts a new, perfectly matched forward primer once', () => {
+    const input = {
+      enabled: true,
+      isNewPrimer: true,
+      name: 'Insert-R',
+      site: { strand: 1, perfectMatch: true },
+      alreadyTriggered: false,
+    };
+    expect(shouldAutoReverseComplement(input)).toBe(true);
+    expect(shouldAutoReverseComplement({ ...input, enabled: false })).toBe(false);
+    expect(shouldAutoReverseComplement({ ...input, isNewPrimer: false })).toBe(false);
+    expect(shouldAutoReverseComplement({ ...input, name: 'Insert-F' })).toBe(false);
+    expect(
+      shouldAutoReverseComplement({ ...input, site: { strand: -1, perfectMatch: true } }),
+    ).toBe(false);
+    expect(
+      shouldAutoReverseComplement({ ...input, site: { strand: 1, perfectMatch: false } }),
+    ).toBe(false);
+    expect(shouldAutoReverseComplement({ ...input, alreadyTriggered: true })).toBe(false);
+  });
+});
 
 describe('PrimerAlignmentDialog preview updates', () => {
   it('keeps the current alignment mounted while the next alignment loads', () => {

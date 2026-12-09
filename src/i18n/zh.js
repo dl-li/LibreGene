@@ -159,6 +159,9 @@ export const zh = {
   'Methylation blocking': '甲基化阻断',
   'Sites overlapping these methylation systems are marked as blocked':
     '与这些甲基化系统重叠的位点将标记为受阻',
+  'Auto-detect reverse primer names': '自动检测反向引物名称',
+  'For a new primer ending in -R, -Rev, -Rvs or -Reverse, reverse-complement a perfectly matched forward sequence once per window':
+    '新建引物名称以 -R、-Rev、-Rvs 或 -Reverse 结尾时，若序列与模板正向完全匹配，则每个窗口自动反向互补一次',
   'Primer Tm algorithm': '引物 Tm 计算算法',
   'Primer Tm display': '引物 Tm 显示方式',
   'Algorithm summary': '算法总结',
