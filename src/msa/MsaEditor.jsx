@@ -328,6 +328,7 @@ export default function MsaEditor({
   onOpenSequences,
   hidden = false,
 }) {
+  const { t } = useTranslation();
   const containerRef = useRef(null);
   const scrollRef = useRef(null);
   const [width, setWidth] = useState(1000);
@@ -495,7 +496,7 @@ export default function MsaEditor({
               sequence={consensus.sequence}
               startCol={visibleStartCol}
               endCol={visibleEndCol}
-              label="Consensus"
+              label={t('Consensus')}
               rowIndex={-1}
               styleFor={consensusStyle}
               stickyLabel

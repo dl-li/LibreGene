@@ -57,11 +57,7 @@ export default function ResetOriginDialog({ open, onOpenChange, sequenceLength, 
               <T>{'Reset Origin'}</T>
             </DialogTitle>
             <DialogDescription>
-              <T>
-                {
-                  'Choose the current base that will become position 1. Feature coordinates will be adjusted automatically.'
-                }
-              </T>
+              <T>{'Feature coordinates will be adjusted automatically.'}</T>
             </DialogDescription>
           </DialogHeader>
           <div className="my-5">

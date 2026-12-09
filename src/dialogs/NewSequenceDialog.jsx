@@ -281,15 +281,13 @@ export default function NewSequenceDialog({ open, onOpenChange, onConfirm, onCre
           <DialogTitle>
             <T>{'New File'}</T>
           </DialogTitle>
-          <DialogDescription>
-            {isMsa ? (
+          {isMsa && (
+            <DialogDescription>
               <T>
                 {'Start with one sequence. Annotations are not imported; add other sequences next.'}
               </T>
-            ) : (
-              <T>{'Create a sequence project or start a multiple sequence alignment.'}</T>
-            )}
-          </DialogDescription>
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         <div>

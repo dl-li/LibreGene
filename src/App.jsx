@@ -923,7 +923,7 @@ export default function App() {
                     className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
                     <Bot className="size-3.5" />
-                    {t('Connect an LLM agent via MCP')}
+                    {t('Connect an AI agent via MCP')}
                   </button>
                   <div className="flex items-center gap-4">
                     <button

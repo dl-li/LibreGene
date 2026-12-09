@@ -73,9 +73,7 @@ export default function SessionEditLogDialog({
             <History className="size-4" /> <T>{'Session Edit Log'}</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              {'Changes from this session. Saved entries stay visible but cannot be rolled back.'}
-            </T>
+            <T>{'Saved entries stay visible but cannot be rolled back.'}</T>
           </DialogDescription>
         </DialogHeader>
 

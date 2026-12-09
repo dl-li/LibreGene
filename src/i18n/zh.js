@@ -44,15 +44,15 @@ export const zh = {
   'Plasmid Editor': '质粒编辑器',
   'Open a sequence file to start viewing and editing your plasmid.':
     '打开序列文件，开始查看和编辑质粒。',
-  'Connect an LLM agent via MCP': '通过 MCP 连接 LLM Agent',
+  'Connect an AI agent via MCP': '通过 MCP 连接 AI Agent',
   Language: '语言',
   Appearance: '外观',
   'Follow system': '跟随系统',
   Light: '浅色',
   Dark: '深色',
-  'Choose light, dark, or system-matched colors': '选择浅色、深色或跟随系统配色',
   'Switch language': '切换语言',
   'New MSA from Sequence': '从序列新建 MSA',
+  'Multiple Sequence Alignment': '多序列比对',
   'Copy (+) Strand': '复制（+）链',
   'Copy (−) Strand': '复制（−）链',
   'Copy Translation': '复制翻译序列',
@@ -64,8 +64,7 @@ export const zh = {
   'Reset Origin…': '重设原点…',
   'Reset Origin': '重设原点',
   'Swap +/− Strands': '交换 +/− 链',
-  'Choose the current base that will become position 1. Feature coordinates will be adjusted automatically.':
-    '选择将成为第 1 位的当前碱基，特征坐标会自动调整。',
+  'Feature coordinates will be adjusted automatically.': '特征坐标会自动调整。',
   'New origin (current position)': '新原点（当前位置）',
   'Enter an integer from 1 to {length}': '请输入 1 到 {length} 之间的整数',
   'The origin is already at position 1': '原点已经位于第 1 位',
@@ -162,8 +161,6 @@ export const zh = {
   'Primer Tm algorithm': '引物 Tm 计算算法',
   'Primer Tm display': '引物 Tm 显示方式',
   'Algorithm summary': '算法总结',
-  'Choose the thermodynamic model used for primer Tm calculations':
-    '选择用于引物 Tm 计算的热力学模型',
   'Nearest-neighbor model (SantaLucia 2004)': '最近邻热力学模型（SantaLucia 2004）',
   'Perfect-match core + dangling ends (SnapGene-like)': '完全匹配核心＋悬空末端模型（类 SnapGene）',
   'SantaLucia 2004 thermodynamics with configurable salt conditions':
@@ -232,8 +229,8 @@ export const zh = {
   'Other notes': '其他注释',
   'No other notes': '无其他注释',
   'MCP Server': 'MCP 服务器',
-  'Let an LLM agent read and edit LibreGene projects via the Model Context Protocol.':
-    '让 LLM Agent 通过 Model Context Protocol 读取和编辑 LibreGene 项目。',
+  'Let an AI agent read and edit LibreGene projects via the Model Context Protocol.':
+    '让 AI Agent 通过 Model Context Protocol 读取和编辑 LibreGene 项目。',
   'Enable MCP server': '启用 MCP 服务器',
   'Available only on this computer (127.0.0.1).': '仅限本机访问（127.0.0.1）。',
   Port: '端口',
@@ -296,8 +293,7 @@ export const zh = {
   "Annotations won't be pasted (sequence modified)": '序列已修改，不粘贴注释',
   'Reverse Complement': '反向互补',
   'Session Edit Log': '本次编辑记录',
-  'Changes from this session. Saved entries stay visible but cannot be rolled back.':
-    '记录本次会话的更改；已保存条目仅可查看，不能回退。',
+  'Saved entries stay visible but cannot be rolled back.': '已保存条目仅可查看，不能回退。',
   Saved: '已保存',
   'Restore the state before this change? This also rolls back': '恢复到此更改前的状态？同时回退',
   newer: '条较新更改',
@@ -322,8 +318,10 @@ export const zh = {
     '排除任一序列含 gap 的列；蛋白质相似度按 BLOSUM62 正得分计算。',
   Similarity: '相似度',
   Conservation: '保守性',
+  Consensus: '共识序列',
   Statistics: '统计',
   Protein: '蛋白质',
+  Peptide: '多肽',
   'Residue colors': '残基着色',
   'Black residues': '黑色残基',
   'vs Consensus': '对比共识序列',
@@ -399,7 +397,7 @@ export const zh = {
   'Some Files Failed to Open': '部分文件打开失败',
   'Failed to Open File': '文件打开失败',
   'Remove from recent': '从最近打开中移除',
-  'MCP Server (LLM agent)': 'MCP 服务器（LLM Agent）',
+  'MCP Server (AI agent)': 'MCP 服务器（AI Agent）',
   'Manage plugins': '管理插件',
   'Default app': '默认应用',
   'Settings and data exported to:\n{path}': '设置和数据已导出到：\n{path}',
@@ -446,10 +444,6 @@ export const zh = {
     '每次请求都需要；重新生成后旧令牌立即失效。',
   'Token verification is off; the Host check remains enabled.':
     '令牌验证已关闭，仍保留 Host 检查。',
-  'Copy the JSON configuration below, or send the prompt to your agent to configure the connection.':
-    '复制下方 JSON 配置，或将提示词发给 Agent 以配置连接。',
-  'Enable the server above, then copy the JSON configuration or prompt below.':
-    '先启用上方服务器，再复制下方 JSON 配置或提示词。',
   'JSON configuration': 'JSON 配置',
   'Agent setup prompt': 'Agent 配置提示词',
   'My Enzymes (': '我的酶（',
@@ -466,8 +460,6 @@ export const zh = {
   project: '项目',
   'Start with one sequence. Annotations are not imported; add other sequences next.':
     '从一条序列开始；不导入注释，之后可添加其他序列。',
-  'Create a sequence project or start a multiple sequence alignment.':
-    '创建序列项目或开始多序列比对。',
   'Untitled MSA': '未命名 MSA',
   Untitled: '未命名',
   'Sequence or FASTA': '序列或 FASTA',
@@ -506,6 +498,8 @@ export const zh = {
   'No changes match this filter.': '没有符合此筛选条件的更改。',
   'No edits in this session.': '本次会话没有编辑。',
   User: '用户',
+  Agent: 'AI Agent',
+  REF: '参考',
   'Unlock the project to roll back changes': '解锁项目后可回退更改',
   'Rolling back…': '回退中…',
   'Roll back': '回退',
@@ -639,6 +633,9 @@ export const zh = {
   'Seed region length': '种子区长度',
   '3′ seed used when checking primer binding': '检查引物结合时使用的 3′ 种子区',
   Algorithm: '算法',
+  'Seed-and-Extend': '种子延伸',
+  'Fast seed chaining with local Smith-Waterman refinement for large indels and circular reads':
+    '快速种子链结合局部 Smith-Waterman 精修，支持大片段插入缺失和环状 read',
   'BLAST supports split and multi-hit reads; Smith-Waterman returns one local alignment':
     'BLAST 支持分段和多命中 read；Smith-Waterman 返回一个局部比对',
   'Default app for sequence files': '序列文件的默认应用',
@@ -817,7 +814,6 @@ export const zh = {
   '{label}: {value}': '{label}：{value}',
   'Show {name}': '显示{name}',
   'Type IIS': 'IIS 型',
-  'Choose the interface language': '选择界面语言',
   'Language, file associations and settings backup': '语言、文件关联与设置备份',
   'Language, appearance, file associations and settings backup': '语言、外观、文件关联与设置备份',
   Updates: '更新',
@@ -837,7 +833,6 @@ export const zh = {
   'Unsaved changes': '未保存的更改',
   'Updates require the desktop app': '更新功能需要在桌面应用中使用',
   'Sequence shortcut input': '序列快捷输入',
-  '3 code types': '3 种代号',
   'A number + N sets the random-base length.': '数字 + N 指定随机碱基的数量。',
   'Case-insensitive enzyme name → recognition sequence.': '酶名不区分大小写 → 识别序列。',
   'Random synonymous codons; * → stop codon.': '随机同义密码子；* → 终止密码子。',

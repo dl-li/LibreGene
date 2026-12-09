@@ -145,13 +145,8 @@ export function SequenceShortcutHint({ align = 'end' }) {
           sideOffset={6}
           className="w-[340px] max-w-[calc(100vw-2rem)] p-3 text-left text-pretty"
         >
-          <div className="mb-2.5 flex items-center justify-between gap-3">
-            <span className="font-sans text-xs font-semibold">
-              <T>{'Sequence shortcut input'}</T>
-            </span>
-            <span className="text-[10px] uppercase tracking-wider opacity-60">
-              <T>{'3 code types'}</T>
-            </span>
+          <div className="mb-2.5 font-sans text-xs font-semibold">
+            <T>{'Sequence shortcut input'}</T>
           </div>
 
           <div className="space-y-1.5">

@@ -36,6 +36,18 @@ describe('i18n', () => {
     expect(renderWithStoredLanguage('en')).toBe('Open File');
   });
 
+  it('uses AI agent terminology and localizes audited UI labels', () => {
+    expect(translate('en', 'Connect an AI agent via MCP')).toBe('Connect an AI agent via MCP');
+    expect(translate('zh', 'Connect an AI agent via MCP')).toBe('通过 MCP 连接 AI Agent');
+    expect(translate('zh', 'MCP Server (AI agent)')).toBe('MCP 服务器（AI Agent）');
+    expect(translate('zh', 'Multiple Sequence Alignment')).toBe('多序列比对');
+    expect(translate('zh', 'Peptide')).toBe('多肽');
+    expect(translate('zh', 'Agent')).toBe('AI Agent');
+    expect(translate('zh', 'Consensus')).toBe('共识序列');
+    expect(translate('zh', 'REF')).toBe('参考');
+    expect(translate('zh', 'Seed-and-Extend')).toBe('种子延伸');
+  });
+
   it('interpolates localized values', () => {
     expect(translate('zh', 'Add {count} feature(s)', { count: 3 })).toBe('添加 3 个特征');
     expect(translate('en', 'Add {count} feature(s)', { count: 3 })).toBe('Add 3 feature(s)');

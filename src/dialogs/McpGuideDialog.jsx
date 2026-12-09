@@ -135,7 +135,7 @@ export default function McpGuideDialog({ open, onOpenChange, mcpConfig, onMcpCon
           </DialogTitle>
           <DialogDescription>
             <T>
-              {'Let an LLM agent read and edit LibreGene projects via the Model Context Protocol.'}
+              {'Let an AI agent read and edit LibreGene projects via the Model Context Protocol.'}
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -239,19 +239,6 @@ export default function McpGuideDialog({ open, onOpenChange, mcpConfig, onMcpCon
             </button>
             {guideOpen && (
               <div className="space-y-3 mt-3">
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {enabled ? (
-                    <T>
-                      {
-                        'Copy the JSON configuration below, or send the prompt to your agent to configure the connection.'
-                      }
-                    </T>
-                  ) : (
-                    <T>
-                      {'Enable the server above, then copy the JSON configuration or prompt below.'}
-                    </T>
-                  )}
-                </p>
                 <Snippet
                   label={t('JSON configuration')}
                   text={mcpServerConfig(port, token, requireAuth)}

@@ -1,4 +1,4 @@
-//! Text digest renderers — compact, LLM-friendly project summaries for the MCP server.
+//! Text digest renderers — compact, AI-agent-friendly project summaries for the MCP server.
 //!
 //! The digest is a user/agent-facing layer: every RENDERED coordinate is
 //! **1-based inclusive** (GenBank convention), while all INPUTS (the project
@@ -10,7 +10,7 @@
 //! C) prints as `N^N+1` — between the 1-based bases N=C and N+1. Circular
 //! sequences allow `start > end` to wrap the origin.
 
-/// Cap for `read_sequence` windows — protects LLM context from accidental dumps.
+/// Cap for `read_sequence` windows — protects AI agent context from accidental dumps.
 pub const MAX_READ_BASES: usize = 10_000;
 
 /// Column-view line width (bp per template/query row) and per-alignment cap:

@@ -379,7 +379,7 @@ export default function SettingsPage({
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
             {activeSection.id === 'general' && (
               <div className="divide-y divide-border/60">
-                <SettingRow label="Language" hint="Choose the interface language">
+                <SettingRow label="Language">
                   <Select value={locale} onValueChange={setLocale}>
                     <SelectTrigger
                       className="h-8 w-32 px-2 py-0 text-sm"
@@ -393,7 +393,7 @@ export default function SettingsPage({
                     </SelectContent>
                   </Select>
                 </SettingRow>
-                <SettingRow label="Appearance" hint="Choose light, dark, or system-matched colors">
+                <SettingRow label="Appearance">
                   <Select value={colorTheme} onValueChange={onColorThemeChange}>
                     <SelectTrigger
                       className="h-8 w-36 px-2 py-0 text-sm"
@@ -614,7 +614,6 @@ export default function SettingsPage({
                 </SettingRow>
                 <SettingRow
                   label="Primer Tm algorithm"
-                  hint="Choose the thermodynamic model used for primer Tm calculations"
                   labelAccessory={<TmAlgorithmSummaryTooltip />}
                 >
                   <Select

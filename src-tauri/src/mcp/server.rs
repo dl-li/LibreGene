@@ -336,7 +336,7 @@ pub(crate) async fn serve_mcp<R: Runtime>(
     let expected_host = format!("127.0.0.1:{}", port);
 
     // Session durability: rmcp's default SessionConfig.keep_alive closes a
-    // session after 5 minutes of inactivity. An LLM agent can pause longer
+    // session after 5 minutes of inactivity. An AI agent can pause longer
     // than that between tool calls (the 2026-08 MCP test lost sessions this
     // way through a 4 s keep-alive local proxy). Sessions are keyed in
     // memory, not bound to a TCP connection — a dropped connection does not

@@ -22,7 +22,7 @@ export default function DotplotDialog({ open, onOpenChange, sequence, fileName }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[85vh] flex-col overflow-hidden px-8 sm:max-w-4xl">
         <DialogHeader className="shrink-0">
-          <DialogTitle>Dotplot</DialogTitle>
+          <DialogTitle>{t('Dotplot')}</DialogTitle>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">

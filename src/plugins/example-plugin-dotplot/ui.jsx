@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useRef, useSyncExternalStore } fr
 
 const ZH = {
   Close: '关闭',
+  Dotplot: '点阵图',
   'Window size: {size}': '窗口大小：{size}',
   'The sequence must be at least {size} nt long.': '序列长度至少为 {size} nt。',
   'Sequence 1': '序列 1',

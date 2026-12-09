@@ -291,7 +291,7 @@ export default function ProjectSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setMcpGuideOpen(true)}
-                  tooltip={t('MCP Server (LLM agent)')}
+                  tooltip={t('MCP Server (AI agent)')}
                   className="text-muted-foreground hover:text-foreground"
                 >
                   <Bot className="size-4" />

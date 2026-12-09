@@ -1,6 +1,6 @@
 //! Embedded MCP (Model Context Protocol) server for LibreGene.
 //!
-//! Exposes tools over Streamable HTTP on `127.0.0.1:8766` so an external LLM
+//! Exposes tools over Streamable HTTP on `127.0.0.1:8766` so an external AI
 //! agent can operate the app like a real user. Mutations go through the same
 //! shared cores as the Tauri commands (`crate::do_*`), so recompute, dirty
 //! marking and `broadcast_project()` behave identically and the UI updates

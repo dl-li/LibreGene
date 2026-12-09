@@ -80,9 +80,9 @@
   <img src="screenshots/rna-fold.png" alt="RNA 二级结构预测" width="700" />
 </p>
 
-### MCP / LLM Agent 集成
+### MCP / AI Agent 集成
 
-LibreGene 内置了 [MCP](https://modelcontextprotocol.io) 服务器（仅监听本机回环 `127.0.0.1:8766`，Bearer token 鉴权），让终端里的 LLM Agent 像真实用户一样操作已打开的质粒——UI 实时同步更新。启动 LibreGene 后，打开侧边栏的 _MCP Server_ 对话框（或空项目界面的 "Connect an LLM agent via MCP" 链接），复制自动生成的配置提示词（已内嵌 URL 和访问令牌）发给你的 Agent，它会自行完成配置。
+LibreGene 内置了 [MCP](https://modelcontextprotocol.io) 服务器（仅监听本机回环 `127.0.0.1:8766`，Bearer token 鉴权），让终端里的 AI Agent 像真实用户一样操作已打开的质粒——UI 实时同步更新。启动 LibreGene 后，打开侧边栏的 _MCP Server_ 对话框（或空项目界面的 "Connect an AI agent via MCP" 链接），复制自动生成的配置提示词（已内嵌 URL 和访问令牌）发给你的 Agent，它会自行完成配置。
 
 共暴露 17 个工具，覆盖完整编辑流程：
 
