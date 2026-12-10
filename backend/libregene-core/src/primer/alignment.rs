@@ -765,8 +765,8 @@ mod tests {
     #[test]
     fn test_align_snp_never_renders_as_gap() {
         // Single-base differences at any position (including near the 3' end)
-        // must stay mismatch columns: a 1bp gap (-7) always loses to a
-        // mismatch (-3), so no Ins/Del ops appear.
+        // must stay mismatch columns: a 1bp gap (-6) always loses to a
+        // mismatch (-4), so no Ins/Del ops appear.
         let primer = b"AAAAAAAACCCCCCCCGGGGGGGG";
         for pos in [0, 5, 11, 16, 22] {
             let mut tpl = primer.to_vec();

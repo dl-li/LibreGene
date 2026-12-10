@@ -328,7 +328,7 @@ fn search_one_strand(
 /// the display. A shorter edge run that only aligns via indels is
 /// incidental; it dissolves into the hanging tail instead of forcing `-` /
 /// `··` placeholders.
-const MIN_EDGE_RUN: usize = 4;
+const MIN_EDGE_RUN: usize = 8;
 
 /// Trim the primer's 5' edge (index-0 side of `ops`) for display:
 /// hang edge insertion runs, drop deletion columns left dangling under the
@@ -741,14 +741,55 @@ mod tests {
     }
 
     #[test]
+    fn test_display_render_short_gapped_fwd_tail_dissolves_to_tail() {
+        let core = "CGTACGCTAGCGA";
+        let template = format!("GGGACGTACTTT{}GGG", core);
+        let primer = format!("ACGTAC{}", core);
+        let sites = compute_binding_sites(&template, &primer, "fwd", "P1", "linear", 0.0);
+        let s = sites.iter().find(|s| s.strand == 1).expect("fwd site");
+        assert_eq!(s.alignment.display_sequence, core);
+        assert_eq!(s.alignment.start_offset, 0);
+        assert_eq!(s.display_tail, "ACGTAC");
+        assert!(s.alignment.mismatch_indices.is_empty());
+    }
+
+    #[test]
+    fn test_display_render_short_inserted_fwd_tail_dissolves_to_tail() {
+        let core = "CGTACGCTAGCGA";
+        let template = format!("GGGACGTAC{}GGG", core);
+        let primer = format!("ACGTACGG{}", core);
+        let sites = compute_binding_sites(&template, &primer, "fwd", "P1", "linear", 0.0);
+        let s = sites.iter().find(|s| s.strand == 1).expect("fwd site");
+        assert_eq!(s.alignment.display_sequence, core);
+        assert_eq!(s.alignment.start_offset, 0);
+        assert_eq!(s.display_tail, "ACGTACGG");
+        assert!(s.alignment.mismatch_indices.is_empty());
+    }
+
+    #[test]
+    fn test_display_render_short_inserted_rev_tail_dissolves_to_tail() {
+        let core = "CGTACGCTAGCGA";
+        let rc = crate::utils::reverse_complement(core);
+        let template = format!("GGG{}GTACGTGGG", rc);
+        let primer = format!("ACGTACGG{}", core);
+        let sites = compute_binding_sites(&template, &primer, "rev", "P1", "linear", 0.0);
+        let s = sites.iter().find(|s| s.strand == -1).expect("rev site");
+        let expected: String = core.chars().rev().collect();
+        assert_eq!(s.alignment.display_sequence, expected);
+        assert_eq!(s.alignment.start_offset, 0);
+        assert_eq!(s.display_tail, "ACGTACGG");
+        assert!(s.alignment.mismatch_indices.is_empty());
+    }
+
+    #[test]
     fn test_display_render_interior_insertion_collapses_to_dots() {
-        // Insertion with a solid match run (>= 4) on both sides stays aligned:
+        // Insertion with a solid match run (>= 8) on both sides stays aligned:
         // the inserted bases plus one flanking column per side render as `··`.
-        let template = "GGGTTTTCCCGTACGCTAGCGAGGG";
-        let primer = "TTTTACACACCCGTACGCTAGCGA";
+        let template = "GGGTTTTTTTTCCCGTACGCTAGCGAGGG";
+        let primer = "TTTTTTTTACACACCCGTACGCTAGCGA";
         let sites = compute_binding_sites(template, primer, "fwd", "P1", "linear", 0.0);
         let s = sites.iter().find(|s| s.strand == 1).expect("fwd site");
-        assert_eq!(s.alignment.display_sequence, "TTT··CCGTACGCTAGCGA");
+        assert_eq!(s.alignment.display_sequence, "TTTTTTT··CCGTACGCTAGCGA");
         assert!(s.alignment.mismatch_indices.is_empty());
         assert_eq!(s.display_tail, "");
     }
@@ -769,13 +810,13 @@ mod tests {
 
     #[test]
     fn test_display_render_interior_gap_renders_dashes() {
-        // Gap with a solid match run (>= 4) on both sides stays aligned: one
+        // Gap with a solid match run (>= 8) on both sides stays aligned: one
         // `-` column per template base the primer lacks.
-        let template = "GGGTTTTAACCCGTACGCTAGCGAGGG";
-        let primer = "TTTTCCCGTACGCTAGCGA";
+        let template = "GGGTTTTTTTTAACCCGTACGCTAGCGAGGG";
+        let primer = "TTTTTTTTCCCGTACGCTAGCGA";
         let sites = compute_binding_sites(template, primer, "fwd", "P1", "linear", 0.0);
         let s = sites.iter().find(|s| s.strand == 1).expect("fwd site");
-        assert_eq!(s.alignment.display_sequence, "TTTT--CCCGTACGCTAGCGA");
+        assert_eq!(s.alignment.display_sequence, "TTTTTTTT--CCCGTACGCTAGCGA");
         assert_eq!(s.display_tail, "");
     }
 
