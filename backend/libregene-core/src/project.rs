@@ -45,6 +45,7 @@ impl ProjectManager {
     }
 
     pub fn load(&mut self, id: &str, mut project: ProjectData) -> Result<(), String> {
+        crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
         crate::models::ensure_unique_feature_ids(&mut project.features);
         // Only evict when adding a genuinely new entry
         if !self.projects.contains_key(id) {
@@ -66,6 +67,7 @@ impl ProjectManager {
     }
 
     pub fn open_project(&mut self, id: String, mut project: ProjectData) -> Result<(), String> {
+        crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
         crate::models::ensure_unique_feature_ids(&mut project.features);
         // Only evict when adding a genuinely new entry
         if !self.projects.contains_key(&id) {

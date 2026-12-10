@@ -1,3 +1,7 @@
+use crate::models::Feature;
+
+pub const AUTOMATIC_COLOR_QUALIFIER: &str = "libregene_automatic_color";
+
 pub fn normalize_color(raw: &str) -> String {
     let s = raw.trim();
     if s.starts_with('#') && s.len() == 7 {
@@ -43,6 +47,62 @@ pub fn adjust_color_readability(color: &str) -> String {
     }
 }
 
+pub fn automatic_color(name: &str) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in name.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    let hue = (hash % 360) as f64;
+    let saturation = (38 + ((hash >> 8) % 15)) as f64 / 100.0;
+    let lightness = (52 + ((hash >> 16) % 9)) as f64 / 100.0;
+    let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
+    let hue_part = hue / 60.0;
+    let x = chroma * (1.0 - (hue_part % 2.0 - 1.0).abs());
+    let (red, green, blue) = match hue_part as u32 {
+        0 => (chroma, x, 0.0),
+        1 => (x, chroma, 0.0),
+        2 => (0.0, chroma, x),
+        3 => (0.0, x, chroma),
+        4 => (x, 0.0, chroma),
+        _ => (chroma, 0.0, x),
+    };
+    let offset = lightness - chroma / 2.0;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        ((red + offset) * 255.0).round() as u8,
+        ((green + offset) * 255.0).round() as u8,
+        ((blue + offset) * 255.0).round() as u8
+    )
+}
+
+pub fn has_automatic_color(feature: &Feature) -> bool {
+    feature
+        .qualifiers
+        .iter()
+        .any(|(key, _)| key == AUTOMATIC_COLOR_QUALIFIER)
+}
+
+pub fn ensure_automatic_feature_colors(features: &mut [Feature]) {
+    for feature in features {
+        if feature.color.is_empty() || has_automatic_color(feature) {
+            feature.color = automatic_color(&feature.name);
+            feature
+                .qualifiers
+                .retain(|(key, _)| key != AUTOMATIC_COLOR_QUALIFIER);
+            feature
+                .qualifiers
+                .push((AUTOMATIC_COLOR_QUALIFIER.to_string(), "true".to_string()));
+        }
+    }
+}
+
+pub fn clear_automatic_color(feature: &mut Feature) {
+    feature
+        .qualifiers
+        .retain(|(key, _)| key != AUTOMATIC_COLOR_QUALIFIER);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +126,43 @@ mod tests {
     fn test_adjust_light_color() {
         let adjusted = adjust_color_readability("#F0F0F0");
         assert_ne!(adjusted, "#F0F0F0");
+    }
+
+    #[test]
+    fn automatic_color_is_stable_and_varies_by_name() {
+        let first = automatic_color("PIF1");
+        assert_eq!(first, automatic_color("PIF1"));
+        assert_ne!(first, automatic_color("lacZ"));
+        assert_eq!(first.len(), 7);
+        assert!(first.starts_with('#'));
+        assert!(u32::from_str_radix(&first[1..], 16).is_ok());
+    }
+
+    #[test]
+    fn automatic_color_tracks_renames_but_not_manual_colors() {
+        let mut feature = Feature {
+            id: "f1".to_string(),
+            name: "old".to_string(),
+            start: 0,
+            end: 2,
+            color: String::new(),
+            ftype: "CDS".to_string(),
+            segments: Vec::new(),
+            strand: "+".to_string(),
+            notes: String::new(),
+            translation: String::new(),
+            qualifiers: Vec::new(),
+        };
+        ensure_automatic_feature_colors(std::slice::from_mut(&mut feature));
+        assert_eq!(feature.color, automatic_color("old"));
+        feature.name = "new".to_string();
+        ensure_automatic_feature_colors(std::slice::from_mut(&mut feature));
+        assert_eq!(feature.color, automatic_color("new"));
+
+        clear_automatic_color(&mut feature);
+        feature.color = "#010203".to_string();
+        ensure_automatic_feature_colors(std::slice::from_mut(&mut feature));
+        assert_eq!(feature.color, "#010203");
+        assert!(!has_automatic_color(&feature));
     }
 }

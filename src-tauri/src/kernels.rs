@@ -908,6 +908,7 @@ pub(crate) async fn do_add_features_with_history<R: Runtime>(
                     p.features.push(feature);
                 }
             }
+            libregene_core::file_io::color::ensure_automatic_feature_colors(&mut p.features);
             libregene_core::models::ensure_unique_feature_ids(&mut p.features);
             libregene_core::translate::refresh_feature_translations(p);
         }

@@ -372,6 +372,7 @@ pub fn transfer_features_for_insert(
         nf.id = format!("{}_{}", nf.name, nf.start);
         out.push(nf);
     }
+    crate::file_io::color::ensure_automatic_feature_colors(&mut out);
     crate::models::ensure_unique_feature_ids(&mut out);
     out
 }

@@ -132,11 +132,15 @@ pub(crate) async fn update_feature_color(
         &project_id,
         &feature_id,
         |f| {
+            libregene_core::file_io::color::clear_automatic_color(f);
             f.color = new_color.clone();
             // Recolor every segment too so the whole feature changes at once.
             for seg in f.segments.iter_mut() {
                 seg.color = Some(new_color.clone());
             }
+            libregene_core::file_io::color::ensure_automatic_feature_colors(std::slice::from_mut(
+                f,
+            ));
             Ok(())
         },
     )
@@ -165,6 +169,9 @@ pub(crate) async fn update_feature_name(
         &feature_id,
         |f| {
             f.name = new_name;
+            libregene_core::file_io::color::ensure_automatic_feature_colors(std::slice::from_mut(
+                f,
+            ));
             Ok(())
         },
     )

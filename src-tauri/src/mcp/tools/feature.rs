@@ -172,12 +172,12 @@ fn apply_create(
     while features.iter().any(|f| f.id == feature_id) {
         feature_id = next_id("feature");
     }
-    let feature = Feature {
+    let mut feature = Feature {
         id: feature_id,
         name,
         start,
         end,
-        color: op.color.unwrap_or_else(|| "#60A5FA".to_string()),
+        color: op.color.unwrap_or_default(),
         ftype,
         segments,
         strand,
@@ -185,6 +185,9 @@ fn apply_create(
         translation: String::new(),
         qualifiers: Vec::new(),
     };
+    libregene_core::file_io::color::ensure_automatic_feature_colors(std::slice::from_mut(
+        &mut feature,
+    ));
     features.push(feature.clone());
     Ok(feature)
 }
@@ -236,15 +239,18 @@ fn apply_update(
     }
     if let Some(v) = op.name {
         f.name = v;
+        libregene_core::file_io::color::ensure_automatic_feature_colors(std::slice::from_mut(f));
     }
     if let Some(v) = op.ftype {
         f.ftype = v;
     }
     if let Some(v) = op.color {
+        libregene_core::file_io::color::clear_automatic_color(f);
         f.color = v.clone();
         for seg in &mut f.segments {
             seg.color = Some(v.clone());
         }
+        libregene_core::file_io::color::ensure_automatic_feature_colors(std::slice::from_mut(f));
     }
     if let Some(v) = op.strand {
         f.strand = v;

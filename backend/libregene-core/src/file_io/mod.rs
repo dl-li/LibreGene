@@ -109,6 +109,7 @@ pub fn parse_file_with_molecule_type(
     }
     .map(normalize_rna_thymine)
     .map(|mut project| {
+        crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
         crate::models::ensure_unique_feature_ids(&mut project.features);
         crate::translate::refresh_feature_translations(&mut project);
         project

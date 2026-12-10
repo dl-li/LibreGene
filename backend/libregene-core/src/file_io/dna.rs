@@ -25,7 +25,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::file_io::color::{adjust_color_readability, default_color, normalize_color};
+use crate::file_io::color::{adjust_color_readability, normalize_color};
 use crate::models::{Feature, Primer, ProjectData, Segment};
 
 // ---------------------------------------------------------------------------
@@ -315,7 +315,7 @@ pub fn parse_snapgene(path: &Path) -> io::Result<ProjectData> {
     let (text_colors_top, text_colors_bottom) =
         strand_colors_from_xml(&strand_colors_xml, length, molecule_type == "dna");
 
-    Ok(ProjectData {
+    let mut project = ProjectData {
         sequence,
         length,
         topology,
@@ -325,7 +325,10 @@ pub fn parse_snapgene(path: &Path) -> io::Result<ProjectData> {
         text_colors_top,
         text_colors_bottom,
         ..Default::default()
-    })
+    };
+    crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
+    crate::models::ensure_unique_feature_ids(&mut project.features);
+    Ok(project)
 }
 
 /// Convert the block 0x14 `<StrandColors>` XML into per-strand text color
@@ -752,16 +755,15 @@ pub fn features_from_xml(features_xml: &str, sequence: &str, topology: &str) -> 
                     }
                 });
                 let from_qual = from_qual.unwrap_or("");
-                let nc = normalize_color(from_qual);
-                if nc.is_empty() {
-                    default_color(ftype).to_string()
-                } else {
-                    nc
-                }
+                normalize_color(from_qual)
             } else {
                 color
             };
-            let color = adjust_color_readability(&color);
+            let color = if color.is_empty() {
+                String::new()
+            } else {
+                adjust_color_readability(&color)
+            };
 
             // Directionality → strand
             let strand = match sf.directionality.as_deref() {
@@ -809,6 +811,7 @@ pub fn features_from_xml(features_xml: &str, sequence: &str, topology: &str) -> 
                 "ApEinfo_fwdcolor",
                 "ApEinfo_revcolor",
                 "libregene_color",
+                "libregene_automatic_color",
                 "direction",
                 "directionality",
                 "libregene_primer_id",

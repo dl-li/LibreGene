@@ -23,7 +23,7 @@ use std::path::Path;
 
 use chrono::Datelike;
 
-use crate::file_io::color::{adjust_color_readability, default_color, normalize_color};
+use crate::file_io::color::{adjust_color_readability, normalize_color};
 use crate::models::{Feature, ProjectData};
 
 // ---------------------------------------------------------------------------
@@ -154,7 +154,7 @@ pub fn parse_gpt(path: &Path) -> io::Result<ProjectData> {
     let keywords = strip_dot(keywords);
     let length = sequence.len() as i64;
 
-    Ok(ProjectData {
+    let mut project = ProjectData {
         name,
         definition,
         keywords,
@@ -164,7 +164,10 @@ pub fn parse_gpt(path: &Path) -> io::Result<ProjectData> {
         molecule_type: "protein".to_string(),
         features,
         ..Default::default()
-    })
+    };
+    crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
+    crate::models::ensure_unique_feature_ids(&mut project.features);
+    Ok(project)
 }
 
 /// Parse `/key="value"` or `/key=value`. A value whose closing quote sits on a
@@ -205,14 +208,15 @@ fn build_feature(kind: &str, location: &str, qualifiers: &[(String, String)]) ->
         .map(|(_, v)| v.as_str())
         .collect();
 
-    let mut color = note_values
+    let color = note_values
         .iter()
         .find_map(|n| parse_color_note(n))
         .unwrap_or_default();
-    if color.is_empty() {
-        color = default_color(kind).to_string();
-    }
-    let color = adjust_color_readability(&color);
+    let color = if color.is_empty() {
+        String::new()
+    } else {
+        adjust_color_readability(&color)
+    };
 
     let notes = note_values
         .iter()
@@ -221,10 +225,15 @@ fn build_feature(kind: &str, location: &str, qualifiers: &[(String, String)]) ->
         .collect::<Vec<_>>()
         .join("; ");
 
-    let skip_keys: std::collections::HashSet<&str> =
-        ["label", "note", "translation", "libregene_feature_id"]
-            .into_iter()
-            .collect();
+    let skip_keys: std::collections::HashSet<&str> = [
+        "label",
+        "note",
+        "translation",
+        "libregene_automatic_color",
+        "libregene_feature_id",
+    ]
+    .into_iter()
+    .collect();
     let mut feature_note_seen = false;
     let quals: Vec<(String, String)> = qualifiers
         .iter()
@@ -391,12 +400,17 @@ fn serialize_feature_gpt(f: &Feature, out: &mut String) {
             }
         }
     }
-    let color_note = if f.strand == "-" {
-        format!("color: {}; direction: LEFT", f.color)
+    let automatic = crate::file_io::color::has_automatic_color(f);
+    let color_note = if automatic {
+        (f.strand == "-").then(|| "direction: LEFT".to_string())
+    } else if f.strand == "-" {
+        Some(format!("color: {}; direction: LEFT", f.color))
     } else {
-        format!("color: {}", f.color)
+        Some(format!("color: {}", f.color))
     };
-    out.push_str(&format!("                     /note=\"{}\"\n", color_note));
+    if let Some(note) = color_note {
+        out.push_str(&format!("                     /note=\"{}\"\n", note));
+    }
 
     let skip_keys: std::collections::HashSet<&str> =
         ["label", "note", "translation"].into_iter().collect();

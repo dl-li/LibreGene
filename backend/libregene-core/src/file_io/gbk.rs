@@ -20,7 +20,7 @@ use gb_io::reader::SeqReader;
 use gb_io::seq::{After, Before, Feature as GbFeature, Location, Seq, Topology};
 use gb_io::writer::SeqWriter;
 
-use crate::file_io::color::{adjust_color_readability, default_color, normalize_color};
+use crate::file_io::color::{adjust_color_readability, normalize_color};
 use crate::file_io::strand_colors;
 use crate::models::{Feature, Primer, ProjectData, Segment, TextColorRange};
 
@@ -284,10 +284,11 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
             // Try SnapGene-style: /note="color: #XXXXXX" or /note="color: #XXXXXX; direction: RIGHT"
             color = parse_snapgene_color_from_notes(&note_values);
         }
-        if color.is_empty() {
-            color = default_color(kind).to_string();
-        }
-        let color = adjust_color_readability(&color);
+        let color = if color.is_empty() {
+            String::new()
+        } else {
+            adjust_color_readability(&color)
+        };
 
         // Resolve strand: Complement location, or SnapGene /direction=LEFT/RIGHT, or note direction
         let mut strand = strand_from_gb_location(&f.location);
@@ -348,6 +349,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
             "ApEinfo_fwdcolor",
             "ApEinfo_revcolor",
             "libregene_color",
+            "libregene_automatic_color",
             "libregene_feature_id",
             "direction",
             "libregene_primer_id",
@@ -450,6 +452,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         text_colors_bottom: strand_colors::canonicalize(&text_colors_bottom, length),
         ..Default::default()
     };
+    crate::file_io::color::ensure_automatic_feature_colors(&mut project.features);
     crate::models::ensure_unique_feature_ids(&mut project.features);
     Ok(project)
 }
@@ -603,12 +606,17 @@ pub fn write_gbk(project: &ProjectData, path: &Path) -> io::Result<()> {
         }
 
         // Color note; reverse strand merges "direction: LEFT" (SnapGene style)
-        let color_note = if f.strand == "-" {
-            format!("color: {}; direction: LEFT", f.color)
+        let automatic = crate::file_io::color::has_automatic_color(f);
+        let color_note = if automatic {
+            (f.strand == "-").then(|| "direction: LEFT".to_string())
+        } else if f.strand == "-" {
+            Some(format!("color: {}; direction: LEFT", f.color))
         } else {
-            format!("color: {}", f.color)
+            Some(format!("color: {}", f.color))
         };
-        qualifiers.push((Cow::Borrowed("note"), Some(color_note)));
+        if let Some(note) = color_note {
+            qualifiers.push((Cow::Borrowed("note"), Some(note)));
+        }
 
         record.features.push(GbFeature {
             kind: Cow::Owned(if f.ftype.is_empty() {
@@ -1459,6 +1467,50 @@ ORIGIN
         assert_eq!(parsed.features[1].name, "same product");
         assert_eq!(parsed.features[0].id, "same product_0");
         assert_eq!(parsed.features[1].id, "same product_0_2");
+    }
+
+    #[test]
+    fn automatic_feature_color_is_deterministic_and_not_saved() {
+        let source = std::env::temp_dir().join(format!(
+            "libregene_auto_color_source_{}.gbk",
+            std::process::id()
+        ));
+        let saved = std::env::temp_dir().join(format!(
+            "libregene_auto_color_saved_{}.gbk",
+            std::process::id()
+        ));
+        std::fs::write(
+            &source,
+            r#"LOCUS       TEST                      12 bp    DNA     linear   UNA 10-DEC-2026
+DEFINITION  test.
+ACCESSION   TEST
+VERSION     TEST
+FEATURES             Location/Qualifiers
+     CDS             complement(1..12)
+                     /product="PIF1"
+ORIGIN
+        1 acgtacgtacgt
+//
+"#,
+        )
+        .unwrap();
+        let parsed = parse_gbk(&source).unwrap();
+        let expected = crate::file_io::color::automatic_color("PIF1");
+        assert_eq!(parsed.features[0].color, expected);
+        assert!(crate::file_io::color::has_automatic_color(
+            &parsed.features[0]
+        ));
+
+        write_gbk(&parsed, &saved).unwrap();
+        let text = std::fs::read_to_string(&saved).unwrap();
+        assert!(!text.contains("color:"), "{text}");
+        assert!(text.contains("direction: LEFT"), "{text}");
+        assert!(!text.contains("libregene_automatic_color"), "{text}");
+        let reparsed = parse_gbk(&saved).unwrap();
+        assert_eq!(reparsed.features[0].color, expected);
+
+        let _ = std::fs::remove_file(&source);
+        let _ = std::fs::remove_file(&saved);
     }
 
     #[test]

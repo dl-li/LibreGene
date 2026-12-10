@@ -67,6 +67,11 @@ async fn update_features_create_returns_structured_feature_and_converts_coordina
     assert_eq!((f.start, f.end), (0, 9));
     assert_eq!(f.strand, "+");
     assert_eq!((f.segments[0].start, f.segments[0].end), (0, 9));
+    assert_eq!(
+        f.color,
+        libregene_core::file_io::color::automatic_color("cds1")
+    );
+    assert!(libregene_core::file_io::color::has_automatic_color(f));
 }
 
 #[tokio::test]
