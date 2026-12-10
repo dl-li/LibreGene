@@ -434,7 +434,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         }
     }
 
-    Ok(ProjectData {
+    let mut project = ProjectData {
         name,
         definition,
         keywords,
@@ -449,7 +449,9 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         text_colors_top: strand_colors::canonicalize(&text_colors_top, length),
         text_colors_bottom: strand_colors::canonicalize(&text_colors_bottom, length),
         ..Default::default()
-    })
+    };
+    crate::models::ensure_unique_feature_ids(&mut project.features);
+    Ok(project)
 }
 
 // ---------------------------------------------------------------------------
@@ -1422,6 +1424,41 @@ ORIGIN
 
         assert_eq!(parsed.features.len(), 1);
         assert_eq!(parsed.features[0].name, "Example product");
+    }
+
+    #[test]
+    fn duplicate_feature_names_and_locations_get_distinct_ids() {
+        let path = std::env::temp_dir().join(format!(
+            "libregene_duplicate_feature_ids_{}.gbk",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            r#"LOCUS       TEST                      12 bp    DNA     linear   UNA 10-DEC-2026
+DEFINITION  test.
+ACCESSION   TEST
+VERSION     TEST
+FEATURES             Location/Qualifiers
+     CDS             1..12
+                     /gene="PIF1"
+                     /product="same product"
+     CDS             1..12
+                     /gene="PIF1"
+                     /product="same product"
+ORIGIN
+        1 acgtacgtacgt
+//
+"#,
+        )
+        .unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(parsed.features.len(), 2);
+        assert_eq!(parsed.features[0].name, "same product");
+        assert_eq!(parsed.features[1].name, "same product");
+        assert_eq!(parsed.features[0].id, "same product_0");
+        assert_eq!(parsed.features[1].id, "same product_0_2");
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -192,6 +192,25 @@ pub struct Feature {
     /// Raw GenBank qualifier key-value pairs
     #[serde(default)]
     pub qualifiers: Vec<(String, String)>,
+}
+
+pub fn ensure_unique_feature_ids(features: &mut [Feature]) {
+    let mut used = HashSet::with_capacity(features.len());
+    for feature in features {
+        let base = if feature.id.is_empty() {
+            format!("{}_{}", feature.name, feature.start)
+        } else {
+            feature.id.clone()
+        };
+        let mut candidate = base.clone();
+        let mut suffix = 2;
+        while used.contains(&candidate) {
+            candidate = format!("{}_{}", base, suffix);
+            suffix += 1;
+        }
+        used.insert(candidate.clone());
+        feature.id = candidate;
+    }
 }
 
 fn default_feature_color() -> String {

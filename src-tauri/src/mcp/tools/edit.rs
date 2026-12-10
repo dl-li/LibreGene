@@ -398,6 +398,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     .collect();
                 transferred_feature_names = transferred.iter().map(|f| f.name.clone()).collect();
                 p.features.extend(transferred);
+                libregene_core::models::ensure_unique_feature_ids(&mut p.features);
                 if p.is_dna() {
                     let mut taken_ids: std::collections::HashSet<String> =
                         p.primers.iter().map(|pr| pr.id.clone()).collect();

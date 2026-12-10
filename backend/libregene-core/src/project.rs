@@ -44,7 +44,8 @@ impl ProjectManager {
         self.projects.len() < MAX_PROJECTS
     }
 
-    pub fn load(&mut self, id: &str, project: ProjectData) -> Result<(), String> {
+    pub fn load(&mut self, id: &str, mut project: ProjectData) -> Result<(), String> {
+        crate::models::ensure_unique_feature_ids(&mut project.features);
         // Only evict when adding a genuinely new entry
         if !self.projects.contains_key(id) {
             if !self.evict_one() {
@@ -64,7 +65,8 @@ impl ProjectManager {
         Ok(())
     }
 
-    pub fn open_project(&mut self, id: String, project: ProjectData) -> Result<(), String> {
+    pub fn open_project(&mut self, id: String, mut project: ProjectData) -> Result<(), String> {
+        crate::models::ensure_unique_feature_ids(&mut project.features);
         // Only evict when adding a genuinely new entry
         if !self.projects.contains_key(&id) {
             if !self.evict_one() {

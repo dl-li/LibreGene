@@ -897,13 +897,18 @@ pub(crate) async fn do_add_features_with_history<R: Runtime>(
     {
         let mut pm = pm.write().await;
         if let Some(p) = pm.get_project_mut_by_id(project_id) {
+            let existing_ids: std::collections::HashSet<String> =
+                p.features.iter().map(|f| f.id.clone()).collect();
             for feature in features {
-                if let Some(pos) = p.features.iter().position(|f| f.id == feature.id) {
-                    p.features[pos] = feature;
+                if existing_ids.contains(&feature.id) {
+                    if let Some(pos) = p.features.iter().position(|f| f.id == feature.id) {
+                        p.features[pos] = feature;
+                    }
                 } else {
                     p.features.push(feature);
                 }
             }
+            libregene_core::models::ensure_unique_feature_ids(&mut p.features);
             libregene_core::translate::refresh_feature_translations(p);
         }
         pm.mark_dirty(project_id);

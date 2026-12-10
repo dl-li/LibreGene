@@ -64,6 +64,7 @@ pub(crate) async fn update_sequence(
                 seg.end = seg.end.clamp(0, max_pos);
             }
         }
+        libregene_core::models::ensure_unique_feature_ids(&mut features);
         let mut pm = state.pm.write().await;
         if let Some(p) = pm.get_project_mut_by_id(&project_id) {
             p.features = features;
