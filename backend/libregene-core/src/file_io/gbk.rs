@@ -248,6 +248,11 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         let label = f
             .qualifier_values("label")
             .next()
+            .or_else(|| {
+                (kind == "mRNA")
+                    .then(|| f.qualifier_values("transcript_id").next())
+                    .flatten()
+            })
             .or_else(|| f.qualifier_values("gene").next())
             .unwrap_or(kind)
             .to_string();
@@ -1359,6 +1364,35 @@ mod tests {
         assert!(parse_location_string_0based("199..99").is_none());
         assert!(parse_location_string_0based("abc").is_none());
         assert!(parse_location_string_0based("join()").is_none());
+    }
+
+    #[test]
+    fn test_mrna_name_prefers_transcript_id_over_gene() {
+        let path = std::env::temp_dir().join(format!(
+            "libregene_mrna_transcript_name_{}.gbk",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            r#"LOCUS       TEST                      12 bp    DNA     linear   UNA 10-DEC-2026
+DEFINITION  test.
+ACCESSION   TEST
+VERSION     TEST
+FEATURES             Location/Qualifiers
+     mRNA            1..12
+                     /gene="GENE"
+                     /transcript_id="NM_001.1"
+ORIGIN
+        1 acgtacgtacgt
+//
+"#,
+        )
+        .unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(parsed.features.len(), 1);
+        assert_eq!(parsed.features[0].name, "NM_001.1");
     }
 
     #[test]
