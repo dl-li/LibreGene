@@ -387,7 +387,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 // revcomp/uppercase preserve length, so replacement.len()
                 // is the local coordinate space of the parsed annotations.
                 let repl_len = replacement.len() as i64;
-                let mut transferred = libregene_core::utils::transfer_features_for_insert(
+                let transferred = libregene_core::utils::transfer_features_for_insert(
                     &feats, repl_len, start, reverse,
                 );
                 let mut taken: std::collections::HashSet<String> = p
@@ -396,10 +396,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     .map(|f| f.name.clone())
                     .chain(p.primers.iter().map(|pr| pr.name.clone()))
                     .collect();
-                for f in &mut transferred {
-                    f.name = libregene_core::utils::unique_name(&f.name, &taken);
-                    taken.insert(f.name.clone());
-                }
                 transferred_feature_names = transferred.iter().map(|f| f.name.clone()).collect();
                 p.features.extend(transferred);
                 if p.is_dna() {

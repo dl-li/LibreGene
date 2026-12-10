@@ -111,7 +111,7 @@ async fn edit_sequence_transfers_annotations_from_gbk() {
     assert_eq!(v["ok"], true, "{}", v);
     assert_eq!(
         v["transferredFeatures"],
-        serde_json::json!(["ins_feat", "gene (2)"])
+        serde_json::json!(["ins_feat", "gene"])
     );
     assert_eq!(v["transferredPrimers"], serde_json::json!(["ins_primer"]));
 
@@ -120,9 +120,10 @@ async fn edit_sequence_transfers_annotations_from_gbk() {
     assert_eq!(p.sequence.len(), 260);
     let f = p.features.iter().find(|f| f.name == "ins_feat").unwrap();
     assert_eq!((f.start, f.end), (70, 89));
-    // name clash with the target's "gene" → renamed, rebased to 60..65
-    let renamed = p.features.iter().find(|f| f.name == "gene (2)").unwrap();
-    assert_eq!((renamed.start, renamed.end), (60, 65));
+    let genes: Vec<_> = p.features.iter().filter(|f| f.name == "gene").collect();
+    assert_eq!(genes.len(), 2);
+    assert!(genes.iter().any(|f| (f.start, f.end) == (60, 65)));
+    assert_ne!(genes[0].id, genes[1].id);
     let pr = p.primers.iter().find(|x| x.name == "ins_primer").unwrap();
     assert!(!pr.binding_sites.is_empty(), "primer site recomputed");
     let bs = &pr.binding_sites[0];
