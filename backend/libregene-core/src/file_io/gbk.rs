@@ -249,7 +249,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
             .qualifier_values("label")
             .next()
             .or_else(|| {
-                (kind == "mRNA")
+                matches!(kind, "mRNA" | "CDS")
                     .then(|| f.qualifier_values("transcript_id").next())
                     .flatten()
             })
@@ -1380,6 +1380,35 @@ ACCESSION   TEST
 VERSION     TEST
 FEATURES             Location/Qualifiers
      mRNA            1..12
+                     /gene="GENE"
+                     /transcript_id="NM_001.1"
+ORIGIN
+        1 acgtacgtacgt
+//
+"#,
+        )
+        .unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(parsed.features.len(), 1);
+        assert_eq!(parsed.features[0].name, "NM_001.1");
+    }
+
+    #[test]
+    fn test_cds_name_prefers_transcript_id_over_gene() {
+        let path = std::env::temp_dir().join(format!(
+            "libregene_cds_transcript_name_{}.gbk",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            r#"LOCUS       TEST                      12 bp    DNA     linear   UNA 10-DEC-2026
+DEFINITION  test.
+ACCESSION   TEST
+VERSION     TEST
+FEATURES             Location/Qualifiers
+     CDS             1..12
                      /gene="GENE"
                      /transcript_id="NM_001.1"
 ORIGIN
