@@ -250,7 +250,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
             .next()
             .or_else(|| {
                 matches!(kind, "mRNA" | "CDS")
-                    .then(|| f.qualifier_values("transcript_id").next())
+                    .then(|| f.qualifier_values("product").next())
                     .flatten()
             })
             .or_else(|| f.qualifier_values("gene").next())
@@ -1367,9 +1367,9 @@ mod tests {
     }
 
     #[test]
-    fn test_mrna_name_prefers_transcript_id_over_gene() {
+    fn test_mrna_name_prefers_product_over_gene() {
         let path = std::env::temp_dir().join(format!(
-            "libregene_mrna_transcript_name_{}.gbk",
+            "libregene_mrna_product_name_{}.gbk",
             std::process::id()
         ));
         std::fs::write(
@@ -1381,7 +1381,7 @@ VERSION     TEST
 FEATURES             Location/Qualifiers
      mRNA            1..12
                      /gene="GENE"
-                     /transcript_id="NM_001.1"
+                     /product="Example product"
 ORIGIN
         1 acgtacgtacgt
 //
@@ -1392,13 +1392,13 @@ ORIGIN
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(parsed.features.len(), 1);
-        assert_eq!(parsed.features[0].name, "NM_001.1");
+        assert_eq!(parsed.features[0].name, "Example product");
     }
 
     #[test]
-    fn test_cds_name_prefers_transcript_id_over_gene() {
+    fn test_cds_name_prefers_product_over_gene() {
         let path = std::env::temp_dir().join(format!(
-            "libregene_cds_transcript_name_{}.gbk",
+            "libregene_cds_product_name_{}.gbk",
             std::process::id()
         ));
         std::fs::write(
@@ -1410,7 +1410,7 @@ VERSION     TEST
 FEATURES             Location/Qualifiers
      CDS             1..12
                      /gene="GENE"
-                     /transcript_id="NM_001.1"
+                     /product="Example product"
 ORIGIN
         1 acgtacgtacgt
 //
@@ -1421,7 +1421,7 @@ ORIGIN
         let _ = std::fs::remove_file(&path);
 
         assert_eq!(parsed.features.len(), 1);
-        assert_eq!(parsed.features[0].name, "NM_001.1");
+        assert_eq!(parsed.features[0].name, "Example product");
     }
 
     #[test]
