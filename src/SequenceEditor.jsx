@@ -813,6 +813,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     rowY,
     visibleRows,
     visibleFeatures,
+    featureRowRange,
     solidLineCols,
   } = useTrackPacking({
     features,
@@ -2411,6 +2412,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       renderFeatures({
         darkMode,
         visibleFeatures,
+        featureRowRange,
         hoveredFeature,
         alwaysExpandFeatures,
         thickFeatureLines,
@@ -2445,6 +2447,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     [
       darkMode,
       visibleFeatures,
+      featureRowRange,
       hoveredFeature,
       featureRowTracks,
       getSeqY,
@@ -2495,6 +2498,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       renderFeatureLabels({
         darkMode,
         visibleFeatures,
+        featureRowRange,
         hoveredFeature,
         featureLabelsBelow: featureLabelsBelow || continuous,
         labelViewport,
@@ -2519,6 +2523,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     [
       darkMode,
       visibleFeatures,
+      featureRowRange,
       hoveredFeature,
       featureRowTracks,
       getSeqY,

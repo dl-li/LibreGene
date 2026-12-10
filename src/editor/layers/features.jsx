@@ -14,6 +14,7 @@ import { isTranslatable } from '../translation';
 export function renderFeatures({
   darkMode = false,
   visibleFeatures,
+  featureRowRange = null,
   hoveredFeature,
   alwaysExpandFeatures,
   thickFeatureLines = false,
@@ -47,6 +48,8 @@ export function renderFeatures({
 }) {
   if (!visibleFeatures.length) return null;
   const canvasBg = editorCanvasHex(darkMode);
+  const rowInRange = (row) =>
+    !featureRowRange || (row >= featureRowRange.start && row <= featureRowRange.end);
   // Non-ORF feature line widths; the View-menu "Thick Feature Lines" toggle
   // scales the colored line (and its halo/hit strip) by 1.5.
   const featLineW = thickFeatureLines ? 7.5 : 5;
@@ -65,6 +68,7 @@ export function renderFeatures({
         const prevEnd = dataSegs[di - 1].end;
         if (ds.start > prevEnd + 1) {
           for (const vs of sp(prevEnd + 1, ds.start - 1)) {
+            if (!rowInRange(vs.row)) continue;
             const showL = !seenRows.has(vs.row);
             seenRows.add(vs.row);
             visuals.push({
@@ -79,6 +83,7 @@ export function renderFeatures({
         }
       }
       for (const vs of sp(ds.start, ds.end)) {
+        if (!rowInRange(vs.row)) continue;
         const showLabel = !seenRows.has(vs.row);
         seenRows.add(vs.row);
         const segColor =
@@ -340,6 +345,7 @@ export function renderFeatures({
         {isTranslatable(f) &&
           (cdsFeatureData[f.id]?.trans || []).flatMap((t) => {
             const r = rowOf(t.templatePos2);
+            if (!rowInRange(r)) return [];
             const c = t.templatePos2 - rowStarts[r];
             const cov = visuals.find(
               (v) => v.row === r && c >= v.colStart && c <= v.colEnd && v.type !== 'gap',
@@ -382,6 +388,7 @@ export function renderFeatures({
 export function renderFeatureLabels({
   darkMode = false,
   visibleFeatures,
+  featureRowRange = null,
   hoveredFeature,
   featureLabelsBelow,
   // Continuous mode: SVG-x window of the viewport; long-range labels clamp
@@ -407,6 +414,8 @@ export function renderFeatureLabels({
 }) {
   if (!visibleFeatures.length) return null;
   const canvasBg = editorCanvasHex(darkMode);
+  const rowInRange = (row) =>
+    !featureRowRange || (row >= featureRowRange.start && row <= featureRowRange.end);
   const seen = new Set();
   const labelsFor = (f) => {
     const isRev = f.strand === '-';
@@ -435,6 +444,7 @@ export function renderFeatureLabels({
         const prevEnd = f.segments[di - 1].end;
         if (ds.start > prevEnd + 1) {
           for (const vs of sp(prevEnd + 1, ds.start - 1)) {
+            if (!rowInRange(vs.row)) continue;
             trackExtent(vs);
             if (!seenRows.has(vs.row) || isRev) {
               seenRows.add(vs.row);
@@ -447,6 +457,7 @@ export function renderFeatureLabels({
         }
       }
       for (const vs of sp(ds.start, ds.end)) {
+        if (!rowInRange(vs.row)) continue;
         trackExtent(vs);
         if (!seenRows.has(vs.row) || isRev) {
           seenRows.add(vs.row);

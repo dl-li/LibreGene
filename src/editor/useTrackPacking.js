@@ -696,6 +696,14 @@ export default function useTrackPacking({
     return visibleRowsRef.current;
   }, [rowY, rowAbove, rowBelow, scrollY, viewportH]);
 
+  const featureRowRange = useMemo(() => {
+    if (visibleCols) return null;
+    return {
+      start: Math.max(0, visibleRows.start - ROW_BUF),
+      end: Math.min(numRows - 1, visibleRows.end + ROW_BUF),
+    };
+  }, [visibleCols, visibleRows, numRows, ROW_BUF]);
+
   // Virtualize features: only render those overlapping the visible range
   const visibleFeatures = useMemo(() => {
     if (!processedFeatures.length) return [];
@@ -708,16 +716,14 @@ export default function useTrackPacking({
         f.segments.some((seg) => !(seg.end < t0 || seg.start > t1)),
       );
     }
-    const vs = Math.max(0, visibleRows.start - ROW_BUF);
-    const ve = Math.min(numRows - 1, visibleRows.end + ROW_BUF);
     return processedFeatures.filter((f) =>
       f.segments.some((seg) => {
         const sr = rowOf(seg.start);
         const er = rowOf(seg.end);
-        return !(er < vs || sr > ve);
+        return !(er < featureRowRange.start || sr > featureRowRange.end);
       }),
     );
-  }, [processedFeatures, visibleRows, visibleCols, absFromStream, numRows, rowOf, ROW_BUF]);
+  }, [processedFeatures, visibleCols, absFromStream, featureRowRange, rowOf]);
 
   // Solid segment coverage per `${row}:${track}` across all features. A
   // segmented feature's gap draws a faint connector line at its track,
@@ -729,6 +735,9 @@ export default function useTrackPacking({
     for (const g of visibleFeatures) {
       for (const seg of g.segments) {
         for (const vs of sp(seg.start, seg.end)) {
+          if (featureRowRange && (vs.row < featureRowRange.start || vs.row > featureRowRange.end)) {
+            continue;
+          }
           const track = (featureRowTracks[g.id] || {})[vs.row] || 0;
           const key = `${vs.row}:${track}`;
           if (!m.has(key)) m.set(key, []);
@@ -737,7 +746,7 @@ export default function useTrackPacking({
       }
     }
     return m;
-  }, [visibleFeatures, featureRowTracks, sp]);
+  }, [visibleFeatures, featureRowTracks, featureRowRange, sp]);
 
   return {
     normFeatures,
@@ -757,6 +766,7 @@ export default function useTrackPacking({
     rowY,
     visibleRows,
     visibleFeatures,
+    featureRowRange,
     solidLineCols,
   };
 }
