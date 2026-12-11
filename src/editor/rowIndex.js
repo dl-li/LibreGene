@@ -1,3 +1,16 @@
+export function featureVisualSegments(feature) {
+  const segments = feature.segments || [];
+  const visuals = [];
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index];
+    if (index > 0 && segment.start > segments[index - 1].end + 1) {
+      visuals.push({ start: segments[index - 1].end + 1, end: segment.start - 1 });
+    }
+    visuals.push(segment);
+  }
+  return visuals;
+}
+
 export function buildSegmentRowIndex(items, rowOf, segmentsOf = (item) => item.segments) {
   const rows = {};
   for (const item of items || []) {

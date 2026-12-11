@@ -4,7 +4,12 @@ import { editorCanvasHex, ensureReadableColor, shiftAbutLightness } from './colo
 import { MAX_ENZ_LABEL_COLS } from './enzymeGeometry';
 import { continuousEnzymeLiftCap } from './continuousLayout';
 import { assignPrimerTracks, shareReversePrimerFeatureOffsets } from './primerTrackLayout';
-import { buildSegmentRowIndex, entitiesInRowRange, visibleRowRange } from './rowIndex';
+import {
+  buildSegmentRowIndex,
+  entitiesInRowRange,
+  featureVisualSegments,
+  visibleRowRange,
+} from './rowIndex';
 
 // Track packing / row geometry: feature color normalization, feature+primer
 // track assignment, per-row enzyme track lifts, adaptive row spacing, the
@@ -162,45 +167,15 @@ export default function useTrackPacking({
         colVis,
       });
 
-      // Gap connector pieces: a segmented feature's faint connector line
-      // spans its gap columns in every row the gap passes through. Rows
-      // where the feature also has a segment extend its own reservation to
-      // cover the connector columns; rows without a segment default the
-      // connector to track 0, which is seeded up front so other features
-      // (e.g. long ORFs spanning the gap) drop to a lower track instead of
-      // overlapping the connector line.
-      const gapPiecesByFeatRow = {};
-      const gapBlockersByRow = {};
-      for (const f of resultFeatures) {
-        const segs = f.segments;
-        if (!segs || segs.length < 2) continue;
-        const segRows = new Set();
-        for (const seg of segs) {
-          for (let r = rowOf(seg.start); r <= rowOf(seg.end); r++) {
-            segRows.add(r);
-          }
-        }
-        for (let di = 1; di < segs.length; di++) {
-          const gStart = segs[di - 1].end + 1;
-          const gEnd = segs[di].start - 1;
-          if (gStart > gEnd) continue;
-          for (let r = rowOf(gStart); r <= rowOf(gEnd); r++) {
-            const pieceStart = Math.max(gStart, rowStarts[r]);
-            const pieceEnd = Math.min(gEnd, rowStarts[r] + rowCounts[r] - 1);
-            if (pieceStart > pieceEnd) continue;
-            const entry = { start: pieceStart - 0.5, end: pieceEnd + 0.5 };
-            (
-              (gapPiecesByFeatRow[f.id] || (gapPiecesByFeatRow[f.id] = {}))[r] ||
-              (gapPiecesByFeatRow[f.id][r] = [])
-            ).push(entry);
-            if (!segRows.has(r)) (gapBlockersByRow[r] || (gapBlockersByRow[r] = [])).push(entry);
-          }
-        }
-      }
-
-      // Per-row feature track assignment — features only reserve space where they actually overlap
+      // Per-row feature track assignment — solid segments and the faint
+      // connectors between them both reserve space where they render.
       const fRowTracks = {};
-      const featureRows = buildSegmentRowIndex(resultFeatures, rowOf);
+      const featureVisuals = new Map(
+        resultFeatures.map((feature) => [feature.id, featureVisualSegments(feature)]),
+      );
+      const featureRows = buildSegmentRowIndex(resultFeatures, rowOf, (feature) =>
+        featureVisuals.get(feature.id),
+      );
       for (let r = 0; r < numRows; r++) {
         const rs = rowStarts[r],
           re = rowStarts[r] + rowCounts[r] - 1;
@@ -213,11 +188,10 @@ export default function useTrackPacking({
           return lb - la || a.segments[0].start - b.segments[0].start;
         });
         const rowTracks = [];
-        for (const b of gapBlockersByRow[r] || []) {
-          (rowTracks[0] || (rowTracks[0] = [])).push(b);
-        }
         for (const f of rowFeats) {
-          const rowSegs = f.segments.filter((seg) => !(seg.end < rs || seg.start > re));
+          const rowSegs = featureVisuals
+            .get(f.id)
+            .filter((seg) => !(seg.end < rs || seg.start > re));
           const segStart = Math.min(...rowSegs.map((s) => s.start));
           const segEnd = Math.max(...rowSegs.map((s) => s.end));
           const isFRev = f.strand === '-';
@@ -249,13 +223,8 @@ export default function useTrackPacking({
             : isFRev
               ? segEnd + labelCols + 0.5
               : segEnd + 0.5;
-          // Extend the reservation across this row's gap-connector columns.
-          let es = es0;
-          let ee = ee0;
-          for (const gp of gapPiecesByFeatRow[f.id]?.[r] || []) {
-            if (gp.start < es) es = gp.start;
-            if (gp.end > ee) ee = gp.end;
-          }
+          const es = es0;
+          const ee = ee0;
           const overlaps = (track, s, e) =>
             rowTracks[track] && rowTracks[track].some((t) => !(e < t.start || s > t.end));
           let placed = false;
@@ -393,7 +362,7 @@ export default function useTrackPacking({
   const featuresByRow = useMemo(() => {
     const map = {};
     for (const f of processedFeatures) {
-      for (const seg of f.segments) {
+      for (const seg of featureVisualSegments(f)) {
         const sr = rowOf(seg.start);
         const er = rowOf(seg.end);
         for (let r = sr; r <= er; r++) {
@@ -715,11 +684,11 @@ export default function useTrackPacking({
       const t0 = absFromStream(visibleCols.start);
       const t1 = absFromStream(visibleCols.end) + 1;
       return processedFeatures.filter((f) =>
-        f.segments.some((seg) => !(seg.end < t0 || seg.start > t1)),
+        featureVisualSegments(f).some((seg) => !(seg.end < t0 || seg.start > t1)),
       );
     }
     return processedFeatures.filter((f) =>
-      f.segments.some((seg) => {
+      featureVisualSegments(f).some((seg) => {
         const sr = rowOf(seg.start);
         const er = rowOf(seg.end);
         return !(er < featureRowRange.start || sr > featureRowRange.end);
@@ -727,11 +696,9 @@ export default function useTrackPacking({
     );
   }, [processedFeatures, visibleCols, absFromStream, featureRowRange, rowOf]);
 
-  // Solid segment coverage per `${row}:${track}` across all features. A
-  // segmented feature's gap draws a faint connector line at its track,
-  // defaulting to track 0 in rows where it has no track reservation — there
-  // the phantom line must give way wherever another feature solidly occupies
-  // the same track, instead of crossing its bar and translation glyphs.
+  // Solid segment coverage per `${row}:${track}` across all features. A faint
+  // connector gives way wherever a solid feature occupies the same track,
+  // instead of crossing its bar and translation glyphs.
   const solidLineCols = useMemo(() => {
     const m = new Map();
     for (const g of visibleFeatures) {
