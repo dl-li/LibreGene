@@ -205,6 +205,9 @@ export default function useSettings() {
     }
   });
   const [showEnzymes, setShowEnzymes] = useState(true);
+  const [enzymeLabelLigatures, setEnzymeLabelLigatures] = useState(() =>
+    readStoredBool('enzymeLabelLigatures', false),
+  );
   const [enzymeFilter, setEnzymeFilter] = useState(() => {
     try {
       const v = JSON.parse(localStorage.getItem('enzymeFilter'));
@@ -363,6 +366,19 @@ export default function useSettings() {
   );
   const onTogglePrimers = useCallback(() => setShowPrimers((v) => !v), []);
   const onToggleEnzymes = useCallback(() => setShowEnzymes((v) => !v), []);
+  const onToggleEnzymeLabelLigatures = useCallback(
+    () =>
+      setEnzymeLabelLigatures((v) => {
+        const next = !v;
+        try {
+          localStorage.setItem('enzymeLabelLigatures', JSON.stringify(next));
+        } catch {
+          // storage may be unavailable; toggle still applies in-memory
+        }
+        return next;
+      }),
+    [],
+  );
   const onToggleAlwaysExpandFeatures = useCallback(
     () =>
       setAlwaysExpandFeatures((v) => {
@@ -537,6 +553,8 @@ export default function useSettings() {
     onToggleThickFeatureLines,
     showEnzymes,
     onToggleEnzymes,
+    enzymeLabelLigatures,
+    onToggleEnzymeLabelLigatures,
     enzymeFilter,
     onEnzymeFilterChange,
     enzymeProvider,

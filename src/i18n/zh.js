@@ -631,6 +631,9 @@ export const zh = {
   'As-is keeps the case stored in the file (e.g. .faa, .prot)':
     '保持文件中存储的大小写（如 .faa、.prot）',
   'High contrast text colors': '高对比度文字颜色',
+  'Handwritten ligatures for enzyme labels': '酶切位点标签手写连字',
+  "Use Cascadia Code's cursive connected letterforms for enzyme names":
+    '为酶切位点名称使用 Cascadia Code 的手写连字字型',
   'Hide enzymes with many cut sites': '隐藏切点过多的酶',
   'Applies to every enzyme filter, including "All"': '应用于所有酶筛选条件，包括“全部”',
   'Detection window': '检测窗口',

@@ -49,6 +49,8 @@ export function parseLadderText(text) {
 // self-contained (see the host's editorConstants.js / seqUtils.js).
 export const ENZYME_MONO_FONT =
   '"Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+export const enzymeFontFeatureSettings = (enabled = false) =>
+  enabled ? '"calt" on, "ss01" on' : '"calt" off, "ss01" off';
 
 export function splitEnzName(name) {
   // Italic: everything before the first digit or uppercase letter (beyond position 0)

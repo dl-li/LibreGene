@@ -13,6 +13,7 @@ export default function useTrackPacking({
   features,
   enrichedPrimers,
   enzymes,
+  enzymeLabelLigatures = false,
   numRows,
   rowStarts,
   rowCounts,
@@ -496,7 +497,7 @@ export default function useTrackPacking({
       let occHead = 0;
       for (const item of sorted) {
         const cs = item.cutIndex - rowStarts[r];
-        const ce = cs + Math.ceil(enzLabelW(item.name, item.isUnique) / cw);
+        const ce = cs + Math.ceil(enzLabelW(item.name, item.isUnique, enzymeLabelLigatures) / cw);
         while (occHead < occupied.length && occupied[occHead].cs > cs + MAX_ENZ_LABEL_COLS) {
           occHead++;
         }
@@ -507,7 +508,7 @@ export default function useTrackPacking({
         const occ = primerLabelOcc[r];
         if (occ) {
           const cutX = getX(colVis(cs, r));
-          const enzW = enzLabelW(item.name, item.isUnique);
+          const enzW = enzLabelW(item.name, item.isUnique, enzymeLabelLigatures);
           for (const o of occ) {
             if (cutX < o.x2 + 4 && cutX + enzW > o.x1) {
               avoidOff = Math.max(avoidOff, o.topOffset);
@@ -654,6 +655,7 @@ export default function useTrackPacking({
   }, [
     numRows,
     enzymesByRow,
+    enzymeLabelLigatures,
     primersByRow,
     featuresByRow,
     primerTracks,

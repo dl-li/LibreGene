@@ -24,6 +24,7 @@ import {
   simulateLane,
   splitEnzName,
   ENZYME_MONO_FONT,
+  enzymeFontFeatureSettings,
 } from './gel';
 
 const MAX_ENZYMES = 5;
@@ -66,7 +67,7 @@ const selectClass =
 // prefix, bold for unique cutters, type-specific colors (gray = methylation,
 // brown = blunt, teal = IIS), superscript 2 for double cutters. `plain`
 // inherits the surrounding text color (active/disabled badge states).
-function EnzymeName({ g, plain }) {
+function EnzymeName({ g, plain, ligatures }) {
   const s = splitEnzName(g.name);
   const color = plain
     ? undefined
@@ -80,7 +81,11 @@ function EnzymeName({ g, plain }) {
   return (
     <span
       className={color}
-      style={{ fontFamily: ENZYME_MONO_FONT, fontWeight: g.pairCount === 1 ? 700 : 350 }}
+      style={{
+        fontFamily: ENZYME_MONO_FONT,
+        fontFeatureSettings: enzymeFontFeatureSettings(ligatures),
+        fontWeight: g.pairCount === 1 ? 700 : 350,
+      }}
     >
       {s.normal ? (
         <>
@@ -95,7 +100,7 @@ function EnzymeName({ g, plain }) {
   );
 }
 
-function EnzymeBadge({ g, active, disabled, onClick }) {
+function EnzymeBadge({ g, active, disabled, onClick, ligatures }) {
   const { t } = useTranslation();
   return (
     <button
@@ -111,12 +116,12 @@ function EnzymeBadge({ g, active, disabled, onClick }) {
             : 'border-border bg-card text-foreground/80 hover:bg-blue-800/10 dark:hover:bg-blue-400/15 hover:text-foreground'
       }`}
     >
-      <EnzymeName g={g} plain={active || disabled} />
+      <EnzymeName g={g} plain={active || disabled} ligatures={ligatures} />
     </button>
   );
 }
 
-function EnzymeCategory({ title, open, onToggle, list, selected, onToggleEnzyme }) {
+function EnzymeCategory({ title, open, onToggle, list, selected, onToggleEnzyme, ligatures }) {
   return (
     <div className="overflow-hidden rounded-lg border border-border/50">
       <button
@@ -147,6 +152,7 @@ function EnzymeCategory({ title, open, onToggle, list, selected, onToggleEnzyme 
               active={selected.includes(g.name)}
               disabled={!selected.includes(g.name) && selected.length >= MAX_ENZYMES}
               onClick={() => onToggleEnzyme(g.name)}
+              ligatures={ligatures}
             />
           ))}
         </div>
@@ -165,6 +171,7 @@ export default function GelDialog({
   myEnzymes = [],
   dialogState,
   enzymeFilter,
+  enzymeLabelLigatures = false,
 }) {
   const { t: tr } = useTranslation();
   const [groupFilter, setGroupFilter] = useState(() => readEditorEnzymeFilter(enzymeFilter));
@@ -374,7 +381,7 @@ export default function GelDialog({
                           }
                           className="inline-flex items-center gap-1 rounded-full bg-blue-800 px-2 py-0.5 text-xs text-white transition-colors hover:bg-blue-800/80 dark:bg-blue-300 dark:text-blue-950 dark:hover:bg-blue-300/80"
                         >
-                          {g ? <EnzymeName g={g} plain /> : name}
+                          {g ? <EnzymeName g={g} plain ligatures={enzymeLabelLigatures} /> : name}
                           <span aria-hidden="true">×</span>
                         </button>
                       );
@@ -391,6 +398,7 @@ export default function GelDialog({
                     list={filteredGroups}
                     selected={selected}
                     onToggleEnzyme={toggleEnzyme}
+                    ligatures={enzymeLabelLigatures}
                   />
                   <EnzymeCategory
                     title={tr('Single cutters')}
@@ -399,6 +407,7 @@ export default function GelDialog({
                     list={cats.single}
                     selected={selected}
                     onToggleEnzyme={toggleEnzyme}
+                    ligatures={enzymeLabelLigatures}
                   />
                   <EnzymeCategory
                     title={tr('Double cutters')}
@@ -407,6 +416,7 @@ export default function GelDialog({
                     list={cats.double}
                     selected={selected}
                     onToggleEnzyme={toggleEnzyme}
+                    ligatures={enzymeLabelLigatures}
                   />
                 </div>
                 <div>

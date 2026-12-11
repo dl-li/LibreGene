@@ -242,7 +242,7 @@ export function renderEnzymeLabels({
             fontSize: '14px',
             fontFamily: monoFont,
             fontWeight: l.isUnique ? '700' : '350',
-            style: { pointerEvents: 'none' },
+            style: { pointerEvents: 'none', fontFeatureSettings: l.fontFeatureSettings },
           };
           const nameContent = (() => {
             const s = splitEnzName(l.name);
@@ -417,6 +417,9 @@ export function renderEnzymeOverlay({
             fontSize="14px"
             fontFamily={monoFont}
             fontWeight={hoverTextContent.hoveredEntry.isUnique ? '700' : '350'}
+            style={{
+              fontFeatureSettings: hoverTextContent.hoveredEntry.fontFeatureSettings,
+            }}
           >
             {hoverTextContent.ovNameContent}
             {hoverTextContent.methText}
@@ -429,6 +432,9 @@ export function renderEnzymeOverlay({
             fontSize="14px"
             fontFamily={monoFont}
             fontWeight={hoverTextContent.hoveredEntry.isUnique ? '700' : '350'}
+            style={{
+              fontFeatureSettings: hoverTextContent.hoveredEntry.fontFeatureSettings,
+            }}
           >
             {hoverTextContent.ovNameContent}
             {hoverTextContent.methText}

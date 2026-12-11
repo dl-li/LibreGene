@@ -36,6 +36,7 @@ export default function EnzymeDatabaseDialog({
   onEnzymeProviderChange,
   projectEnzymes = null,
   plasmidLength = 0,
+  enzymeLabelLigatures = false,
 }) {
   const { t } = useTranslation();
   const [records, setRecords] = useState(null);
@@ -274,6 +275,7 @@ export default function EnzymeDatabaseDialog({
         cutSites={detailCutSites}
         plasmidLength={plasmidLength}
         currentProvider={enzymeProvider}
+        enzymeLabelLigatures={enzymeLabelLigatures}
       />
     </>
   );

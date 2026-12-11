@@ -55,6 +55,7 @@ export default function WorkspaceDialogs({
   myPrimers,
   myEnzymes,
   enzymeFilter,
+  enzymeLabelLigatures = false,
   onEnzymeFilterChange,
   enzymeProvider,
   onEnzymeProviderChange,
@@ -146,6 +147,7 @@ export default function WorkspaceDialogs({
           enzymes={enzymes}
           sequenceLength={sequence?.length ?? 0}
           enzymeFilter={enzymeFilter}
+          enzymeLabelLigatures={enzymeLabelLigatures}
           onEnzymeFilterChange={onEnzymeFilterChange}
           myEnzymes={myEnzymes}
           enzymeProvider={enzymeProvider}
@@ -171,6 +173,7 @@ export default function WorkspaceDialogs({
           onEnzymeProviderChange={onEnzymeProviderChange}
           projectEnzymes={enzymes}
           plasmidLength={sequence?.length ?? 0}
+          enzymeLabelLigatures={enzymeLabelLigatures}
         />
       )}
 
@@ -196,6 +199,7 @@ export default function WorkspaceDialogs({
               enzymes={enzymes}
               myEnzymes={myEnzymes}
               enzymeFilter={enzymeFilter}
+              enzymeLabelLigatures={enzymeLabelLigatures}
               dialogState={pluginDialogs[plugin.dialogKey]}
               onOpenSnapshot={onOpenSnapshot}
               sequence={sequence}

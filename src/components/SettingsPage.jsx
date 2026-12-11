@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { T, useTranslation } from '@/i18n';
 import { PRIMER_TM_ALGORITHM_OPTIONS, PRIMER_TM_MODE_OPTIONS } from '@/tmParams';
+import EnzymeLigaturePreview from './EnzymeLigaturePreview';
 
 async function notify(message, options = {}) {
   const dialog = await import('@tauri-apps/plugin-dialog');
@@ -179,6 +180,8 @@ export default function SettingsPage({
   setMethylationOverlap,
   maxEnzymeSites = 50,
   onMaxEnzymeSitesChange,
+  enzymeLabelLigatures = false,
+  onToggleEnzymeLabelLigatures,
   primerSeedLength,
   setPrimerSeedLength,
   tmParams,
@@ -534,6 +537,22 @@ export default function SettingsPage({
 
             {activeSection.id === 'enzymes' && (
               <div className="divide-y divide-border/60">
+                <SettingRow
+                  label="Handwritten ligatures for enzyme labels"
+                  hint={
+                    <>
+                      <T>{"Use Cascadia Code's cursive connected letterforms for enzyme names"}</T>
+                      <div className="mt-2">
+                        <EnzymeLigaturePreview enabled={enzymeLabelLigatures} />
+                      </div>
+                    </>
+                  }
+                >
+                  <Checkbox
+                    checked={enzymeLabelLigatures}
+                    onCheckedChange={onToggleEnzymeLabelLigatures}
+                  />
+                </SettingRow>
                 <SettingRow
                   label="Hide enzymes with many cut sites"
                   hint='Applies to every enzyme filter, including "All"'

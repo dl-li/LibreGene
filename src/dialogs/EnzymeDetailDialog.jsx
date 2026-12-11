@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ChevronRight } from 'lucide-react';
-import { monoFont, splitEnzymeName } from '../editorConstants';
+import { enzymeFontFeatureSettings, monoFont, splitEnzymeName } from '../editorConstants';
 import { getRelatedEnzymes } from '../enzymeRelated';
 import { PROVIDER_LABEL, PROVIDER_ORDER, findProviderEntry } from '../enzymeProviders';
 import { T, useTranslation } from '@/i18n';
@@ -20,12 +20,16 @@ function Field({ label, children }) {
   );
 }
 
-function EnzymeName({ name, className = '' }) {
+function EnzymeName({ name, className = '', ligatures }) {
   const s = splitEnzymeName(name);
   return (
     <span
       className={`text-blue-700 dark:text-blue-400 ${className}`}
-      style={{ fontFamily: monoFont, fontWeight: 700 }}
+      style={{
+        fontFamily: monoFont,
+        fontFeatureSettings: enzymeFontFeatureSettings(ligatures),
+        fontWeight: 700,
+      }}
     >
       {s.normal ? (
         <>
@@ -88,6 +92,7 @@ export default function EnzymeDetailDialog({
   cutSites = null,
   plasmidLength = 0,
   currentProvider = 'all',
+  enzymeLabelLigatures = false,
 }) {
   const { t } = useTranslation();
   const entry = useMemo(
@@ -131,7 +136,7 @@ export default function EnzymeDetailDialog({
       <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto px-8">
         <DialogHeader>
           <DialogTitle className="flex flex-col items-start gap-0.5">
-            <EnzymeName name={record.name} className="text-lg" />
+            <EnzymeName name={record.name} className="text-lg" ligatures={enzymeLabelLigatures} />
             {aliases.length > 0 && (
               <span className="text-sm font-normal text-muted-foreground">
                 <T>{'Aliases:'}</T> {aliases.join(', ')}
@@ -217,7 +222,10 @@ export default function EnzymeDetailDialog({
                                 ? 'bg-blue-600 text-white ring-blue-600'
                                 : 'bg-transparent text-blue-700 dark:text-blue-400 ring-blue-600/30 hover:bg-blue-50 dark:ring-blue-400/35 dark:hover:bg-blue-950/50'
                             }`}
-                            style={{ fontFamily: monoFont }}
+                            style={{
+                              fontFamily: monoFont,
+                              fontFeatureSettings: enzymeFontFeatureSettings(enzymeLabelLigatures),
+                            }}
                             onClick={() => setVariantSel((cur) => ({ ...cur, [key]: i }))}
                           >
                             {v.name}

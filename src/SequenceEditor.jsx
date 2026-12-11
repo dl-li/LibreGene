@@ -171,6 +171,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   onTogglePrimers,
   showEnzymes,
   onToggleEnzymes,
+  enzymeLabelLigatures = false,
   enzymeFilter,
   onEnzymeFilterChange,
   enzymeProvider,
@@ -819,6 +820,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     features,
     enrichedPrimers,
     enzymes,
+    enzymeLabelLigatures,
     numRows,
     rowStarts,
     rowCounts,
@@ -2681,6 +2683,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
 
   const { enzymeLayout, enzymeLinesPath, totalNameCounts } = useEnzymeGeometry({
     visibleEnzymes,
+    enzymeLabelLigatures,
     enzymeRowTracks,
     hiddenEnzKeys,
     lp,
@@ -3256,6 +3259,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           enzymeDetailCutSites={enzymeDetailCutSites}
           cleanSeq={cleanSeq}
           enzymeProvider={enzymeProvider}
+          enzymeLabelLigatures={enzymeLabelLigatures}
           primerAlignmentPrimer={primerAlignmentPrimer}
           createPrimerSeq={createPrimerSeq}
           setPrimerAlignmentPrimer={setPrimerAlignmentPrimer}

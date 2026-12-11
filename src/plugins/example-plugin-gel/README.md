@@ -17,7 +17,7 @@ only runtime dependency is React.
 ## Host contract
 
 - The host renders the dialog component with props
-  `{ open, onOpenChange, sequence, fileName, enzymes, topology, myEnzymes, dialogState }`.
+  `{ open, onOpenChange, sequence, fileName, enzymes, topology, myEnzymes, dialogState, enzymeFilter, enzymeLabelLigatures }`.
 - `enzymes` is the per-site restriction list from project data
   (`[{ name, recSeq, cutIndex, botCutIndex, ... }]`, 0-based coordinates).
 - `topology` is `'circular'` or `'linear'`.
@@ -27,6 +27,8 @@ only runtime dependency is React.
 - `enzymeFilter` is the editor's current enzyme-set filter; it seeds the
   default enzyme group. When absent (outside LibreGene), the plugin falls
   back to reading localStorage `enzymeFilter`, then `'unique+twice'`.
+- `enzymeLabelLigatures` controls handwritten ligatures in enzyme names and
+  defaults to `false`.
 - Styling assumes Tailwind CSS with shadcn-style theme tokens.
 
 ## Simulation model

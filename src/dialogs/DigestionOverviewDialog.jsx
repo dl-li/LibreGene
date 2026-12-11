@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/select';
 import { LoaderCircle } from 'lucide-react';
 import { getEnzymeDatabase } from '../tauriApi';
-import { monoFont } from '../editorConstants';
+import { enzymeFontFeatureSettings, monoFont } from '../editorConstants';
 import { splitEnzName } from '../editor/seqUtils';
 import {
   ENZYME_FILTER_OPTIONS,
@@ -20,7 +20,7 @@ import {
 import { findProviderEntry, hasProvider } from '../enzymeProviders';
 import { T, useTranslation } from '@/i18n';
 
-function EnzymeName({ enzyme }) {
+function EnzymeName({ enzyme, ligatures }) {
   const split = splitEnzName(enzyme.name);
   const color = enzyme.gray
     ? 'var(--editor-faint)'
@@ -33,6 +33,7 @@ function EnzymeName({ enzyme }) {
     <span
       style={{
         fontFamily: monoFont,
+        fontFeatureSettings: enzymeFontFeatureSettings(ligatures),
         fontWeight: enzyme.pairCount === 1 ? 700 : 350,
         color,
       }}
@@ -56,6 +57,7 @@ export default function DigestionOverviewDialog({
   enzymes = [],
   sequenceLength = 0,
   enzymeFilter = 'unique+twice',
+  enzymeLabelLigatures = false,
   onEnzymeFilterChange,
   myEnzymes = [],
   enzymeProvider = 'all',
@@ -192,7 +194,7 @@ export default function DigestionOverviewDialog({
                         role="cell"
                         className="sticky left-0 z-10 w-44 shrink-0 border-r border-border/60 bg-card px-4 py-2.5 whitespace-nowrap group-hover:bg-muted"
                       >
-                        <EnzymeName enzyme={enzyme} />
+                        <EnzymeName enzyme={enzyme} ligatures={enzymeLabelLigatures} />
                       </div>
                       <div
                         role="cell"

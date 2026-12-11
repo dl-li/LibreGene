@@ -18,7 +18,8 @@
     "topology",
     "myEnzymes",
     "dialogState",
-    "enzymeFilter"
+    "enzymeFilter",
+    "enzymeLabelLigatures"
   ],
   "constraints": {
     "dnaOnly": true
@@ -31,6 +32,7 @@
     "sequence": "Plain DNA string",
     "enzymes": "Per-site restriction enzyme list from project data: [{ name, recSeq, cutIndex, botCutIndex, cutType?, methylationBlocked? }]; cutIndex is the 0-based position the cut falls before",
     "topology": "'circular' | 'linear'",
-    "enzymeFilter": "Editor's current enzyme-set filter; seeds the default enzyme group. Without it the plugin falls back to localStorage `enzymeFilter`, then 'unique+twice'"
+    "enzymeFilter": "Editor's current enzyme-set filter; seeds the default enzyme group. Without it the plugin falls back to localStorage `enzymeFilter`, then 'unique+twice'",
+    "enzymeLabelLigatures": "Whether enzyme names use handwritten contextual ligatures; defaults to false"
   }
 }

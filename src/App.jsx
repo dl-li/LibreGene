@@ -82,6 +82,8 @@ export default function App() {
     onToggleThickFeatureLines,
     showEnzymes,
     onToggleEnzymes,
+    enzymeLabelLigatures,
+    onToggleEnzymeLabelLigatures,
     enzymeFilter,
     onEnzymeFilterChange,
     enzymeProvider,
@@ -718,6 +720,7 @@ export default function App() {
       onToggleThickFeatureLines,
       showEnzymes,
       onToggleEnzymes,
+      enzymeLabelLigatures,
       enzymeFilter,
       onEnzymeFilterChange,
       enzymeProvider,
@@ -772,6 +775,7 @@ export default function App() {
       onToggleThickFeatureLines,
       showEnzymes,
       onToggleEnzymes,
+      enzymeLabelLigatures,
       enzymeFilter,
       onEnzymeFilterChange,
       enzymeProvider,
@@ -979,6 +983,8 @@ export default function App() {
           setMethylationOverlap={setMethylationOverlap}
           maxEnzymeSites={maxEnzymeSites}
           onMaxEnzymeSitesChange={onMaxEnzymeSitesChange}
+          enzymeLabelLigatures={enzymeLabelLigatures}
+          onToggleEnzymeLabelLigatures={onToggleEnzymeLabelLigatures}
           primerSeedLength={primerSeedLength}
           setPrimerSeedLength={setPrimerSeedLength}
           tmParams={tmParams}

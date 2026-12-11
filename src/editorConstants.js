@@ -12,6 +12,8 @@ export const charHeight = cw;
 export const monoFont =
   '"Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
 export const sansFont = 'sans-serif';
+export const enzymeFontFeatureSettings = (enabled = false) =>
+  enabled ? '"calt" on, "ss01" on' : '"calt" off, "ss01" off';
 export const springAnim = 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)';
 
 const _ctx =
@@ -50,9 +52,9 @@ export const complement = (c) => {
   return c === c.toLowerCase() ? comp.toLowerCase() : comp;
 };
 
-export const measureWidth = (text, font) => {
+export const measureWidth = (text, font, ligatures = true) => {
   if (!_ctx) return text.length * 8;
-  const key = `${font}|${text}`;
+  const key = `${ligatures}|${font}|${text}`;
   const cached = _wCache.get(key);
   if (cached !== undefined) return cached;
   if (_wCache.size >= CACHE_MAX) {
@@ -63,13 +65,14 @@ export const measureWidth = (text, font) => {
     }
   }
   _ctx.font = font;
+  _ctx.fontFeatureSettings = enzymeFontFeatureSettings(ligatures);
   const w = _ctx.measureText(text).width;
   _wCache.set(key, w);
   return w;
 };
 
-export const enzLabelW = (name, isUnique) =>
-  measureWidth(name, `${isUnique ? '700 ' : '350 '}14px ${monoFont}`) + 4;
+export const enzLabelW = (name, isUnique, ligatures = false) =>
+  measureWidth(name, `${isUnique ? '700 ' : '350 '}14px ${monoFont}`, ligatures) + 4;
 export const primerLabelW = (name) => measureWidth(name, 'italic 600 12px TeX Gyre Heros');
 export const featLabelW = (name) => measureWidth(name, 'italic 600 12px TeX Gyre Heros');
 

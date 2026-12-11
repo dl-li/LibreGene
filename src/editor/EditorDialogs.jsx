@@ -25,6 +25,7 @@ export default function EditorDialogs({
   enzymeDetailCutSites,
   cleanSeq,
   enzymeProvider,
+  enzymeLabelLigatures = false,
   primerAlignmentPrimer,
   createPrimerSeq,
   setPrimerAlignmentPrimer,
@@ -77,6 +78,7 @@ export default function EditorDialogs({
         cutSites={enzymeDetailCutSites}
         plasmidLength={cleanSeq.length}
         currentProvider={enzymeProvider}
+        enzymeLabelLigatures={enzymeLabelLigatures}
       />
       <PrimerAlignmentDialog
         primer={primerAlignmentPrimer}

@@ -74,6 +74,7 @@ function ProjectWorkspace({
   onToggleThickFeatureLines,
   showEnzymes,
   onToggleEnzymes,
+  enzymeLabelLigatures = false,
   enzymeFilter,
   onEnzymeFilterChange,
   enzymeProvider = 'all',
@@ -1232,6 +1233,7 @@ function ProjectWorkspace({
               onTogglePrimers={onTogglePrimers}
               showEnzymes={showEnzymes}
               onToggleEnzymes={onToggleEnzymes}
+              enzymeLabelLigatures={enzymeLabelLigatures}
               enzymeFilter={enzymeFilter}
               onEnzymeFilterChange={onEnzymeFilterChange}
               enzymeProvider={enzymeProvider}
@@ -1401,6 +1403,7 @@ function ProjectWorkspace({
         myPrimers={myPrimers}
         myEnzymes={myEnzymes}
         enzymeFilter={enzymeFilter}
+        enzymeLabelLigatures={enzymeLabelLigatures}
         onEnzymeFilterChange={onEnzymeFilterChange}
         enzymeProvider={enzymeProvider}
         onEnzymeProviderChange={onEnzymeProviderChange}

@@ -1,5 +1,11 @@
 import { useMemo, useRef } from 'react';
-import { enzLabelW, getX, measureWidth, monoFont } from '../editorConstants';
+import {
+  enzLabelW,
+  enzymeFontFeatureSettings,
+  getX,
+  measureWidth,
+  monoFont,
+} from '../editorConstants';
 import { splitEnzName } from './seqUtils';
 
 // Enzyme cut geometry: one layout entry per cut pair (cut-twice enzymes get 2
@@ -7,6 +13,7 @@ import { splitEnzName } from './seqUtils';
 // ² badge.
 export default function useEnzymeGeometry({
   visibleEnzymes,
+  enzymeLabelLigatures = false,
   enzymeRowTracks,
   hiddenEnzKeys,
   lp,
@@ -16,7 +23,7 @@ export default function useEnzymeGeometry({
   rowStarts,
   enzymes,
 }) {
-  // Label widths depend only on name/isUnique, not position — cache them so
+  // Label widths depend only on name/isUnique/ligatures, not position — cache them so
   // scrolling (which re-filters visibleEnzymes) doesn't re-measure text.
   const metricsCache = useRef(new Map());
   // Pre-compute enzyme geometry — one entry per cut pair (cut-twice enzymes get 2 entries)
@@ -36,21 +43,23 @@ export default function useEnzymeGeometry({
         const enzLift = labelHidden ? 0 : (enzymeRowTracks[trackKey] || {})[row] || 0;
 
         const entryId = `${e.id}_p${pi}`;
-        let metrics = cache.get(entryId);
+        const metricsKey = `${entryId}|${enzymeLabelLigatures}`;
+        let metrics = cache.get(metricsKey);
         if (!metrics) {
-          const enzW = enzLabelW(e.name, e.isUnique);
+          const enzW = enzLabelW(e.name, e.isUnique, enzymeLabelLigatures);
           // Pre-compute exact label width (italic + normal parts)
           const s = splitEnzName(e.name);
           const baseFont = `${e.isUnique ? '700' : '350'} 14px ${monoFont}`;
           let exactW;
           if (s.normal) {
             exactW =
-              measureWidth(s.italic, `italic ${baseFont}`) + measureWidth(s.normal, baseFont);
+              measureWidth(s.italic, `italic ${baseFont}`, enzymeLabelLigatures) +
+              measureWidth(s.normal, baseFont, enzymeLabelLigatures);
           } else {
-            exactW = measureWidth(e.name, baseFont);
+            exactW = measureWidth(e.name, baseFont, enzymeLabelLigatures);
           }
           metrics = { enzW, exactW };
-          cache.set(entryId, metrics);
+          cache.set(metricsKey, metrics);
         }
         const { enzW, exactW } = metrics;
 
@@ -69,6 +78,7 @@ export default function useEnzymeGeometry({
           isUnique: e.isUnique,
           enzW,
           exactW,
+          fontFeatureSettings: enzymeFontFeatureSettings(enzymeLabelLigatures),
           labelHidden,
           topCutIndex: cp.topCutIndex,
           botCutIndex: cp.botCutIndex,
@@ -76,7 +86,17 @@ export default function useEnzymeGeometry({
       });
     }
     return entries;
-  }, [visibleEnzymes, enzymeRowTracks, hiddenEnzKeys, lp, getSeqY, colVis, rowOf, rowStarts]);
+  }, [
+    visibleEnzymes,
+    enzymeLabelLigatures,
+    enzymeRowTracks,
+    hiddenEnzKeys,
+    lp,
+    getSeqY,
+    colVis,
+    rowOf,
+    rowStarts,
+  ]);
 
   // Batched enzyme lines
   const enzymeLinesPath = useMemo(() => {
