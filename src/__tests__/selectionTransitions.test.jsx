@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderFeatures, renderFeatureLabels } from '../editor/layers/features';
 import { renderEnzymeLabels } from '../editor/layers/enzymes';
 import { SelectionLayer, SeqSelLayer } from '../editor/layers/selectionLayers';
+import { wholeFeatureSelectionId } from '../editor/useEditorSelection';
 import { cw, getX } from '../editorConstants';
 
 const feature = {
@@ -57,21 +58,69 @@ const geometry = {
   featureLeaveRef: { current: null },
   setHoveredFeature: vi.fn(),
   openFeatureMenu: vi.fn(),
-  featureSelRef: { current: null },
+  selectFeature: vi.fn(),
   setCreateFeatureLoc: vi.fn(),
   setFeatureInfoFeature: vi.fn(),
 };
 
+describe('whole feature selection', () => {
+  const featureSelection = { id: 'f1', selStart: 2, selEnd: 5 };
+
+  it('tracks only the intact text selection created by a feature click', () => {
+    expect(
+      wholeFeatureSelectionId({
+        featureSelection,
+        selectionMode: 'text',
+        selectionSegments: feature.segments,
+        selStart: 2,
+        selEnd: 5,
+      }),
+    ).toBe('f1');
+    expect(
+      wholeFeatureSelectionId({
+        featureSelection,
+        selectionMode: 'text',
+        selectionSegments: null,
+        selStart: 2,
+        selEnd: 5,
+      }),
+    ).toBeNull();
+    expect(
+      wholeFeatureSelectionId({
+        featureSelection,
+        selectionMode: 'text',
+        selectionSegments: feature.segments,
+        selStart: 2,
+        selEnd: 4,
+      }),
+    ).toBeNull();
+  });
+
+  it('excludes codon selections even when feature click metadata is stale', () => {
+    expect(
+      wholeFeatureSelectionId({
+        featureSelection,
+        selectionMode: 'translation',
+        selectionSegments: null,
+        selStart: 2,
+        selEnd: 5,
+      }),
+    ).toBeNull();
+  });
+});
+
 describe('selection type transitions', () => {
-  it('uses the shared text-range transition when a feature bar is clicked', () => {
-    const selectTextRange = vi.fn();
+  it.each([false, true])('uses the shared selection for a feature bar (ORF=%s)', (orf) => {
+    const selectFeature = vi.fn();
+    const clickedFeature = { ...feature, orf };
     const tree = renderFeatures({
       ...geometry,
+      visibleFeatures: [clickedFeature],
       translationDragRef: { current: null },
       cdsFeatureData: {},
       svgRef: { current: null },
       setHoveredCodon: vi.fn(),
-      selectTextRange,
+      selectFeature,
       rowOf: () => 0,
       hoveredCodon: null,
       startTranslationSelection: vi.fn(),
@@ -79,20 +128,21 @@ describe('selection type transitions', () => {
     const handlers = mouseDownHandlers(tree);
     expect(handlers).toHaveLength(1);
     handlers[0](mouseEvent);
-    expect(selectTextRange).toHaveBeenCalledWith(2, 5, { segments: feature.segments });
+    expect(selectFeature).toHaveBeenCalledWith(clickedFeature);
   });
 
-  it.each(['+', '-'])('uses the shared transition for %s feature labels', (strand) => {
-    const selectTextRange = vi.fn();
+  it.each(['+', '-'])('uses the shared selection for %s feature labels', (strand) => {
+    const selectFeature = vi.fn();
+    const clickedFeature = { ...feature, strand };
     const tree = renderFeatureLabels({
       ...geometry,
-      visibleFeatures: [{ ...feature, strand }],
-      selectTextRange,
+      visibleFeatures: [clickedFeature],
+      selectFeature,
     });
     const handlers = mouseDownHandlers(tree);
     expect(handlers).toHaveLength(1);
     handlers[0](mouseEvent);
-    expect(selectTextRange).toHaveBeenCalledWith(2, 5, { segments: feature.segments });
+    expect(selectFeature).toHaveBeenCalledWith(clickedFeature);
   });
 
   it('prepares a text-compatible selection before selecting an enzyme label', () => {

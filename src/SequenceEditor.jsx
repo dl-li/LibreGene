@@ -18,7 +18,7 @@ import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/t
 import { buildCDSData, isTranslatable } from './editor/translation';
 import useStreamLayout from './editor/useStreamLayout';
 import useAlignmentNavigation from './editor/useAlignmentNavigation';
-import useEditorSelection from './editor/useEditorSelection';
+import useEditorSelection, { wholeFeatureSelectionId } from './editor/useEditorSelection';
 import useEnrichedPrimers from './editor/useEnrichedPrimers';
 import { findSelectedPrimer } from './editor/primerSelection';
 import useTrackPacking from './editor/useTrackPacking';
@@ -290,8 +290,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const [hoveredFeature, setHoveredFeature] = useState(null);
   const featureLeaveRef = useRef(null);
   // Feature whose range produced the current text selection (via feature
-  // click); enables two-stage Backspace: first deletes the feature, then the
-  // sequence. Guarded by exact selStart/selEnd equality at delete time.
+  // click); keeps its label selected and enables two-stage Backspace. Both
+  // behaviors are guarded by exact selStart/selEnd equality.
   const featureSelRef = useRef(null);
   const [featureInfoFeature, setFeatureInfoFeature] = useState(null); // for FeatureInfoDialog (edit mode)
   const [enzymeDetailRecord, setEnzymeDetailRecord] = useState(null); // for EnzymeDetailDialog
@@ -412,6 +412,13 @@ const SequenceEditor = React.memo(function SequenceEditor({
     currentSelColor,
     translationBaseRange,
   } = useEditorSelection({ restoreState, onSelectionChange, topology });
+  const selectedFeatureId = wholeFeatureSelectionId({
+    featureSelection: featureSelRef.current,
+    selectionMode,
+    selectionSegments,
+    selStart,
+    selEnd,
+  });
 
   const handlePrimerDesign = useCallback(
     (mode) => {
@@ -1254,9 +1261,11 @@ const SequenceEditor = React.memo(function SequenceEditor({
 
   // Select a feature as a text selection spanning its full extent (same as left-click)
   const selectFeature = useCallback(
-    (f) => {
+    (f, { resetCursor = false } = {}) => {
       const [fStart, fEnd] = featureSelRange(f);
-      selectTextRange(fStart, fEnd, { segments: f.segments });
+      const segments = f.segments?.length ? f.segments : [{ start: f.start, end: f.end }];
+      featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
+      selectTextRange(fStart, fEnd, { resetCursor, segments });
     },
     [selectTextRange],
   );
@@ -2151,11 +2160,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         }
         clearCursorTimer();
       } else {
-        // 'seq' | 'feature'
-        selectTextRange(hit.start, hit.end, {
-          resetCursor: true,
-          segments: hit.type === 'feature' ? hit.ref.segments : null,
-        });
+        if (hit.type === 'feature') selectFeature(hit.ref, { resetCursor: true });
+        else selectTextRange(hit.start, hit.end, { resetCursor: true });
         setHoveredEnzyme(null);
       }
       scrollToSeqIndex(hit.start);
@@ -2164,6 +2170,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       enzymes,
       clearCursorTimer,
       selectTextRange,
+      selectFeature,
       prepareEnzymeSelection,
       scrollToSeqIndex,
       lastEnzymeSelRef,
@@ -2438,8 +2445,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         svgRef,
         setHoveredCodon,
         openFeatureMenu,
-        featureSelRef,
-        selectTextRange,
+        selectFeature,
         setCreateFeatureLoc,
         setFeatureInfoFeature,
         rowOf,
@@ -2456,7 +2462,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       sp,
       rowOf,
       rowStarts,
-      selectTextRange,
+      selectFeature,
       lp,
       cdsFeatureData,
       solidLineCols,
@@ -2503,6 +2509,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         visibleFeatures,
         featureRowRange,
         hoveredFeature,
+        selectedFeatureId,
         featureLabelsBelow: featureLabelsBelow || continuous,
         labelViewport,
         labelBounds,
@@ -2520,8 +2527,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         featureLeaveRef,
         setHoveredFeature,
         openFeatureMenu,
-        featureSelRef,
-        selectTextRange,
+        selectFeature,
         setCreateFeatureLoc,
         setFeatureInfoFeature,
       }),
@@ -2530,10 +2536,11 @@ const SequenceEditor = React.memo(function SequenceEditor({
       visibleFeatures,
       featureRowRange,
       hoveredFeature,
+      selectedFeatureId,
       featureRowTracks,
       getSeqY,
       sp,
-      selectTextRange,
+      selectFeature,
       lp,
       alignLaneInfo,
       openFeatureMenu,

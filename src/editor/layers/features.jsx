@@ -5,8 +5,8 @@ import {
   monoFont,
   springAnim,
   getX,
-  featureSelRange,
   featLabelW,
+  selectionColor,
 } from '../../editorConstants';
 import { editorCanvasHex, ensureReadableColor } from '../colors';
 import { truncatedLabel } from '../seqUtils';
@@ -39,8 +39,7 @@ export function renderFeatures({
   svgRef,
   setHoveredCodon,
   openFeatureMenu,
-  featureSelRef,
-  selectTextRange,
+  selectFeature,
   setCreateFeatureLoc,
   setFeatureInfoFeature,
   rowOf,
@@ -217,11 +216,7 @@ export function renderFeatures({
                     }
                   }
 
-                  const [fStart, fEnd] = featureSelRange(f);
-                  featureSelRef.current = f.orf
-                    ? null
-                    : { id: f.id, selStart: fStart, selEnd: fEnd };
-                  selectTextRange(fStart, fEnd, { segments: f.segments });
+                  selectFeature(f);
                 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
@@ -391,6 +386,7 @@ export function renderFeatureLabels({
   visibleFeatures,
   featureRowRange = null,
   hoveredFeature,
+  selectedFeatureId = null,
   featureLabelsBelow,
   // Continuous mode: SVG-x window of the viewport; long-range labels clamp
   // into it (fwd to the left edge, rev to the right edge) so they stay readable.
@@ -410,8 +406,7 @@ export function renderFeatureLabels({
   featureLeaveRef,
   setHoveredFeature,
   openFeatureMenu,
-  featureSelRef,
-  selectTextRange,
+  selectFeature,
   setCreateFeatureLoc,
   setFeatureInfoFeature,
 }) {
@@ -428,7 +423,8 @@ export function renderFeatureLabels({
     labelColor,
     labelText,
     fullText,
-    isHovered,
+    isExpanded,
+    isSelected,
   }) => {
     let textX = lx;
     let textAnchor = lAnchor;
@@ -443,7 +439,7 @@ export function renderFeatureLabels({
       if (clipWidth <= 0) return null;
       textX = lAnchor === 'end' ? clipEnd : clipStart;
       clipId = `${labelIdPrefix}-clip-${clipCount++}`;
-      scrollW = isHovered ? Math.max(0, featLabelW(fullText) - clipWidth + 4) : 0;
+      scrollW = isExpanded ? Math.max(0, featLabelW(fullText) - clipWidth + 4) : 0;
       if (scrollW > 0) {
         textX = clipStart;
         textAnchor = 'start';
@@ -456,6 +452,24 @@ export function renderFeatureLabels({
             animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite alternate`,
           }
         : undefined;
+    const labelWidth = featLabelW(labelText);
+    const underlineX1 = labelBounds ? clipStart : lAnchor === 'end' ? lx - labelWidth : lx;
+    const underlineX2 = labelBounds
+      ? clipStart + Math.min(labelWidth, clipWidth)
+      : lAnchor === 'end'
+        ? lx
+        : lx + labelWidth;
+    const underline = isSelected ? (
+      <line
+        x1={underlineX1}
+        x2={underlineX2}
+        y1={textProps.y + 3}
+        y2={textProps.y + 3}
+        stroke={selectionColor}
+        strokeWidth={1}
+        pointerEvents="none"
+      />
+    ) : null;
     const texts = (
       <>
         <text
@@ -485,7 +499,13 @@ export function renderFeatureLabels({
         </text>
       </>
     );
-    if (!clipId) return texts;
+    if (!clipId)
+      return (
+        <>
+          {texts}
+          {underline}
+        </>
+      );
     return (
       <>
         <defs>
@@ -502,6 +522,7 @@ export function renderFeatureLabels({
             fill="transparent"
           />
           {texts}
+          {underline}
         </g>
       </>
     );
@@ -510,13 +531,15 @@ export function renderFeatureLabels({
     const isRev = f.strand === '-';
     const isFwd = f.strand === '+';
     const isHovered = hoveredFeature === f.id;
+    const isSelected = selectedFeatureId === f.id;
+    const isExpanded = isHovered || isSelected;
     const { full: fullText, short: shortText } = truncatedLabel(
       f.name,
       isRev,
       isFwd,
       featureLabelsBelow ? Infinity : 12,
     );
-    const labelText = isHovered ? fullText : shortText;
+    const labelText = isExpanded ? fullText : shortText;
 
     const rowLabels = {};
     const seenRows = new Set();
@@ -627,9 +650,7 @@ export function renderFeatureLabels({
               e.stopPropagation();
               e.preventDefault();
 
-              const [fStart, fEnd] = featureSelRange(f);
-              featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
-              selectTextRange(fStart, fEnd, { segments: f.segments });
+              selectFeature(f);
             }}
             onDoubleClick={(e) => {
               e.stopPropagation();
@@ -645,7 +666,8 @@ export function renderFeatureLabels({
               labelColor,
               labelText,
               fullText,
-              isHovered,
+              isExpanded,
+              isSelected,
             })}
           </g>
         );
@@ -669,9 +691,7 @@ export function renderFeatureLabels({
             e.stopPropagation();
             e.preventDefault();
 
-            const [fStart, fEnd] = featureSelRange(f);
-            featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
-            selectTextRange(fStart, fEnd, { segments: f.segments });
+            selectFeature(f);
           }}
           onDoubleClick={(e) => {
             e.stopPropagation();
@@ -687,7 +707,8 @@ export function renderFeatureLabels({
             labelColor,
             labelText,
             fullText,
-            isHovered,
+            isExpanded,
+            isSelected,
           })}
         </g>
       );
@@ -698,12 +719,12 @@ export function renderFeatureLabels({
       };
     });
   };
-  // Paint order = z-order: labels of the hovered feature render last so
-  // they are never occluded by other features' labels.
+  // Paint order = z-order: hovered and selected labels render last so they
+  // are never occluded by other features' labels.
   const rest = [];
   const hovered = [];
   for (const f of visibleFeatures) {
-    (hoveredFeature === f.id ? hovered : rest).push(...labelsFor(f));
+    (hoveredFeature === f.id || selectedFeatureId === f.id ? hovered : rest).push(...labelsFor(f));
   }
   if (labelViewport) {
     // Continuous mode: edge-clamped labels stack deterministically. At the

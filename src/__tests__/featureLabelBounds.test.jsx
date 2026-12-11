@@ -35,8 +35,7 @@ const geometry = {
   featureLeaveRef: { current: null },
   setHoveredFeature: vi.fn(),
   openFeatureMenu: vi.fn(),
-  featureSelRef: { current: null },
-  selectTextRange: vi.fn(),
+  selectFeature: vi.fn(),
   setCreateFeatureLoc: vi.fn(),
   setFeatureInfoFeature: vi.fn(),
 };
@@ -52,6 +51,23 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('text-anchor="start"');
     expect(html).toContain('DNA helicase, transcript variant X2');
+  });
+
+  it('expands, scrolls, and underlines a selected label without hover', () => {
+    const html = renderToString(
+      <>
+        {renderFeatureLabels({
+          ...geometry,
+          hoveredFeature: null,
+          selectedFeatureId: 'pif1',
+        })}
+      </>,
+    );
+
+    expect(html).toContain('DNA helicase, transcript variant X2');
+    expect(html).toContain('featureLabelScroll');
+    expect(html).toContain('stroke="var(--editor-selection)"');
+    expect(html).toContain('stroke-width="1"');
   });
 
   it('clips a long reverse label at the right viewport edge', () => {

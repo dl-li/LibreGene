@@ -45,10 +45,9 @@ const geometry = {
   featureLeaveRef: { current: null },
   setHoveredFeature: vi.fn(),
   openFeatureMenu: vi.fn(),
-  featureSelRef: { current: null },
+  selectFeature: vi.fn(),
   setCreateFeatureLoc: vi.fn(),
   setFeatureInfoFeature: vi.fn(),
-  selectTextRange: vi.fn(),
   translationDragRef: { current: null },
   cdsFeatureData: {
     cds: {

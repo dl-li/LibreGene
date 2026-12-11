@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { enzymeActiveBlue, selectionColor } from '../editorConstants';
 
+export function wholeFeatureSelectionId({
+  featureSelection,
+  selectionMode,
+  selectionSegments,
+  selStart,
+  selEnd,
+}) {
+  if (!featureSelection || selectionMode !== 'text' || !selectionSegments) return null;
+  return selStart === featureSelection.selStart && selEnd === featureSelection.selEnd
+    ? featureSelection.id
+    : null;
+}
+
 export default function useEditorSelection({ restoreState, onSelectionChange, topology }) {
   const [cursorIndex, setCursorIndex] = useState(null);
   const [selStart, setSelStartValue] = useState(null);
