@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { enzymeActiveBlue, selectionColor } from '../editorConstants';
 
-export function wholeFeatureSelectionId({
-  featureSelection,
-  selectionMode,
-  selectionSegments,
-  selStart,
-  selEnd,
-}) {
-  if (!featureSelection || selectionMode !== 'text' || !selectionSegments) return null;
+export function wholeFeatureSelectionId({ featureSelection, selectionMode, selStart, selEnd }) {
+  if (!featureSelection || selectionMode !== 'text') return null;
   return selStart === featureSelection.selStart && selEnd === featureSelection.selEnd
     ? featureSelection.id
     : null;

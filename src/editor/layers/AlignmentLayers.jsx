@@ -257,8 +257,8 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
     fontStyle: 'italic',
     fill: 'var(--editor-secondary)',
   };
-  // Long names are middle-truncated to LABEL_MAX_W; hovering scrolls the
-  // full name via a CSS marquee (distance = overflow width).
+  // Long names are middle-truncated to LABEL_MAX_W; hovering loops two copies
+  // of the full name in one direction via a CSS marquee.
   const LABEL_MAX_W = 140;
   const middleTruncate = (name) => {
     if (featLabelW(name) <= LABEL_MAX_W) return name;
@@ -322,7 +322,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
           const labelHover = hoverAlignLabel === hKey;
           const hovered = truncated && labelHover;
           const clipId = `align-label-clip-${al.id}-${v.row}`;
-          const scrollW = hovered ? featLabelW(al.name) - featLabelW(short) + 4 : 0;
+          const scrollW = hovered ? featLabelW(al.name) + 24 : 0;
           // Trace toggle: labels of alignments whose .ab1 resolved are
           // underlined and clickable; the expanded track's label is inverted
           // (rect in label color, text in bgColor).
@@ -344,9 +344,9 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
               labelX = labelViewport.right - labelW - reserve;
             }
           }
-          const textEl = (
+          const renderText = (x) => (
             <text
-              x={labelX}
+              x={x}
               y={y}
               textAnchor="start"
               {...textProps}
@@ -358,7 +358,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
                 ...(hovered
                   ? {
                       '--align-label-scroll': `-${scrollW}px`,
-                      animation: 'alignLabelScroll 2.5s linear infinite alternate',
+                      animation: `alignLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite`,
                     }
                   : {}),
               }}
@@ -370,6 +370,12 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
             >
               {labelText}
             </text>
+          );
+          const textEl = (
+            <>
+              {renderText(labelX)}
+              {hovered && renderText(labelX + scrollW)}
+            </>
           );
           return (
             <g

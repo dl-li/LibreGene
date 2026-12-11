@@ -50,8 +50,10 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('clip-path="url(#test-feature-labels-clip-0)"');
     expect(html).toContain('clip-path="url(#test-feature-labels-clip-0-name)"');
     expect(html).toContain('featureLabelScroll');
+    expect(html).toContain('linear infinite');
+    expect(html).not.toContain('infinite alternate');
     expect(html).toContain('text-anchor="start"');
-    expect(html).toContain('DNA helicase, transcript variant X2');
+    expect(html.match(/DNA helicase, transcript variant X2/g)).toHaveLength(4);
     const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
@@ -73,6 +75,34 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
+    expect(html).toContain('x1="64"');
+    expect(html).toContain('x2="200"');
+  });
+
+  it('draws the underline under the full-length PIF1 gene label', () => {
+    const gene = {
+      ...geometry.visibleFeatures[0],
+      id: 'pif1-gene',
+      name: 'PIF1',
+      ftype: 'gene',
+      end: 11430,
+      segments: [{ start: 0, end: 11430 }],
+    };
+    const html = renderToString(
+      <>
+        {renderFeatureLabels({
+          ...geometry,
+          visibleFeatures: [gene],
+          hoveredFeature: null,
+          selectedFeatureId: 'pif1-gene',
+        })}
+      </>,
+    );
+
+    expect(html).toContain('stroke="var(--editor-selection)"');
+    expect(html).toContain('x1="168"');
+    expect(html).toContain('x2="200"');
+    expect(html).not.toContain('featureLabelScroll');
   });
 
   it('clips a long reverse label at the right viewport edge', () => {

@@ -869,7 +869,7 @@ export default function App() {
                     hidden={p.id !== activeId}
                     initialData={initialDataRef.current[p.id]}
                     agentLocked={agentTabs[p.id] === true}
-                    leftViewportInset={sidebarHover ? 224 : 48}
+                    leftViewportInset={48}
                     {...workspaceProps}
                   />
                 ) : (
@@ -882,7 +882,7 @@ export default function App() {
                     topology={p.topology || 'circular'}
                     moleculeType={p.moleculeType || 'dna'}
                     agentLocked={agentTabs[p.id] === true}
-                    leftViewportInset={sidebarHover ? 224 : 48}
+                    leftViewportInset={48}
                     {...workspaceProps}
                   />
                 ),

@@ -481,7 +481,9 @@ export function renderFeatureLabels({
     if (labelBounds && isExpanded && arrowText) {
       const availableNameWidth = Math.max(0, clipWidth - arrowWidth - arrowGap);
       scrollW =
-        availableNameWidth > 0 ? Math.max(0, featLabelW(fullName) - availableNameWidth + 4) : 0;
+        availableNameWidth > 0 && featLabelW(fullName) > availableNameWidth
+          ? featLabelW(fullName) + 24
+          : 0;
       if (scrollW > 0 || availableNameWidth === 0) {
         nameClipStart = arrowText === '>' ? clipStart : clipStart + arrowWidth + arrowGap;
         nameClipWidth = availableNameWidth;
@@ -492,7 +494,7 @@ export function renderFeatureLabels({
         nameClipId = `${clipId}-name`;
       }
     } else if (labelBounds && isExpanded) {
-      scrollW = Math.max(0, featLabelW(fullName) - clipWidth + 4);
+      scrollW = featLabelW(fullName) > clipWidth ? featLabelW(fullName) + 24 : 0;
       if (scrollW > 0) {
         nameX = clipStart;
         nameAnchor = 'start';
@@ -502,27 +504,23 @@ export function renderFeatureLabels({
       scrollW > 0
         ? {
             '--feature-label-scroll': `-${scrollW}px`,
-            animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite alternate`,
+            animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite`,
           }
         : undefined;
-    const underlineX1 = labelBounds
-      ? scrollW > 0
+    const underlineX1 = nameClipId
+      ? nameClipStart
+      : scrollW > 0
         ? clipStart
-        : lAnchor === 'end'
-          ? clipEnd - Math.min(labelWidth, clipWidth)
-          : clipStart
-      : lAnchor === 'end'
-        ? lx - labelWidth
-        : lx;
-    const underlineX2 = labelBounds
-      ? scrollW > 0
+        : nameAnchor === 'end'
+          ? nameX - labelNameWidth
+          : nameX;
+    const underlineX2 = nameClipId
+      ? nameClipStart + nameClipWidth
+      : scrollW > 0
         ? clipEnd
-        : lAnchor === 'end'
-          ? clipEnd
-          : clipStart + Math.min(labelWidth, clipWidth)
-      : lAnchor === 'end'
-        ? lx
-        : lx + labelWidth;
+        : nameAnchor === 'end'
+          ? nameX
+          : nameX + labelNameWidth;
     const underline = isSelected ? (
       <line
         x1={underlineX1}
@@ -567,6 +565,7 @@ export function renderFeatureLabels({
       <>
         <g clipPath={nameClipId ? `url(#${nameClipId})` : undefined}>
           {labelPart(labelName, nameX, nameAnchor, scrollW > 0)}
+          {scrollW > 0 && labelPart(labelName, nameX + scrollW, 'start', true)}
         </g>
         {arrowText ? labelPart(arrowText, arrowX, arrowAnchor) : null}
         {underline}

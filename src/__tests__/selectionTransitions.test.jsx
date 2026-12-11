@@ -84,7 +84,7 @@ describe('whole feature selection', () => {
         selStart: 2,
         selEnd: 5,
       }),
-    ).toBeNull();
+    ).toBe('f1');
     expect(
       wholeFeatureSelectionId({
         featureSelection,
@@ -94,6 +94,18 @@ describe('whole feature selection', () => {
         selEnd: 4,
       }),
     ).toBeNull();
+  });
+
+  it('keeps the full-length PIF1 gene selected without a segment payload', () => {
+    expect(
+      wholeFeatureSelectionId({
+        featureSelection: { id: 'pif1-gene', selStart: 0, selEnd: 11430 },
+        selectionMode: 'text',
+        selectionSegments: null,
+        selStart: 0,
+        selEnd: 11430,
+      }),
+    ).toBe('pif1-gene');
   });
 
   it('excludes codon selections even when feature click metadata is stale', () => {
