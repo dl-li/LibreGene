@@ -93,8 +93,8 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
-    expect(html).toContain('x1="64"');
-    expect(html).toContain('x2="152"');
+    expect(html).toContain('x1="40"');
+    expect(html).toContain('x2="128"');
   });
 
   it('keeps the continuous label window fixed before and after hover', () => {
@@ -115,13 +115,13 @@ describe('feature label viewport bounds', () => {
     expect(collapsed).toContain('··');
     expect(collapsed).not.toContain('featureLabelScroll');
     expect(expanded).toContain('width="320"');
-    expect(expanded).toContain('width="308"');
+    expect(expanded).toContain('width="304"');
     expect(expanded).toContain('featureLabelScroll');
     expect(firstNameX(expanded)).toBe(firstNameX(collapsed));
     for (const html of [collapsed, expanded]) {
       const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
       expect(arrows).toHaveLength(2);
-      expect(arrows.every((arrow) => arrow.includes('x="492"'))).toBe(true);
+      expect(arrows.every((arrow) => arrow.includes('x="480"'))).toBe(true);
     }
   });
 

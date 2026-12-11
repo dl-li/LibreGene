@@ -443,6 +443,8 @@ export function renderFeatureLabels({
     const arrowWidth = featureLabelW(arrowText);
     const arrowGap = arrowText ? 4 : 0;
     const labelNameWidth = featureLabelW(labelName);
+    const compactNameWidth = featureLabelW(compactName);
+    const layoutNameWidth = isExpanded ? compactNameWidth : labelNameWidth;
     const labelWidth = labelNameWidth + arrowWidth + arrowGap;
     let clipId = null;
     let nameClipId = null;
@@ -479,7 +481,7 @@ export function renderFeatureLabels({
       } else {
         nameX = baseX;
         nameAnchor = 'start';
-        arrowX = baseX + labelNameWidth + arrowGap;
+        arrowX = baseX + layoutNameWidth + arrowGap;
         arrowAnchor = 'start';
       }
     } else if (arrowText === '<') {
@@ -491,22 +493,11 @@ export function renderFeatureLabels({
       } else {
         nameX = baseX;
         nameAnchor = 'end';
-        arrowX = baseX - labelNameWidth - arrowGap;
+        arrowX = baseX - layoutNameWidth - arrowGap;
         arrowAnchor = 'end';
       }
     }
-    if (labelViewport && arrowText === '>') {
-      arrowX = clipEnd;
-      arrowAnchor = 'end';
-      nameX = clipStart;
-      nameAnchor = 'start';
-    } else if (labelViewport && arrowText === '<') {
-      arrowX = clipStart;
-      arrowAnchor = 'start';
-      nameX = clipStart + arrowWidth + arrowGap;
-      nameAnchor = 'start';
-    }
-    const collapsedNameStart = nameAnchor === 'end' ? nameX - featureLabelW(compactName) : nameX;
+    const collapsedNameStart = nameAnchor === 'end' ? nameX - compactNameWidth : nameX;
     if (labelBounds && isExpanded && arrowText) {
       const availableNameWidth = Math.max(0, clipWidth - arrowWidth - arrowGap);
       scrollW =
@@ -514,12 +505,12 @@ export function renderFeatureLabels({
           ? featureLabelW(fullName) + LABEL_LOOP_GAP
           : 0;
       if (scrollW > 0 || availableNameWidth === 0) {
-        nameClipStart = arrowText === '>' ? clipStart : clipStart + arrowWidth + arrowGap;
-        nameClipWidth = availableNameWidth;
+        nameClipStart = collapsedNameStart;
+        nameClipWidth = labelViewport
+          ? Math.min(availableNameWidth, compactNameWidth)
+          : availableNameWidth;
         nameX = collapsedNameStart;
         nameAnchor = 'start';
-        arrowX = arrowText === '>' ? clipEnd : clipStart;
-        arrowAnchor = arrowText === '>' ? 'end' : 'start';
         nameClipId = `${clipId}-name`;
       }
     } else if (labelBounds && isExpanded) {
