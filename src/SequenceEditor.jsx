@@ -258,8 +258,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
   // ProjectWorkspace renders the continuous-mode alignment navigator next to
   // its top scrollbar; jumpToAlignSite is exposed through this ref.
   alignNavRef,
-  // Width of the collapsed sidebar icon rail overlaying the content's left
-  // edge (main window only); feature-label clamping stays clear of it.
+  // Current sidebar width overlaying the content's left edge (main window
+  // only); feature-label clamping stays clear of it.
   leftViewportInset = 0,
 }) {
   const { t } = useTranslation();
@@ -2489,17 +2489,16 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const labelBounds = useMemo(() => {
     const el = containerRef.current;
     const padL = el ? parseFloat(window.getComputedStyle(el).paddingLeft) || 0 : 16;
-    const viewportLeft =
-      el && svgRef.current
-        ? el.getBoundingClientRect().left - svgRef.current.getBoundingClientRect().left
-        : scrollX - padL;
+    const padR = el ? parseFloat(window.getComputedStyle(el).paddingRight) || 0 : 16;
+    const centerOffset = Math.max(0, (viewportW - padL - padR - svgWidth) / 2);
+    const viewportLeft = scrollX - padL - centerOffset;
     const right = viewportLeft + viewportW - 32;
     return {
       left: viewportLeft + leftViewportInset + 48,
       right,
       rightFeat: right - (onHideAlignment ? 26 : 8),
     };
-  }, [scrollX, viewportW, leftViewportInset, onHideAlignment]);
+  }, [scrollX, viewportW, leftViewportInset, onHideAlignment, svgWidth]);
   const labelViewport = continuous ? labelBounds : null;
 
   const renderedFeatureLabels = useMemo(

@@ -87,8 +87,8 @@ function ProjectWorkspace({
   showTextColor = true,
   onToggleTextColor,
   highContrastTextColors = false,
-  // Width of the collapsed sidebar icon rail overlaying the content's left
-  // edge (main window); forwarded to SequenceEditor for label clamping.
+  // Current sidebar width overlaying the content's left edge (main window);
+  // forwarded to SequenceEditor for label clamping.
   leftViewportInset = 0,
   disabledPlugins,
   onDirtyChange,

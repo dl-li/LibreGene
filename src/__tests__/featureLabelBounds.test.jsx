@@ -48,9 +48,14 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('x="64"');
     expect(html).toContain('width="148"');
     expect(html).toContain('clip-path="url(#test-feature-labels-clip-0)"');
+    expect(html).toContain('clip-path="url(#test-feature-labels-clip-0-name)"');
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('text-anchor="start"');
     expect(html).toContain('DNA helicase, transcript variant X2');
+    const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
+    expect(arrows).toHaveLength(2);
+    expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
+    expect(arrows.every((arrow) => !arrow.includes('feature-label-marquee'))).toBe(true);
   });
 
   it('expands, scrolls, and underlines a selected label without hover', () => {
@@ -83,5 +88,8 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('x="240"');
     expect(html).toContain('width="160"');
     expect(html).toContain('featureLabelScroll');
+    const arrows = html.match(/<text[^>]*>&lt;<\/text>/g) || [];
+    expect(arrows).toHaveLength(2);
+    expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
   });
 });
