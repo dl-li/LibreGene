@@ -1,6 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderFeatureLabels } from '../editor/layers/features';
+import { featureLabelW, LABEL_LOOP_GAP } from '../editorConstants';
 
 const longName = "PIF1 5'-to-3' DNA helicase, transcript variant X2";
 
@@ -54,6 +55,7 @@ describe('feature label viewport bounds', () => {
     expect(html).not.toContain('infinite alternate');
     expect(html).toContain('text-anchor="start"');
     expect(html.match(/DNA helicase, transcript variant X2/g)).toHaveLength(4);
+    expect(html).toContain(`x="${64 + featureLabelW(longName) + LABEL_LOOP_GAP}"`);
     const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
@@ -77,6 +79,28 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('stroke-width="1"');
     expect(html).toContain('x1="64"');
     expect(html).toContain('x2="152"');
+  });
+
+  it('keeps the continuous label window fixed before and after hover', () => {
+    const viewport = { left: 64, right: 1000, rightFeat: 1000 };
+    const continuous = {
+      ...geometry,
+      featureLabelsBelow: true,
+      labelViewport: viewport,
+      labelBounds: viewport,
+      hoveredFeature: null,
+    };
+    const collapsed = renderToString(<>{renderFeatureLabels(continuous)}</>);
+    const expanded = renderToString(
+      <>{renderFeatureLabels({ ...continuous, hoveredFeature: 'pif1' })}</>,
+    );
+
+    expect(collapsed).toContain('width="320"');
+    expect(collapsed).toContain('··');
+    expect(collapsed).not.toContain('featureLabelScroll');
+    expect(expanded).toContain('width="320"');
+    expect(expanded).toContain('width="308"');
+    expect(expanded).toContain('featureLabelScroll');
   });
 
   it('draws the underline under the full-length PIF1 gene label', () => {

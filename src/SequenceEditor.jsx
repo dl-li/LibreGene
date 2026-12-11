@@ -13,6 +13,7 @@ import {
 } from './editorConstants';
 import { alignmentGapSegments, insertionBases } from './editor/alignmentLayout';
 import { continuousTopPadding } from './editor/continuousLayout';
+import { featureLabelLayout } from './editor/featureLabelLayout';
 import { matchedSeqOf, reverseComplement } from './editor/seqUtils';
 import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/textColors';
 import { buildCDSData, isTranslatable } from './editor/translation';
@@ -2485,21 +2486,26 @@ const SequenceEditor = React.memo(function SequenceEditor({
   // edges, accounting for centering, horizontal scroll, the sidebar icon rail,
   // and a margin from the screen edges. `rightFeat` is the clamp line for
   // reverse-strand feature labels in continuous mode.
-  const labelBounds = useMemo(() => {
+  const { labelBounds, labelViewport } = useMemo(() => {
     const el = containerRef.current;
     const padL = el ? parseFloat(window.getComputedStyle(el).paddingLeft) || 0 : 16;
-    const viewportLeft =
+    const padR = el ? parseFloat(window.getComputedStyle(el).paddingRight) || 0 : 16;
+    const measuredViewportLeft =
       el && svgRef.current
         ? el.getBoundingClientRect().left - svgRef.current.getBoundingClientRect().left
-        : scrollX - padL;
-    const right = viewportLeft + viewportW - 32;
-    return {
-      left: viewportLeft + leftViewportInset + 48,
-      right,
-      rightFeat: right - (onHideAlignment ? 26 : 8),
-    };
-  }, [scrollX, viewportW, leftViewportInset, onHideAlignment]);
-  const labelViewport = continuous ? labelBounds : null;
+        : null;
+    return featureLabelLayout({
+      continuous,
+      scrollX,
+      viewportW,
+      leftViewportInset,
+      onHideAlignment,
+      padL,
+      padR,
+      svgWidth,
+      measuredViewportLeft,
+    });
+  }, [continuous, scrollX, viewportW, leftViewportInset, onHideAlignment, svgWidth]);
 
   const renderedFeatureLabels = useMemo(
     () =>

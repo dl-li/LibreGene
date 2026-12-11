@@ -5,12 +5,24 @@ import {
   monoFont,
   springAnim,
   getX,
-  featLabelW,
+  featureLabelW,
   selectionColor,
+  LABEL_LOOP_GAP,
 } from '../../editorConstants';
 import { editorCanvasHex, ensureReadableColor } from '../colors';
 import { truncatedLabel } from '../seqUtils';
 import { isTranslatable } from '../translation';
+
+const CONTINUOUS_LABEL_WIDTH = 320;
+
+function truncateFeatureLabel(name, maxWidth) {
+  if (featureLabelW(name) <= maxWidth) return name;
+  for (let end = name.length - 1; end > 0; end--) {
+    const candidate = `${name.slice(0, end)}··`;
+    if (featureLabelW(candidate) <= maxWidth) return candidate;
+  }
+  return '··';
+}
 
 export function renderFeatures({
   darkMode = false,
@@ -427,9 +439,9 @@ export function renderFeatureLabels({
     isExpanded,
     isSelected,
   }) => {
-    const arrowWidth = featLabelW(arrowText);
+    const arrowWidth = featureLabelW(arrowText);
     const arrowGap = arrowText ? 4 : 0;
-    const labelNameWidth = featLabelW(labelName);
+    const labelNameWidth = featureLabelW(labelName);
     const labelWidth = labelNameWidth + arrowWidth + arrowGap;
     let clipId = null;
     let nameClipId = null;
@@ -446,6 +458,10 @@ export function renderFeatureLabels({
     if (labelBounds) {
       clipEnd = lAnchor === 'end' ? Math.min(lx, labelBounds.right) : labelBounds.right;
       clipStart = lAnchor === 'end' ? labelBounds.left : Math.max(lx, labelBounds.left);
+      if (labelViewport) {
+        if (lAnchor === 'end') clipStart = Math.max(clipStart, clipEnd - CONTINUOUS_LABEL_WIDTH);
+        else clipEnd = Math.min(clipEnd, clipStart + CONTINUOUS_LABEL_WIDTH);
+      }
       clipWidth = clipEnd - clipStart;
       if (clipWidth <= 0) return null;
       clipId = `${labelIdPrefix}-clip-${clipCount++}`;
@@ -481,8 +497,8 @@ export function renderFeatureLabels({
     if (labelBounds && isExpanded && arrowText) {
       const availableNameWidth = Math.max(0, clipWidth - arrowWidth - arrowGap);
       scrollW =
-        availableNameWidth > 0 && featLabelW(fullName) > availableNameWidth
-          ? featLabelW(fullName) + 24
+        availableNameWidth > 0 && featureLabelW(fullName) > availableNameWidth
+          ? featureLabelW(fullName) + LABEL_LOOP_GAP
           : 0;
       if (scrollW > 0 || availableNameWidth === 0) {
         nameClipStart = arrowText === '>' ? clipStart : clipStart + arrowWidth + arrowGap;
@@ -494,7 +510,7 @@ export function renderFeatureLabels({
         nameClipId = `${clipId}-name`;
       }
     } else if (labelBounds && isExpanded) {
-      scrollW = featLabelW(fullName) > clipWidth ? featLabelW(fullName) + 24 : 0;
+      scrollW = featureLabelW(fullName) > clipWidth ? featureLabelW(fullName) + LABEL_LOOP_GAP : 0;
       if (scrollW > 0) {
         nameX = clipStart;
         nameAnchor = 'start';
@@ -609,8 +625,13 @@ export function renderFeatureLabels({
       false,
       featureLabelsBelow ? Infinity : 12,
     );
-    const labelName = isExpanded ? fullName : shortName;
     const arrowText = isRev ? '<' : isFwd ? '>' : '';
+    const continuousNameWidth =
+      CONTINUOUS_LABEL_WIDTH - featureLabelW(arrowText) - (arrowText ? 4 : 0);
+    const compactName = labelViewport
+      ? truncateFeatureLabel(fullName, continuousNameWidth)
+      : shortName;
+    const labelName = isExpanded ? fullName : compactName;
 
     const rowLabels = {};
     const seenRows = new Set();

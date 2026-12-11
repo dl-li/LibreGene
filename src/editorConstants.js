@@ -1,6 +1,7 @@
 export const cw = 12;
 export const startX = 172;
 export const endX = 188;
+export const LABEL_LOOP_GAP = 64;
 export const baseSeqY = 100;
 export const titleBarH = 40;
 export const bgColor = 'var(--editor-background)';
@@ -76,6 +77,7 @@ export const enzLabelW = (name, isUnique, ligatures = false) =>
   measureWidth(name, `${isUnique ? '700 ' : '350 '}14px ${monoFont}`, ligatures) + 4;
 export const primerLabelW = (name) => measureWidth(name, 'italic 600 12px TeX Gyre Heros');
 export const featLabelW = (name) => measureWidth(name, 'italic 600 12px TeX Gyre Heros');
+export const featureLabelW = (name) => measureWidth(name, '600 12px TeX Gyre Heros');
 
 export function splitRange(start, end, charsPerLine) {
   const segments = [];

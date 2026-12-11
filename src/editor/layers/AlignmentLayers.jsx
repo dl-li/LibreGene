@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { cw, bgColor, featLabelW, getX } from '../../editorConstants';
+import { cw, bgColor, featLabelW, getX, LABEL_LOOP_GAP } from '../../editorConstants';
 import {
   BASE_HILITE_BG,
   alignmentGapSegments,
@@ -322,7 +322,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
           const labelHover = hoverAlignLabel === hKey;
           const hovered = truncated && labelHover;
           const clipId = `align-label-clip-${al.id}-${v.row}`;
-          const scrollW = hovered ? featLabelW(al.name) + 24 : 0;
+          const scrollW = hovered ? featLabelW(al.name) + LABEL_LOOP_GAP : 0;
           // Trace toggle: labels of alignments whose .ab1 resolved are
           // underlined and clickable; the expanded track's label is inverted
           // (rect in label color, text in bgColor).
