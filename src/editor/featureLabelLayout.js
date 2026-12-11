@@ -7,10 +7,9 @@ export function featureLabelLayout({
   padL,
   padR,
   svgWidth,
-  measuredViewportLeft = null,
 }) {
   const centerOffset = Math.max(0, (viewportW - padL - padR - svgWidth) / 2);
-  const viewportLeft = measuredViewportLeft ?? scrollX - padL - centerOffset;
+  const viewportLeft = (continuous ? scrollX : 0) - padL - centerOffset;
   const right = viewportLeft + viewportW - 32;
   const labelBounds = {
     left: viewportLeft + leftViewportInset + 48,

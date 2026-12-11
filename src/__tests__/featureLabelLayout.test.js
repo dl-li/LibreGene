@@ -22,14 +22,15 @@ describe('feature label layout', () => {
     expect(wrap.labelBounds.right).toBe(718);
   });
 
-  it('preserves a measured viewport edge when one is available', () => {
+  it('ignores stale continuous scroll positions in wrap mode', () => {
     const result = featureLabelLayout({
       ...geometry,
       continuous: false,
-      measuredViewportLeft: -40,
+      scrollX: 500,
+      svgWidth: 1080,
     });
 
-    expect(result.labelBounds.left).toBe(8);
-    expect(result.labelBounds.right).toBe(928);
+    expect(result.labelBounds.left).toBe(32);
+    expect(result.labelBounds.right).toBe(952);
   });
 });

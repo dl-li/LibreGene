@@ -5,6 +5,12 @@ import { featureLabelW, LABEL_LOOP_GAP } from '../editorConstants';
 
 const longName = "PIF1 5'-to-3' DNA helicase, transcript variant X2";
 
+function firstNameX(html) {
+  const beforeName = html.slice(0, html.indexOf('PIF1'));
+  const match = beforeName.match(/<text x="(-?\d+(?:\.\d+)?)"[^>]*>[^<]*$/);
+  return Number(match?.[1]);
+}
+
 const geometry = {
   visibleFeatures: [
     {
@@ -55,11 +61,21 @@ describe('feature label viewport bounds', () => {
     expect(html).not.toContain('infinite alternate');
     expect(html).toContain('text-anchor="start"');
     expect(html.match(/DNA helicase, transcript variant X2/g)).toHaveLength(4);
-    expect(html).toContain(`x="${64 + featureLabelW(longName) + LABEL_LOOP_GAP}"`);
+    expect(html).toContain(`x="${40 + featureLabelW(longName) + LABEL_LOOP_GAP}"`);
     const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
     expect(arrows.every((arrow) => !arrow.includes('feature-label-marquee'))).toBe(true);
+  });
+
+  it('starts scrolling from the collapsed label position', () => {
+    const collapsed = renderToString(
+      <>{renderFeatureLabels({ ...geometry, hoveredFeature: null })}</>,
+    );
+    const expanded = renderToString(<>{renderFeatureLabels(geometry)}</>);
+
+    expect(firstNameX(collapsed)).toBe(152);
+    expect(firstNameX(expanded)).toBe(firstNameX(collapsed) - featureLabelW("PIF1 5'-to-3··"));
   });
 
   it('expands, scrolls, and underlines a selected label without hover', () => {
@@ -101,6 +117,12 @@ describe('feature label viewport bounds', () => {
     expect(expanded).toContain('width="320"');
     expect(expanded).toContain('width="308"');
     expect(expanded).toContain('featureLabelScroll');
+    expect(firstNameX(expanded)).toBe(firstNameX(collapsed));
+    for (const html of [collapsed, expanded]) {
+      const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
+      expect(arrows).toHaveLength(2);
+      expect(arrows.every((arrow) => arrow.includes('x="492"'))).toBe(true);
+    }
   });
 
   it('draws the underline under the full-length PIF1 gene label', () => {

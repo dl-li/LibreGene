@@ -434,6 +434,7 @@ export function renderFeatureLabels({
     textProps,
     labelColor,
     labelName,
+    compactName,
     fullName,
     arrowText,
     isExpanded,
@@ -494,6 +495,18 @@ export function renderFeatureLabels({
         arrowAnchor = 'end';
       }
     }
+    if (labelViewport && arrowText === '>') {
+      arrowX = clipEnd;
+      arrowAnchor = 'end';
+      nameX = clipStart;
+      nameAnchor = 'start';
+    } else if (labelViewport && arrowText === '<') {
+      arrowX = clipStart;
+      arrowAnchor = 'start';
+      nameX = clipStart + arrowWidth + arrowGap;
+      nameAnchor = 'start';
+    }
+    const collapsedNameStart = nameAnchor === 'end' ? nameX - featureLabelW(compactName) : nameX;
     if (labelBounds && isExpanded && arrowText) {
       const availableNameWidth = Math.max(0, clipWidth - arrowWidth - arrowGap);
       scrollW =
@@ -503,7 +516,7 @@ export function renderFeatureLabels({
       if (scrollW > 0 || availableNameWidth === 0) {
         nameClipStart = arrowText === '>' ? clipStart : clipStart + arrowWidth + arrowGap;
         nameClipWidth = availableNameWidth;
-        nameX = nameClipStart;
+        nameX = collapsedNameStart;
         nameAnchor = 'start';
         arrowX = arrowText === '>' ? clipEnd : clipStart;
         arrowAnchor = arrowText === '>' ? 'end' : 'start';
@@ -512,7 +525,7 @@ export function renderFeatureLabels({
     } else if (labelBounds && isExpanded) {
       scrollW = featureLabelW(fullName) > clipWidth ? featureLabelW(fullName) + LABEL_LOOP_GAP : 0;
       if (scrollW > 0) {
-        nameX = clipStart;
+        nameX = collapsedNameStart;
         nameAnchor = 'start';
       }
     }
@@ -757,6 +770,7 @@ export function renderFeatureLabels({
               textProps,
               labelColor,
               labelName,
+              compactName,
               fullName,
               arrowText,
               isExpanded,
@@ -799,6 +813,7 @@ export function renderFeatureLabels({
             textProps,
             labelColor,
             labelName,
+            compactName,
             fullName,
             arrowText,
             isExpanded,

@@ -2490,10 +2490,6 @@ const SequenceEditor = React.memo(function SequenceEditor({
     const el = containerRef.current;
     const padL = el ? parseFloat(window.getComputedStyle(el).paddingLeft) || 0 : 16;
     const padR = el ? parseFloat(window.getComputedStyle(el).paddingRight) || 0 : 16;
-    const measuredViewportLeft =
-      el && svgRef.current
-        ? el.getBoundingClientRect().left - svgRef.current.getBoundingClientRect().left
-        : null;
     return featureLabelLayout({
       continuous,
       scrollX,
@@ -2503,7 +2499,6 @@ const SequenceEditor = React.memo(function SequenceEditor({
       padL,
       padR,
       svgWidth,
-      measuredViewportLeft,
     });
   }, [continuous, scrollX, viewportW, leftViewportInset, onHideAlignment, svgWidth]);
 
