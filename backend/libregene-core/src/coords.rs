@@ -7,7 +7,7 @@
 //! order, descending, and complement each base.
 
 use crate::models::Feature;
-use crate::translate::translate_codon;
+use crate::translate::{translate_codon, translation_start_offset};
 use crate::utils::complement_char;
 
 /// Segment spans of `f`, falling back to (start, end) when unsegmented.
@@ -91,6 +91,24 @@ pub fn positions_5to3(f: &Feature) -> Vec<i64> {
     positions_iter(f).collect()
 }
 
+fn translation_start(f: &Feature, positions: &[i64], bytes: &[u8]) -> Option<usize> {
+    if f.ftype != "mRNA" {
+        return Some(0);
+    }
+    let coding = positions
+        .iter()
+        .map(|&p| {
+            let b = bytes[p as usize];
+            if f.strand == "-" {
+                complement_char(b as char) as u8
+            } else {
+                b
+            }
+        })
+        .collect::<Vec<_>>();
+    translation_start_offset(f, &coding)
+}
+
 /// Return every feature containing `pos` (0-based template coordinate) together
 /// with the 1-based offset of `pos` along that feature's 5'→3' direction.
 pub fn position_to_features(pos: i64, features: &[Feature]) -> Vec<FeatureHit> {
@@ -121,17 +139,20 @@ pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Ve
             // Feature coordinates come from the file and are not range-checked
             // at parse time; skip features whose coordinates fall outside the
             // sequence instead of indexing out of bounds.
-            if positions_iter(f).any(|p| p < 0 || p >= bytes.len() as i64) {
+            let positions = positions_5to3(f);
+            if positions.iter().any(|&p| p < 0 || p >= bytes.len() as i64) {
                 return None;
             }
-            let idx = positions_iter(f).position(|p| p == pos)?;
-            let codon_idx = idx / 3;
-            if codon_idx * 3 + 2 >= feature_len(f) as usize {
+            let start = translation_start(f, &positions, bytes)?;
+            let idx = positions.iter().position(|&p| p == pos)?;
+            let coding_idx = idx.checked_sub(start)?;
+            let codon_idx = coding_idx / 3;
+            if start + codon_idx * 3 + 2 >= positions.len() {
                 return None;
             }
             let mut codon_positions = [0i64; 3];
             for (i, cp) in codon_positions.iter_mut().enumerate() {
-                *cp = positions_iter(f).nth(codon_idx * 3 + i)?;
+                *cp = positions[start + codon_idx * 3 + i];
             }
             let mut codon_bytes = [0u8; 3];
             for (i, &p) in codon_positions.iter().enumerate() {
@@ -153,7 +174,7 @@ pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Ve
                 aa_position_excluding_met: (aa_pos > 1).then_some(aa_pos - 1),
                 codon,
                 amino_acid,
-                codon_base_index: (idx % 3 + 1) as u8,
+                codon_base_index: (coding_idx % 3 + 1) as u8,
             })
         })
         .collect()
@@ -186,20 +207,34 @@ pub fn codon_from_aa(f: &Feature, seq: &str, aa1: i64) -> Result<([i64; 3], Stri
         ));
     }
     let positions = positions_5to3(f);
-    let total_aa = positions.len() / 3;
+    let bytes = seq.as_bytes();
+    let start = if f.ftype == "mRNA" {
+        if positions.iter().any(|&p| p < 0 || p >= bytes.len() as i64) {
+            return Err(format!(
+                "feature '{}' coordinates fall outside the sequence (length {}); \
+                 the feature location is inconsistent with the loaded file",
+                f.name,
+                bytes.len()
+            ));
+        }
+        translation_start(f, &positions, bytes)
+            .ok_or_else(|| format!("mRNA feature '{}' contains no ATG start codon", f.name))?
+    } else {
+        0
+    };
+    let total_aa = (positions.len() - start) / 3;
     if aa1 < 1 || aa1 > total_aa as i64 {
         return Err(format!(
             "amino-acid position {} out of bounds for feature '{}' ({} amino acids)",
             aa1, f.name, total_aa
         ));
     }
-    let codon_idx = (aa1 as usize - 1) * 3;
+    let codon_idx = start + (aa1 as usize - 1) * 3;
     let codon_positions = [
         positions[codon_idx],
         positions[codon_idx + 1],
         positions[codon_idx + 2],
     ];
-    let bytes = seq.as_bytes();
     // Feature coordinates are file-derived and not range-checked at parse
     // time; reject instead of indexing out of bounds.
     if codon_positions
@@ -352,6 +387,21 @@ mod tests {
         assert_eq!(tr[0].codon_index, 1);
         assert_eq!(tr[0].aa_position_1_based, 1);
         assert_eq!(tr[0].aa_position_excluding_met, None);
+    }
+
+    #[test]
+    fn mrna_translation_coordinates_start_at_first_atg() {
+        let seq = "AAATGGTGAGC";
+        let mut f = cds("mrna", "+", vec![(0, 10)]);
+        f.ftype = "mRNA".into();
+        assert!(position_to_translations(1, seq, &[f.clone()]).is_empty());
+        let hit = position_to_translations(3, seq, &[f.clone()]);
+        assert_eq!(hit[0].codon, "ATG");
+        assert_eq!(hit[0].codon_index, 1);
+        let (positions, codon, aa) = codon_from_aa(&f, seq, 2).unwrap();
+        assert_eq!(positions, [5, 6, 7]);
+        assert_eq!(codon, "GTG");
+        assert_eq!(aa, 'V');
     }
 
     #[test]

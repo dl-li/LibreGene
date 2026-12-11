@@ -101,18 +101,32 @@ export function buildCDSData(feature, sequence) {
     }
   }
 
+  const codingBase = (pos) => (isRev ? complement(sequence[pos]) : sequence[pos]).toUpperCase();
+  let translationStart = 0;
+  if (feature.ftype === 'mRNA') {
+    translationStart = -1;
+    for (let i = 0; i + 2 < codingBases.length; i++) {
+      const codon =
+        codingBase(codingBases[i]) +
+        codingBase(codingBases[i + 1]) +
+        codingBase(codingBases[i + 2]);
+      if (codon === 'ATG') {
+        translationStart = i;
+        break;
+      }
+    }
+    if (translationStart < 0) return { trans: [], codonMap: new Map(), codingBases: [] };
+  }
+  const translatedBases = codingBases.slice(translationStart);
+
   const trans = [];
   const codonMap = new Map();
-  for (let i = 0; i + 2 < codingBases.length; i += 3) {
-    const t1 = codingBases[i];
-    const t2 = codingBases[i + 1];
-    const t3 = codingBases[i + 2];
+  for (let i = 0; i + 2 < translatedBases.length; i += 3) {
+    const t1 = translatedBases[i];
+    const t2 = translatedBases[i + 1];
+    const t3 = translatedBases[i + 2];
 
-    const b1 = isRev ? complement(sequence[t1]) : sequence[t1];
-    const b2 = isRev ? complement(sequence[t2]) : sequence[t2];
-    const b3 = isRev ? complement(sequence[t3]) : sequence[t3];
-
-    const codon = (b1 + b2 + b3).toUpperCase();
+    const codon = codingBase(t1) + codingBase(t2) + codingBase(t3);
     const aa = GENETIC_CODE[codon] || '?';
     const codonIndex = i / 3;
     trans.push({ aa, templatePos2: t2, codonIndex, bases: [t1, t2, t3] });
@@ -121,7 +135,7 @@ export function buildCDSData(feature, sequence) {
     codonMap.set(t3, codonIndex);
   }
 
-  return { trans, codonMap, codingBases };
+  return { trans, codonMap, codingBases: translatedBases };
 }
 
 /** Feature types that get in-editor translation (codon) display. */

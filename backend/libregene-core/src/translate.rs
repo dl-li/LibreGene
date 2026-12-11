@@ -41,10 +41,21 @@ pub fn translate_codon(a: u8, b: u8, c: u8) -> char {
     GENETIC_CODE[i0 * 16 + i1 * 4 + i2]
 }
 
+pub fn translation_start_offset(f: &Feature, coding: &[u8]) -> Option<usize> {
+    if f.ftype == "mRNA" {
+        coding
+            .windows(3)
+            .position(|codon| codon.eq_ignore_ascii_case(b"ATG"))
+    } else {
+        Some(0)
+    }
+}
+
 /// Translate a feature's coding sequence to a 1-letter amino-acid string.
 /// Coding bases are collected 5'→3' (reverse-complemented for minus-strand
-/// features); a trailing incomplete codon is dropped, exactly like the
-/// frontend `buildCDSData`.
+/// features); mRNA translation starts at its first ATG, while CDS translation
+/// starts at the first base. A trailing incomplete codon is dropped, exactly
+/// like the frontend `buildCDSData`.
 pub fn translate_feature(seq: &str, f: &Feature) -> String {
     let fallback = [Segment {
         start: f.start,
@@ -78,8 +89,11 @@ pub fn translate_feature(seq: &str, f: &Feature) -> String {
         }
     }
 
-    let mut out = String::with_capacity(coding.len() / 3 + 1);
-    for chunk in coding.chunks(3) {
+    let Some(start) = translation_start_offset(f, &coding) else {
+        return String::new();
+    };
+    let mut out = String::with_capacity((coding.len() - start) / 3 + 1);
+    for chunk in coding[start..].chunks(3) {
         if chunk.len() < 3 {
             break;
         }
@@ -178,6 +192,29 @@ mod tests {
     fn translate_ambiguous_codon_uses_question_mark() {
         let f = feat("x", 0, 5, "+", vec![]);
         assert_eq!(translate_feature("ATGNNN", &f), "M?");
+    }
+
+    #[test]
+    fn translate_mrna_starts_at_first_atg_without_changing_cds() {
+        let mut f = feat("mrna", 0, 10, "+", vec![]);
+        f.ftype = "mRNA".to_string();
+        assert_eq!(translate_feature("AAATGGTGAGC", &f), "MVS");
+        f.ftype = "CDS".to_string();
+        assert_eq!(translate_feature("AAATGGTGAGC", &f), "KW*");
+    }
+
+    #[test]
+    fn translate_mrna_without_atg_is_empty() {
+        let mut f = feat("mrna", 0, 8, "+", vec![]);
+        f.ftype = "mRNA".to_string();
+        assert_eq!(translate_feature("AACGTGAGC", &f), "");
+    }
+
+    #[test]
+    fn translate_reverse_mrna_starts_at_first_atg() {
+        let mut f = feat("mrna", 0, 11, "-", vec![]);
+        f.ftype = "mRNA".to_string();
+        assert_eq!(translate_feature("GCTCACCATGTT", &f), "MVS");
     }
 
     #[test]

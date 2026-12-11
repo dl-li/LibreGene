@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::models::Feature;
-use crate::translate::{codon_index, GENETIC_CODE};
+use crate::translate::{codon_index, translation_start_offset, GENETIC_CODE};
 
 const CODON_USAGE_TSV: &str = include_str!("../data/codon_usage.tsv");
 
@@ -162,8 +162,8 @@ pub struct CodingDna {
 /// Extract a feature's coding codons from the template sequence.
 ///
 /// Mirrors `translate::translate_feature` (segments joined 5'→3', minus
-/// strand reverse-complemented) but errors on ambiguous bases and on a
-/// coding length not divisible by 3. A feature crossing the circular origin
+/// strand reverse-complemented, mRNA trimmed to its first ATG) but errors on
+/// ambiguous bases and on a coding length not divisible by 3. A feature crossing the circular origin
 /// (represented as `start > end` or a segment with `start > end`) is split
 /// into linear pieces first.
 pub fn extract_codons(
@@ -223,6 +223,17 @@ pub fn extract_codons(
                 coding.push((pos, bytes[pos as usize]));
             }
         }
+    }
+
+    if feature.ftype == "mRNA" {
+        let bases = coding.iter().map(|&(_, b)| b).collect::<Vec<_>>();
+        let start = translation_start_offset(feature, &bases).ok_or_else(|| {
+            format!(
+                "mRNA feature '{}' contains no ATG start codon",
+                feature.name
+            )
+        })?;
+        coding = coding.split_off(start);
     }
 
     if !coding.len().is_multiple_of(3) {
@@ -1702,6 +1713,16 @@ mod tests {
             cd.segments_on_template,
             vec![(0, 2), (3, 5), (6, 8), (9, 11)]
         );
+    }
+
+    #[test]
+    fn extract_mrna_starts_at_first_atg() {
+        let mut f = feat("mrna", 0, 10, "+", vec![]);
+        f.ftype = "mRNA".into();
+        let cd = extract_codons("AAATGGTGAGC", &f, "linear").unwrap();
+        assert_eq!(cd.codons, codons("ATGGTGAGC"));
+        assert_eq!(cd.aa, "MVS");
+        assert_eq!(cd.segments_on_template, vec![(2, 4), (5, 7), (8, 10)]);
     }
 
     #[test]
