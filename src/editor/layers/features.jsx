@@ -508,7 +508,9 @@ export function renderFeatureLabels({
         nameClipStart = collapsedNameStart;
         nameClipWidth = labelViewport
           ? Math.min(availableNameWidth, compactNameWidth)
-          : availableNameWidth;
+          : arrowText === '>'
+            ? Math.max(0, arrowX - arrowGap - nameClipStart)
+            : Math.max(0, clipEnd - nameClipStart);
         nameX = collapsedNameStart;
         nameAnchor = 'start';
         nameClipId = `${clipId}-name`;

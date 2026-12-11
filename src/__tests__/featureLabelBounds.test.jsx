@@ -94,7 +94,7 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
     expect(html).toContain('x1="32"');
-    expect(html).toContain('x2="112"');
+    expect(html).toContain('x2="152"');
   });
 
   it('keeps the continuous label window fixed before and after hover', () => {
