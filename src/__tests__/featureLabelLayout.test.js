@@ -18,8 +18,8 @@ describe('feature label layout', () => {
 
     expect(continuous.labelViewport).toBe(continuous.labelBounds);
     expect(wrap.labelViewport).toBeNull();
-    expect(wrap.labelBounds.left).toBe(-202);
-    expect(wrap.labelBounds.right).toBe(718);
+    expect(wrap.labelBounds.left).toBe(-242);
+    expect(wrap.labelBounds.right).toBe(742);
   });
 
   it('ignores stale continuous scroll positions in wrap mode', () => {
@@ -30,7 +30,7 @@ describe('feature label layout', () => {
       svgWidth: 1080,
     });
 
-    expect(result.labelBounds.left).toBe(32);
-    expect(result.labelBounds.right).toBe(952);
+    expect(result.labelBounds.left).toBe(-8);
+    expect(result.labelBounds.right).toBe(976);
   });
 });

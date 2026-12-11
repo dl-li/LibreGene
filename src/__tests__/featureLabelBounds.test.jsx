@@ -61,7 +61,7 @@ describe('feature label viewport bounds', () => {
     expect(html).not.toContain('infinite alternate');
     expect(html).toContain('text-anchor="start"');
     expect(html.match(/DNA helicase, transcript variant X2/g)).toHaveLength(4);
-    expect(html).toContain(`x="${40 + featureLabelW(longName) + LABEL_LOOP_GAP}"`);
+    expect(html).toContain(`x="${32 + featureLabelW(longName) + LABEL_LOOP_GAP}"`);
     const arrows = html.match(/<text[^>]*>&gt;<\/text>/g) || [];
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
@@ -74,7 +74,7 @@ describe('feature label viewport bounds', () => {
     );
     const expanded = renderToString(<>{renderFeatureLabels(geometry)}</>);
 
-    expect(firstNameX(collapsed)).toBe(152);
+    expect(firstNameX(collapsed)).toBe(144);
     expect(firstNameX(expanded)).toBe(firstNameX(collapsed) - featureLabelW("PIF1 5'-to-3··"));
   });
 
@@ -93,8 +93,8 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
-    expect(html).toContain('x1="40"');
-    expect(html).toContain('x2="128"');
+    expect(html).toContain('x1="32"');
+    expect(html).toContain('x2="112"');
   });
 
   it('keeps the continuous label window fixed before and after hover', () => {
@@ -115,7 +115,7 @@ describe('feature label viewport bounds', () => {
     expect(collapsed).toContain('··');
     expect(collapsed).not.toContain('featureLabelScroll');
     expect(expanded).toContain('width="320"');
-    expect(expanded).toContain('width="304"');
+    expect(expanded).toContain('width="296"');
     expect(expanded).toContain('featureLabelScroll');
     expect(firstNameX(expanded)).toBe(firstNameX(collapsed));
     for (const html of [collapsed, expanded]) {
@@ -146,8 +146,8 @@ describe('feature label viewport bounds', () => {
     );
 
     expect(html).toContain('stroke="var(--editor-selection)"');
-    expect(html).toContain('x1="120"');
-    expect(html).toContain('x2="152"');
+    expect(html).toContain('x1="112"');
+    expect(html).toContain('x2="144"');
     expect(html).not.toContain('featureLabelScroll');
   });
 

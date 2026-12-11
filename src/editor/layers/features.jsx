@@ -441,7 +441,7 @@ export function renderFeatureLabels({
     isSelected,
   }) => {
     const arrowWidth = featureLabelW(arrowText);
-    const arrowGap = arrowText ? 4 : 0;
+    const arrowGap = arrowText ? 12 : 0;
     const labelNameWidth = featureLabelW(labelName);
     const compactNameWidth = featureLabelW(compactName);
     const layoutNameWidth = isExpanded ? compactNameWidth : labelNameWidth;
@@ -631,7 +631,7 @@ export function renderFeatureLabels({
     );
     const arrowText = isRev ? '<' : isFwd ? '>' : '';
     const continuousNameWidth =
-      CONTINUOUS_LABEL_WIDTH - featureLabelW(arrowText) - (arrowText ? 4 : 0);
+      CONTINUOUS_LABEL_WIDTH - featureLabelW(arrowText) - (arrowText ? 12 : 0);
     const compactName = labelViewport
       ? truncateFeatureLabel(fullName, continuousNameWidth)
       : shortName;
