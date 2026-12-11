@@ -1,5 +1,6 @@
 export const cw = 12;
-export const startX = 220;
+export const startX = 172;
+export const endX = 188;
 export const baseSeqY = 100;
 export const titleBarH = 40;
 export const bgColor = 'var(--editor-background)';

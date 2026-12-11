@@ -86,7 +86,7 @@ describe('protein property track render', () => {
     const rows = plugin.track.render(mockCtx(seq.length), lane);
     const rects = rows[0].props.children;
     expect(rects).toHaveLength(3);
-    expect(rects.map((r) => [(r.props.x - 220) / 12, r.props.width / 12, r.props.fill])).toEqual([
+    expect(rects.map((r) => [(r.props.x - 172) / 12, r.props.width / 12, r.props.fill])).toEqual([
       [0, 2, '#3B6FD4'],
       [2, 2, '#D43B3B'],
       [4, 1, '#E8E8E8'],

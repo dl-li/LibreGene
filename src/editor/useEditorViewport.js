@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { cw, startX } from '../editorConstants';
+import { cw, endX, startX } from '../editorConstants';
 import {
   continuousVisibleColumnWindow,
   continuousWheelDelta,
@@ -44,14 +44,14 @@ export default function useEditorViewport({
   const avgRowPitchRef = useRef(60); // average row pitch, kept in sync at svgHeight
 
   // clientWidth includes the container's horizontal padding; baseCpl must fit
-  // the inner content box or the svg (width = startX*2 + baseCpl*cw) overflows
-  // it by up to the padding width and a stray horizontal scrollbar appears.
+  // the inner content box or the svg (width = startX + endX + baseCpl*cw)
+  // overflows it by up to the padding width and a stray scrollbar appears.
   const measureCpl = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     const cs = window.getComputedStyle(el);
     const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    setBaseCpl(Math.max(20, Math.floor((el.clientWidth - padX - startX * 2) / cw)));
+    setBaseCpl(Math.max(20, Math.floor((el.clientWidth - padX - startX - endX) / cw)));
     setViewportW(el.clientWidth || 1200);
   }, [containerRef, setBaseCpl]);
 

@@ -81,9 +81,9 @@ describe('SequenceEditor chromatogram bands (SSR)', () => {
       // drawing at the first one (the "only a dot renders" bug).
       expect(d).not.toContain('NaN');
       const { minX, maxX } = pathXExtent(d);
-      // startX=220, cw=12 → full 60-col row spans 226..934
-      expect(minX).toBeLessThanOrEqual(230);
-      expect(maxX).toBeGreaterThanOrEqual(925);
+      // startX=172, cw=12 → full 60-col row spans 178..886
+      expect(minX).toBeLessThanOrEqual(182);
+      expect(maxX).toBeGreaterThanOrEqual(877);
     }
   });
 
@@ -265,10 +265,10 @@ describe('SequenceEditor chromatogram bands (SSR)', () => {
     const html = renderEditor({ sequence: template, alignmentTracks: [aln] });
     // Every junk base still has its own slot cell: the template row mirrors
     // them with one '-' dash each (100), and all x positions stay within the
-    // SVG width (startX + baseCpl*cw + startX = 220 + 60*12 + 220 = 1160).
+    // SVG width (startX + baseCpl*cw + endX = 172 + 60*12 + 188 = 1080).
     expect([...html.matchAll(/class="ins-dash"/g)].length).toBe(100);
     const xs = [...html.matchAll(/ x="(-?\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
-    expect(Math.max(...xs)).toBeLessThanOrEqual(1160);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(1080);
     // Every junk base renders exactly once (adjacent cells merge into runs).
     const insChars = [...html.matchAll(/<tspan[^>]*class="ins-base"[^>]*>([^<]+)/g)].map(
       (m) => m[1],

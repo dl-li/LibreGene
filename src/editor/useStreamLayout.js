@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { cw, startX } from '../editorConstants';
+import { cw, endX, startX } from '../editorConstants';
 import { alignmentInsertUnion, buildStreamLayout } from './alignmentLayout';
 
 // Shared visual-stream layout for the sequence editor: insertion slot
@@ -34,7 +34,7 @@ export default function useStreamLayout({ isDna, alignmentTracks, seqLen, baseCp
   const { rowStarts, rowCounts, insTotal, streamOf, rowOf, colOfAbs, absFromStream } = stream;
   const charsPerLine = stream.visCpl;
   const numRows = stream.numRows;
-  const svgWidth = startX + charsPerLine * cw + startX;
+  const svgWidth = startX + charsPerLine * cw + endX;
 
   // --- stream column mapping (shared by every lane) ---
   // Visual column of the row-local template column `col` in row `row`: its

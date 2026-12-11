@@ -46,7 +46,7 @@ describe('feature label viewport bounds', () => {
 
     expect(html).toContain('<clipPath id="test-feature-labels-clip-0"');
     expect(html).toContain('x="64"');
-    expect(html).toContain('width="148"');
+    expect(html).toContain('width="100"');
     expect(html).toContain('clip-path="url(#test-feature-labels-clip-0)"');
     expect(html).toContain('clip-path="url(#test-feature-labels-clip-0-name)"');
     expect(html).toContain('featureLabelScroll');
@@ -76,7 +76,7 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
     expect(html).toContain('x1="64"');
-    expect(html).toContain('x2="200"');
+    expect(html).toContain('x2="152"');
   });
 
   it('draws the underline under the full-length PIF1 gene label', () => {
@@ -100,8 +100,8 @@ describe('feature label viewport bounds', () => {
     );
 
     expect(html).toContain('stroke="var(--editor-selection)"');
-    expect(html).toContain('x1="168"');
-    expect(html).toContain('x2="200"');
+    expect(html).toContain('x1="120"');
+    expect(html).toContain('x2="152"');
     expect(html).not.toContain('featureLabelScroll');
   });
 
@@ -115,8 +115,8 @@ describe('feature label viewport bounds', () => {
       </>,
     );
 
-    expect(html).toContain('x="240"');
-    expect(html).toContain('width="160"');
+    expect(html).toContain('x="192"');
+    expect(html).toContain('width="208"');
     expect(html).toContain('featureLabelScroll');
     const arrows = html.match(/<text[^>]*>&lt;<\/text>/g) || [];
     expect(arrows).toHaveLength(2);
