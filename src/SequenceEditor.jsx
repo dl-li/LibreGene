@@ -259,7 +259,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   // its top scrollbar; jumpToAlignSite is exposed through this ref.
   alignNavRef,
   // Width of the collapsed sidebar icon rail overlaying the content's left
-  // edge (main window only); continuous-mode label clamping stays clear of it.
+  // edge (main window only); feature-label clamping stays clear of it.
   leftViewportInset = 0,
 }) {
   const { t } = useTranslation();
@@ -2476,24 +2476,25 @@ const SequenceEditor = React.memo(function SequenceEditor({
     ],
   );
 
-  // Feature-label clamp window in SVG x coordinates (continuous mode): the
-  // viewport's left/right edges, accounting for the container's left padding,
-  // the sidebar icon rail, and a margin from the screen edges. `rightFeat` is
-  // the clamp line for reverse-strand feature labels: pulled in by the same
-  // reserve the alignment-track labels use (whether or not any are present),
-  // so right-pinned feature labels end exactly at the alignment labels' right
-  // edge.
-  const labelViewport = useMemo(() => {
-    if (!continuous) return null;
+  // Feature-label bounds in SVG x coordinates: the viewport's left/right
+  // edges, accounting for centering, horizontal scroll, the sidebar icon rail,
+  // and a margin from the screen edges. `rightFeat` is the clamp line for
+  // reverse-strand feature labels in continuous mode.
+  const labelBounds = useMemo(() => {
     const el = containerRef.current;
     const padL = el ? parseFloat(window.getComputedStyle(el).paddingLeft) || 0 : 16;
-    const right = scrollX - padL + viewportW - 32;
+    const viewportLeft =
+      el && svgRef.current
+        ? el.getBoundingClientRect().left - svgRef.current.getBoundingClientRect().left
+        : scrollX - padL;
+    const right = viewportLeft + viewportW - 32;
     return {
-      left: scrollX - padL + leftViewportInset + 48,
+      left: viewportLeft + leftViewportInset + 48,
       right,
       rightFeat: right - (onHideAlignment ? 26 : 8),
     };
-  }, [continuous, scrollX, viewportW, leftViewportInset, onHideAlignment]);
+  }, [scrollX, viewportW, leftViewportInset, onHideAlignment]);
+  const labelViewport = continuous ? labelBounds : null;
 
   const renderedFeatureLabels = useMemo(
     () =>
@@ -2504,6 +2505,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         hoveredFeature,
         featureLabelsBelow: featureLabelsBelow || continuous,
         labelViewport,
+        labelBounds,
+        labelIdPrefix: trackIdPrefix,
         sp,
         abutColors,
         getSeqY,
@@ -2537,6 +2540,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       featureLabelsBelow,
       continuous,
       labelViewport,
+      labelBounds,
+      trackIdPrefix,
       abutColors,
       rowCounts,
       colVis,
@@ -3006,6 +3011,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
           >
             <style>{`
               @keyframes alignLabelScroll { from { transform: translateX(0); } to { transform: translateX(var(--align-label-scroll, 0px)); } }
+              @keyframes featureLabelScroll { from { transform: translateX(0); } to { transform: translateX(var(--feature-label-scroll, 0px)); } }
+              @media (prefers-reduced-motion: reduce) { .feature-label-marquee { animation: none; } }
             `}</style>
             <CursorLayer
               cursorIndex={cursorIndex}

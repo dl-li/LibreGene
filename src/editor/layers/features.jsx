@@ -6,6 +6,7 @@ import {
   springAnim,
   getX,
   featureSelRange,
+  featLabelW,
 } from '../../editorConstants';
 import { editorCanvasHex, ensureReadableColor } from '../colors';
 import { truncatedLabel } from '../seqUtils';
@@ -394,6 +395,8 @@ export function renderFeatureLabels({
   // Continuous mode: SVG-x window of the viewport; long-range labels clamp
   // into it (fwd to the left edge, rev to the right edge) so they stay readable.
   labelViewport,
+  labelBounds = null,
+  labelIdPrefix = 'feature-labels',
   sp,
   abutColors,
   getSeqY,
@@ -417,6 +420,92 @@ export function renderFeatureLabels({
   const rowInRange = (row) =>
     !featureRowRange || (row >= featureRowRange.start && row <= featureRowRange.end);
   const seen = new Set();
+  let clipCount = 0;
+  const boundedLabelText = ({
+    lx,
+    lAnchor,
+    textProps,
+    labelColor,
+    labelText,
+    fullText,
+    isHovered,
+  }) => {
+    let textX = lx;
+    let textAnchor = lAnchor;
+    let clipId = null;
+    let clipStart = lx;
+    let clipWidth = featLabelW(labelText);
+    let scrollW = 0;
+    if (labelBounds) {
+      const clipEnd = lAnchor === 'end' ? Math.min(lx, labelBounds.right) : labelBounds.right;
+      clipStart = lAnchor === 'end' ? labelBounds.left : Math.max(lx, labelBounds.left);
+      clipWidth = clipEnd - clipStart;
+      if (clipWidth <= 0) return null;
+      textX = lAnchor === 'end' ? clipEnd : clipStart;
+      clipId = `${labelIdPrefix}-clip-${clipCount++}`;
+      scrollW = isHovered ? Math.max(0, featLabelW(fullText) - clipWidth + 4) : 0;
+      if (scrollW > 0) {
+        textX = clipStart;
+        textAnchor = 'start';
+      }
+    }
+    const scrollStyle =
+      scrollW > 0
+        ? {
+            '--feature-label-scroll': `-${scrollW}px`,
+            animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite alternate`,
+          }
+        : undefined;
+    const texts = (
+      <>
+        <text
+          x={textX}
+          {...textProps}
+          textAnchor={textAnchor}
+          fill="none"
+          stroke={bgColor}
+          strokeWidth="5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          className={scrollW > 0 ? 'feature-label-marquee' : undefined}
+          style={scrollStyle}
+        >
+          {labelText}
+        </text>
+        <text
+          x={textX}
+          {...textProps}
+          textAnchor={textAnchor}
+          fill={labelColor}
+          stroke="none"
+          className={scrollW > 0 ? 'feature-label-marquee' : undefined}
+          style={scrollStyle}
+        >
+          {labelText}
+        </text>
+      </>
+    );
+    if (!clipId) return texts;
+    return (
+      <>
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={clipStart} y={textProps.y - 14} width={clipWidth} height={20} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          <rect
+            x={clipStart}
+            y={textProps.y - 14}
+            width={clipWidth}
+            height={20}
+            fill="transparent"
+          />
+          {texts}
+        </g>
+      </>
+    );
+  };
   const labelsFor = (f) => {
     const isRev = f.strand === '-';
     const isFwd = f.strand === '+';
@@ -549,21 +638,15 @@ export function renderFeatureLabels({
             }}
             className="cursor-pointer"
           >
-            <text
-              x={lx}
-              {...textProps}
-              textAnchor={lAnchor}
-              fill="none"
-              stroke={bgColor}
-              strokeWidth="5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            >
-              {labelText}
-            </text>
-            <text x={lx} {...textProps} textAnchor={lAnchor} fill={labelColor} stroke="none">
-              {labelText}
-            </text>
+            {boundedLabelText({
+              lx,
+              lAnchor,
+              textProps,
+              labelColor,
+              labelText,
+              fullText,
+              isHovered,
+            })}
           </g>
         );
         return {
@@ -597,21 +680,15 @@ export function renderFeatureLabels({
           }}
           className="cursor-pointer"
         >
-          <text
-            x={lx}
-            {...textProps}
-            textAnchor={lAnchor}
-            fill="none"
-            stroke={bgColor}
-            strokeWidth="5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          >
-            {labelText}
-          </text>
-          <text x={lx} {...textProps} textAnchor={lAnchor} fill={labelColor} stroke="none">
-            {labelText}
-          </text>
+          {boundedLabelText({
+            lx,
+            lAnchor,
+            textProps,
+            labelColor,
+            labelText,
+            fullText,
+            isHovered,
+          })}
         </g>
       );
       return {

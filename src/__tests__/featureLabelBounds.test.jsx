@@ -1,0 +1,71 @@
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { renderFeatureLabels } from '../editor/layers/features';
+
+const longName = "PIF1 5'-to-3' DNA helicase, transcript variant X2";
+
+const geometry = {
+  visibleFeatures: [
+    {
+      id: 'pif1',
+      name: longName,
+      ftype: 'mRNA',
+      start: 0,
+      end: 0,
+      strand: '+',
+      color: '#60A5FA',
+      segments: [{ start: 0, end: 0 }],
+    },
+  ],
+  hoveredFeature: 'pif1',
+  featureLabelsBelow: false,
+  labelViewport: null,
+  labelBounds: { left: 64, right: 400, rightFeat: 400 },
+  labelIdPrefix: 'test-feature-labels',
+  sp: (start, end) => [{ row: 0, colStart: start, colEnd: end }],
+  abutColors: { feat: {}, seg: {} },
+  getSeqY: () => 0,
+  alignLaneInfo: { chromBelow: [0], counts: [0] },
+  featureRowTracks: {},
+  lp: { featTrackHeight: 10, featBaseOffset: 20 },
+  ALIGN_FEAT_GAP: 10,
+  rowCounts: [10],
+  colVis: (column) => column,
+  isDraggingRef: { current: false },
+  featureLeaveRef: { current: null },
+  setHoveredFeature: vi.fn(),
+  openFeatureMenu: vi.fn(),
+  featureSelRef: { current: null },
+  selectTextRange: vi.fn(),
+  setCreateFeatureLoc: vi.fn(),
+  setFeatureInfoFeature: vi.fn(),
+};
+
+describe('feature label viewport bounds', () => {
+  it('clips a long forward label at the left inset and scrolls it on hover', () => {
+    const html = renderToString(<>{renderFeatureLabels(geometry)}</>);
+
+    expect(html).toContain('<clipPath id="test-feature-labels-clip-0"');
+    expect(html).toContain('x="64"');
+    expect(html).toContain('width="148"');
+    expect(html).toContain('clip-path="url(#test-feature-labels-clip-0)"');
+    expect(html).toContain('featureLabelScroll');
+    expect(html).toContain('text-anchor="start"');
+    expect(html).toContain('DNA helicase, transcript variant X2');
+  });
+
+  it('clips a long reverse label at the right viewport edge', () => {
+    const html = renderToString(
+      <>
+        {renderFeatureLabels({
+          ...geometry,
+          visibleFeatures: [{ ...geometry.visibleFeatures[0], strand: '-' }],
+        })}
+      </>,
+    );
+
+    expect(html).toContain('x="240"');
+    expect(html).toContain('width="160"');
+    expect(html).toContain('featureLabelScroll');
+  });
+});
