@@ -529,31 +529,30 @@ export function renderFeatureLabels({
             animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite`,
           }
         : undefined;
-    const underlineX1 = nameClipId
-      ? nameClipStart
-      : scrollW > 0
-        ? clipStart
-        : nameAnchor === 'end'
-          ? nameX - labelNameWidth
-          : nameX;
-    const underlineX2 = nameClipId
-      ? nameClipStart + nameClipWidth
-      : scrollW > 0
-        ? clipEnd
-        : nameAnchor === 'end'
-          ? nameX
-          : nameX + labelNameWidth;
-    const underline = isSelected ? (
+    const underlineLine = (x, animated = false) => (
       <line
-        x1={underlineX1}
-        x2={underlineX2}
+        x1={x}
+        x2={x + labelNameWidth}
         y1={textProps.y + 3}
         y2={textProps.y + 3}
         stroke={selectionColor}
         strokeWidth={1}
         pointerEvents="none"
+        className={animated ? 'feature-label-marquee' : undefined}
+        style={animated ? scrollStyle : undefined}
       />
-    ) : null;
+    );
+    const underline =
+      isSelected && scrollW === 0
+        ? underlineLine(nameAnchor === 'end' ? nameX - labelNameWidth : nameX)
+        : null;
+    const scrollingUnderlines =
+      isSelected && scrollW > 0 ? (
+        <>
+          {underlineLine(nameX, true)}
+          {underlineLine(nameX + scrollW, true)}
+        </>
+      ) : null;
     const labelPart = (text, x, textAnchor, animated = false) => (
       <>
         <text
@@ -588,6 +587,7 @@ export function renderFeatureLabels({
         <g clipPath={nameClipId ? `url(#${nameClipId})` : undefined}>
           {labelPart(labelName, nameX, nameAnchor, scrollW > 0)}
           {scrollW > 0 && labelPart(labelName, nameX + scrollW, 'start', true)}
+          {scrollingUnderlines}
         </g>
         {arrowText ? labelPart(arrowText, arrowX, arrowAnchor) : null}
         {underline}

@@ -93,8 +93,13 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
-    expect(html).toContain('x1="64"');
-    expect(html).toContain('x2="152"');
+    const lines = html.match(/<line[^>]*>/g) || [];
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('x1="32"');
+    expect(lines[0]).toContain('x2="424"');
+    expect(lines[1]).toContain('x1="488"');
+    expect(lines[1]).toContain('x2="880"');
+    expect(lines.every((line) => line.includes('featureLabelScroll'))).toBe(true);
   });
 
   it('keeps the continuous label window fixed before and after hover', () => {
