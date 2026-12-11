@@ -486,11 +486,11 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// uppercase bases, `text` the same window with a coordinate ruler, and each
     /// context describes the window's first/last base (containing features with
     /// their feature-relative offset, plus codon and amino-acid hits inside
-    /// CDS/mRNA features).
+    /// CDS features).
     ///
     /// COORDINATE MODE — exactly one of `position` (absolute template position),
     /// `featureId` + `featureOffset` (1-based along the feature's own 5'->3'
-    /// direction), or `featureId` + `aaPosition` (1-based inside a CDS/mRNA,
+    /// direction), or `featureId` + `aaPosition` (1-based inside a CDS,
     /// counting the initiator Met as 1 — literature numbering that skips the Met is
     /// this value minus 1, and the response echoes it as `codonIndex`). Returns
     /// {ok, message, projectId, unit, mode, input, position, base,
@@ -846,8 +846,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// .fasta/.fa/.ab1 nucleotide, .gpt/.prot/.faa protein. A `.prot` that is not
     /// a binary SnapGene document and a `.fa/.fasta` with an explicit
     /// `from: "protein"` are read as plain-text protein (raw sequence or FASTA);
-    /// `featureId` selects a DNA file's CDS/mRNA for dna→dna in-place optimization
-    /// (`species` required) or dna→protein translation; other conversion directions
+    /// `featureId` selects a DNA file's CDS/mRNA for dna→dna optimization
+    /// (`species` required) or CDS for dna→protein translation; other directions
     /// use the whole file and reject `featureId`.
     /// - `hash`: a workspace entry hash ("fwd7" or "fwd7/rev7" — swapped order =
     ///   reverse complement); `from` defaults to the entry's molecule type.

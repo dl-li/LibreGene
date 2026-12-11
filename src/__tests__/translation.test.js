@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCDSData } from '../editor/translation';
+import { buildCDSData, isTranslatable } from '../editor/translation';
 
 const feature = (ftype, strand = '+') => ({
   ftype,
@@ -13,25 +13,25 @@ const translate = (f, sequence) =>
     .join('');
 
 describe('feature translation', () => {
-  it('starts mRNA at the first ATG without changing CDS', () => {
-    const sequence = 'AAATGGTGAGC';
-    expect(translate(feature('mRNA'), sequence)).toBe('MVS');
-    expect(translate(feature('CDS'), sequence)).toBe('KW*');
+  it('translates CDS from its first base', () => {
+    expect(translate(feature('CDS'), 'AAATGGTGAGC')).toBe('KW*');
   });
 
-  it('returns no mRNA translation when ATG is absent', () => {
-    expect(translate(feature('mRNA'), 'AACGTGAGC')).toBe('');
+  it('does not translate mRNA even when it contains ATG', () => {
+    expect(translate(feature('mRNA'), 'AAATGGTGAGC')).toBe('');
+    expect(translate(feature('mRNA', '-'), 'GCTCACCATGTT')).toBe('');
   });
 
-  it('finds the first ATG in the reverse-strand coding direction', () => {
-    const f = { ...feature('mRNA', '-'), segments: [{ start: 0, end: 11 }] };
-    expect(translate(f, 'GCTCACCATGTT')).toBe('MVS');
+  it('marks only CDS as translatable', () => {
+    expect(isTranslatable(feature('CDS'))).toBe(true);
+    expect(isTranslatable(feature('mRNA'))).toBe(false);
+    expect(isTranslatable(feature('gene'))).toBe(false);
   });
 
-  it('maps translated mRNA codons to their template positions', () => {
-    const data = buildCDSData(feature('mRNA'), 'AAATGGTGAGC');
-    expect(data.trans[0].bases).toEqual([2, 3, 4]);
-    expect(data.codonMap.get(1)).toBeUndefined();
+  it('maps translated CDS codons to their template positions', () => {
+    const data = buildCDSData(feature('CDS'), 'AAATGGTGAGC');
+    expect(data.trans[0].bases).toEqual([0, 1, 2]);
+    expect(data.codonMap.get(0)).toBe(0);
     expect(data.codonMap.get(2)).toBe(0);
   });
 });

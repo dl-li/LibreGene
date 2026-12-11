@@ -1,5 +1,5 @@
-//! Recompute the `/translation` qualifier of translatable features (CDS, mRNA)
-//! from the template sequence, mirroring the frontend's `buildCDSData`.
+//! Recompute the `/translation` qualifier of CDS features from the template
+//! sequence, mirroring the frontend's `buildCDSData`.
 
 use crate::models::{Feature, ProjectData, Segment};
 
@@ -51,12 +51,14 @@ pub fn translation_start_offset(f: &Feature, coding: &[u8]) -> Option<usize> {
     }
 }
 
-/// Translate a feature's coding sequence to a 1-letter amino-acid string.
+/// Translate a CDS feature's coding sequence to a 1-letter amino-acid string.
 /// Coding bases are collected 5'→3' (reverse-complemented for minus-strand
-/// features); mRNA translation starts at its first ATG, while CDS translation
-/// starts at the first base. A trailing incomplete codon is dropped, exactly
-/// like the frontend `buildCDSData`.
+/// features) and translated from the first base. A trailing incomplete codon is
+/// dropped, exactly like the frontend `buildCDSData`.
 pub fn translate_feature(seq: &str, f: &Feature) -> String {
+    if f.ftype != "CDS" {
+        return String::new();
+    }
     let fallback = [Segment {
         start: f.start,
         end: f.end,
@@ -109,7 +111,7 @@ pub fn refresh_feature_translations(project: &mut ProjectData) {
         return;
     }
     for f in project.features.iter_mut() {
-        f.translation = if f.ftype == "CDS" || f.ftype == "mRNA" {
+        f.translation = if f.ftype == "CDS" {
             translate_feature(&project.sequence, f)
         } else {
             String::new()
@@ -195,26 +197,12 @@ mod tests {
     }
 
     #[test]
-    fn translate_mrna_starts_at_first_atg_without_changing_cds() {
+    fn translate_mrna_is_empty_without_changing_cds() {
         let mut f = feat("mrna", 0, 10, "+", vec![]);
         f.ftype = "mRNA".to_string();
-        assert_eq!(translate_feature("AAATGGTGAGC", &f), "MVS");
+        assert_eq!(translate_feature("AAATGGTGAGC", &f), "");
         f.ftype = "CDS".to_string();
         assert_eq!(translate_feature("AAATGGTGAGC", &f), "KW*");
-    }
-
-    #[test]
-    fn translate_mrna_without_atg_is_empty() {
-        let mut f = feat("mrna", 0, 8, "+", vec![]);
-        f.ftype = "mRNA".to_string();
-        assert_eq!(translate_feature("AACGTGAGC", &f), "");
-    }
-
-    #[test]
-    fn translate_reverse_mrna_starts_at_first_atg() {
-        let mut f = feat("mrna", 0, 11, "-", vec![]);
-        f.ftype = "mRNA".to_string();
-        assert_eq!(translate_feature("GCTCACCATGTT", &f), "MVS");
     }
 
     #[test]
@@ -263,7 +251,7 @@ mod tests {
         };
         refresh_feature_translations(&mut p);
         assert_eq!(p.features[0].translation, "MVS");
-        assert_eq!(p.features[1].translation, "MVS");
+        assert_eq!(p.features[1].translation, "");
         assert_eq!(p.features[2].translation, "");
     }
 

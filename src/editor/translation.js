@@ -79,6 +79,7 @@ export const GENETIC_CODE = {
  *   codingBases: template positions in 5'→3' order
  */
 export function buildCDSData(feature, sequence) {
+  if (feature.ftype !== 'CDS') return { trans: [], codonMap: new Map(), codingBases: [] };
   const segs = feature.segments;
   if (!segs || !segs.length) return { trans: [], codonMap: new Map(), codingBases: [] };
 
@@ -102,22 +103,7 @@ export function buildCDSData(feature, sequence) {
   }
 
   const codingBase = (pos) => (isRev ? complement(sequence[pos]) : sequence[pos]).toUpperCase();
-  let translationStart = 0;
-  if (feature.ftype === 'mRNA') {
-    translationStart = -1;
-    for (let i = 0; i + 2 < codingBases.length; i++) {
-      const codon =
-        codingBase(codingBases[i]) +
-        codingBase(codingBases[i + 1]) +
-        codingBase(codingBases[i + 2]);
-      if (codon === 'ATG') {
-        translationStart = i;
-        break;
-      }
-    }
-    if (translationStart < 0) return { trans: [], codonMap: new Map(), codingBases: [] };
-  }
-  const translatedBases = codingBases.slice(translationStart);
+  const translatedBases = codingBases;
 
   const trans = [];
   const codonMap = new Map();
@@ -140,5 +126,5 @@ export function buildCDSData(feature, sequence) {
 
 /** Feature types that get in-editor translation (codon) display. */
 export function isTranslatable(f) {
-  return f.ftype === 'CDS' || f.ftype === 'mRNA';
+  return f.ftype === 'CDS';
 }

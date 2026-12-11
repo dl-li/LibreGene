@@ -446,6 +446,8 @@ export const zh = {
   'Name "{name}" is already used by another feature': '名称“{name}”已被其他特征使用',
   Feature: '特征',
   'Click to change type': '点击更改类型',
+  'To show a feature translation, change its type to CDS.':
+    '若要显示特征翻译，请将特征类型改为 CDS。',
   '1-based inclusive': '从 1 开始且包含末端',
   'Click to edit location (1-based inclusive)': '点击编辑位置（从 1 开始且包含末端）',
   'Regenerate token': '重新生成令牌',

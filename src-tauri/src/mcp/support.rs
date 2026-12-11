@@ -147,7 +147,7 @@ pub(crate) fn feature_json_1based(f: &Feature) -> serde_json::Value {
             qualifiers.retain(|q| q[0] != "translation");
         }
     }
-    if f.ftype == "CDS" || f.ftype == "mRNA" {
+    if f.ftype == "CDS" {
         v["translationBasis"] = serde_json::json!("libregene-dna-derived");
     }
     v

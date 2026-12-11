@@ -20,7 +20,7 @@ A lightweight cross-platform desktop plasmid editor. Feature annotation, primer 
 
 ### Feature Annotation
 
-- **Clean, minimal display** — CDS and mRNA features are translated on the fly, amino acids rendered right under the sequence
+- **Clean, minimal display** — CDS features are translated on the fly, amino acids rendered right under the sequence
 - **Auto-detection** — paste a sequence into the _New Sequence_ dialog and common features (promoters, resistance markers, ori, tags…) are detected automatically and can be annotated with one click
 - **ORF search** — scan open reading frames on both strands, all six frames, displayed inline
 - **GC content track** — sliding-window GC% rendered as a gradient band below the sequence, with adjustable window size

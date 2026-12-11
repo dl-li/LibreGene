@@ -26,7 +26,7 @@ use crate::mcp::LibreGeneMcp;
 
 /// Feature/translation hits containing internal 0-based `position`,
 /// serialized for read_sequence: every containing feature with its 1-based
-/// feature-relative offset, plus CDS/mRNA codon/amino-acid details. Used for
+/// feature-relative offset, plus CDS codon/amino-acid details. Used for
 /// the window mode's startContext/endContext and the coordinate modes' hit
 /// details.
 fn position_context_json(position: i64, sequence: &str, features: &[Feature]) -> serde_json::Value {

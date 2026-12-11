@@ -677,7 +677,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         let (raw, selected_feature_name) = if let Some(fid) = feature_id.as_deref() {
             if from != "dna" || to != "protein" {
                 return Err(
-                    "featureId supports dna→dna CDS/mRNA codon optimization and dna→protein CDS/mRNA translation; drop `featureId` to convert the whole file sequence"
+                    "featureId supports dna→dna CDS/mRNA codon optimization and dna→protein CDS translation; drop `featureId` to convert the whole file sequence"
                         .to_string(),
                 );
             }
@@ -686,9 +686,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 .iter()
                 .find(|f| f.id == fid)
                 .ok_or_else(|| format!("Feature not found: {}", fid))?;
-            if feature.ftype != "CDS" && feature.ftype != "mRNA" {
+            if feature.ftype != "CDS" {
                 return Err(format!(
-                    "feature '{}' is {} (only CDS/mRNA can be translated)",
+                    "feature '{}' is {} (only CDS can be translated)",
                     fid, feature.ftype
                 ));
             }

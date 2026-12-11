@@ -7,7 +7,7 @@
 //! order, descending, and complement each base.
 
 use crate::models::Feature;
-use crate::translate::{translate_codon, translation_start_offset};
+use crate::translate::translate_codon;
 use crate::utils::complement_char;
 
 /// Segment spans of `f`, falling back to (start, end) when unsegmented.
@@ -65,8 +65,7 @@ pub struct FeatureHit {
     pub length: i64,
 }
 
-/// Translation metadata for a CDS/mRNA feature that contains a template
-/// position.
+/// Translation metadata for a CDS feature that contains a template position.
 #[derive(Debug, Clone)]
 pub struct TranslationHit {
     pub feature_id: String,
@@ -91,24 +90,6 @@ pub fn positions_5to3(f: &Feature) -> Vec<i64> {
     positions_iter(f).collect()
 }
 
-fn translation_start(f: &Feature, positions: &[i64], bytes: &[u8]) -> Option<usize> {
-    if f.ftype != "mRNA" {
-        return Some(0);
-    }
-    let coding = positions
-        .iter()
-        .map(|&p| {
-            let b = bytes[p as usize];
-            if f.strand == "-" {
-                complement_char(b as char) as u8
-            } else {
-                b
-            }
-        })
-        .collect::<Vec<_>>();
-    translation_start_offset(f, &coding)
-}
-
 /// Return every feature containing `pos` (0-based template coordinate) together
 /// with the 1-based offset of `pos` along that feature's 5'→3' direction.
 pub fn position_to_features(pos: i64, features: &[Feature]) -> Vec<FeatureHit> {
@@ -129,12 +110,12 @@ pub fn position_to_features(pos: i64, features: &[Feature]) -> Vec<FeatureHit> {
         .collect()
 }
 
-/// Return translation context for every CDS/mRNA feature containing `pos`.
+/// Return translation context for every CDS feature containing `pos`.
 pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Vec<TranslationHit> {
     let bytes = seq.as_bytes();
     features
         .iter()
-        .filter(|f| f.ftype.eq_ignore_ascii_case("cds") || f.ftype.eq_ignore_ascii_case("mrna"))
+        .filter(|f| f.ftype.eq_ignore_ascii_case("cds"))
         .filter_map(|f| {
             // Feature coordinates come from the file and are not range-checked
             // at parse time; skip features whose coordinates fall outside the
@@ -143,7 +124,7 @@ pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Ve
             if positions.iter().any(|&p| p < 0 || p >= bytes.len() as i64) {
                 return None;
             }
-            let start = translation_start(f, &positions, bytes)?;
+            let start = 0;
             let idx = positions.iter().position(|&p| p == pos)?;
             let coding_idx = idx.checked_sub(start)?;
             let codon_idx = coding_idx / 3;
@@ -195,33 +176,20 @@ pub fn position_from_feature_offset(f: &Feature, offset1: i64) -> Result<i64, St
     Ok(positions[offset1 as usize - 1])
 }
 
-/// Convert a 1-based amino-acid position within a CDS/mRNA feature to the three
+/// Convert a 1-based amino-acid position within a CDS feature to the three
 /// template positions of that codon (5'→3' biological order), the coding-strand
 /// codon, and the single-letter amino acid. Errors if the feature is not
 /// translatable or the position is out of bounds.
 pub fn codon_from_aa(f: &Feature, seq: &str, aa1: i64) -> Result<([i64; 3], String, char), String> {
-    if !f.ftype.eq_ignore_ascii_case("cds") && !f.ftype.eq_ignore_ascii_case("mrna") {
+    if !f.ftype.eq_ignore_ascii_case("cds") {
         return Err(format!(
-            "feature '{}' has type '{}'; codon lookup requires CDS or mRNA",
+            "feature '{}' has type '{}'; codon lookup requires CDS",
             f.name, f.ftype
         ));
     }
     let positions = positions_5to3(f);
     let bytes = seq.as_bytes();
-    let start = if f.ftype == "mRNA" {
-        if positions.iter().any(|&p| p < 0 || p >= bytes.len() as i64) {
-            return Err(format!(
-                "feature '{}' coordinates fall outside the sequence (length {}); \
-                 the feature location is inconsistent with the loaded file",
-                f.name,
-                bytes.len()
-            ));
-        }
-        translation_start(f, &positions, bytes)
-            .ok_or_else(|| format!("mRNA feature '{}' contains no ATG start codon", f.name))?
-    } else {
-        0
-    };
+    let start = 0;
     let total_aa = (positions.len() - start) / 3;
     if aa1 < 1 || aa1 > total_aa as i64 {
         return Err(format!(
@@ -390,18 +358,12 @@ mod tests {
     }
 
     #[test]
-    fn mrna_translation_coordinates_start_at_first_atg() {
+    fn mrna_has_no_translation_coordinates() {
         let seq = "AAATGGTGAGC";
         let mut f = cds("mrna", "+", vec![(0, 10)]);
         f.ftype = "mRNA".into();
-        assert!(position_to_translations(1, seq, &[f.clone()]).is_empty());
-        let hit = position_to_translations(3, seq, &[f.clone()]);
-        assert_eq!(hit[0].codon, "ATG");
-        assert_eq!(hit[0].codon_index, 1);
-        let (positions, codon, aa) = codon_from_aa(&f, seq, 2).unwrap();
-        assert_eq!(positions, [5, 6, 7]);
-        assert_eq!(codon, "GTG");
-        assert_eq!(aa, 'V');
+        assert!(position_to_translations(3, seq, &[f.clone()]).is_empty());
+        assert!(codon_from_aa(&f, seq, 1).is_err());
     }
 
     #[test]
@@ -453,7 +415,7 @@ mod tests {
         let mut f = cds("f", "+", vec![(0, 8)]);
         f.ftype = "promoter".into();
         let err = codon_from_aa(&f, "ACGTACGTAC", 1).unwrap_err();
-        assert!(err.contains("requires CDS or mRNA"));
+        assert!(err.contains("requires CDS"));
     }
 
     #[test]

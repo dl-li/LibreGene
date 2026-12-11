@@ -161,9 +161,9 @@ pub struct CodingDna {
 
 /// Extract a feature's coding codons from the template sequence.
 ///
-/// Mirrors `translate::translate_feature` (segments joined 5'→3', minus
-/// strand reverse-complemented, mRNA trimmed to its first ATG) but errors on
-/// ambiguous bases and on a coding length not divisible by 3. A feature crossing the circular origin
+/// Joins segments 5'→3', reverse-complements minus-strand features, and trims
+/// mRNA to its first ATG for codon optimization. Errors on ambiguous bases and
+/// on a coding length not divisible by 3. A feature crossing the circular origin
 /// (represented as `start > end` or a segment with `start > end`) is split
 /// into linear pieces first.
 pub fn extract_codons(

@@ -8,7 +8,8 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { InlineNotice } from '@/components/ui/notice';
-import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ChevronDown, ChevronRight, Info, Trash2 } from 'lucide-react';
 import { monoFont, locationString1based, locationStringTo0based } from '../editorConstants';
 import { T, useTranslation } from '@/i18n';
 
@@ -202,6 +203,30 @@ const HIGHLIGHT = 'var(--enzyme-active)';
 
 const LABEL_CLS =
   'w-[76px] shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground';
+
+export function FtypeLabel() {
+  const { t } = useTranslation();
+  const hint = t('To show a feature translation, change its type to CDS.');
+  return (
+    <span className={`${LABEL_CLS} inline-flex items-center gap-1`}>
+      <T>{'Type'}</T>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={hint}
+            className="inline-flex size-4 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <Info className="size-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" align="start" sideOffset={4} className="max-w-56">
+          {hint}
+        </TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
 
 function ColorSwatch({ color, onChange }) {
   return (
@@ -549,9 +574,7 @@ export default function FeatureInfoDialog({
             </div>
 
             {/* Type */}
-            <span className={LABEL_CLS}>
-              <T>{'Type'}</T>
-            </span>
+            <FtypeLabel />
             <div>
               <FtypeSelect
                 value={createFtype}
@@ -694,9 +717,7 @@ export default function FeatureInfoDialog({
           </div>
 
           {/* Type */}
-          <span className={LABEL_CLS}>
-            <T>{'Type'}</T>
-          </span>
+          <FtypeLabel />
           <div>
             {editingFtype ? (
               <FtypeSelect
