@@ -7,13 +7,18 @@ import {
 } from '../theme';
 import { ensureReadableColor } from '../editor/colors';
 
-const { setThemeMock } = vi.hoisted(() => ({ setThemeMock: vi.fn() }));
+const { invokeMock, setThemeMock } = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+  setThemeMock: vi.fn(),
+}));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ setTheme: setThemeMock }),
 }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: invokeMock }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  invokeMock.mockClear();
   setThemeMock.mockClear();
 });
 
@@ -87,6 +92,54 @@ describe('color theme', () => {
     await vi.waitFor(() => expect(setThemeMock).toHaveBeenCalledWith('dark'));
     applyColorTheme('light');
     await vi.waitFor(() => expect(setThemeMock).toHaveBeenCalledWith('light'));
+  });
+
+  it('syncs the CSS background and foreground to the Windows title bar', async () => {
+    const pixels = [
+      [250, 249, 245, 255],
+      [45, 43, 42, 255],
+    ];
+    const createElement = vi.fn(() => ({
+      getContext: () => ({
+        fillStyle: '',
+        fillRect: vi.fn(),
+        getImageData: () => ({ data: pixels.shift() }),
+      }),
+    }));
+    vi.stubGlobal('navigator', { platform: 'Win32' });
+    vi.stubGlobal('document', {
+      createElement,
+      documentElement: {
+        classList: { toggle: vi.fn() },
+        dataset: {},
+        style: {},
+      },
+    });
+    vi.stubGlobal('window', {
+      __TAURI_INTERNALS__: {},
+      matchMedia: vi.fn(() => ({ matches: false })),
+      dispatchEvent: vi.fn(),
+      getComputedStyle: () => ({
+        getPropertyValue: (property) =>
+          property === '--background' ? 'oklch(0.983 0.003 90)' : 'oklch(0.27 0.02 264)',
+      }),
+      CustomEvent: class {
+        constructor(type, options) {
+          this.type = type;
+          this.detail = options.detail;
+        }
+      },
+    });
+
+    applyColorTheme('dark');
+
+    await vi.waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith('set_native_title_bar_colors', {
+        background: [250, 249, 245],
+        foreground: [45, 43, 42],
+      }),
+    );
+    expect(createElement).toHaveBeenCalledWith('canvas');
   });
 
   it('lightens dark feature colors for a dark canvas without changing light-mode colors', () => {

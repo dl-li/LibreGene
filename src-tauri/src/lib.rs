@@ -15,6 +15,8 @@ mod payload;
 mod session_log;
 mod state;
 mod tray;
+#[cfg(target_os = "windows")]
+mod windows;
 
 pub(crate) use kernels::*;
 pub(crate) use payload::*;
@@ -209,6 +211,7 @@ pub fn run() {
             commands::misc::get_mcp_token,
             commands::misc::regenerate_mcp_token,
             commands::misc::show_window,
+            commands::misc::set_native_title_bar_colors,
             commands::misc::force_quit,
         ])
         .build(tauri::generate_context!())

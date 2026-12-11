@@ -27,6 +27,29 @@ export function isDarkMode() {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 }
 
+function cssColorToRgb(color) {
+  if (!color) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  return [red, green, blue];
+}
+
+function syncWindowsTitleBarColors() {
+  return import('@tauri-apps/api/core').then(({ invoke }) => {
+    const styles = window.getComputedStyle(document.documentElement);
+    const background = cssColorToRgb(styles.getPropertyValue('--background'));
+    const foreground = cssColorToRgb(styles.getPropertyValue('--foreground'));
+    if (!background || !foreground) return undefined;
+    return invoke('set_native_title_bar_colors', { background, foreground });
+  });
+}
+
 export function applyColorTheme(theme) {
   const selected = COLOR_THEME_VALUES.has(theme) ? theme : 'system';
   const resolved = resolveColorTheme(selected);
@@ -38,13 +61,17 @@ export function applyColorTheme(theme) {
     new window.CustomEvent(THEME_EVENT, { detail: { theme: selected, resolved } }),
   );
   if ('__TAURI_INTERNALS__' in window) {
-    import('@tauri-apps/api/window')
-      .then(({ getCurrentWindow }) =>
+    const syncs = [
+      import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
         // null keeps NSApp.appearance unset on macOS so the webview's
         // prefers-color-scheme keeps tracking the OS in system mode.
         getCurrentWindow().setTheme(selected === 'system' ? null : resolved),
-      )
-      .catch((error) => console.warn('Failed to sync native window theme:', error));
+      ),
+    ];
+    if (/Win/i.test(typeof navigator !== 'undefined' ? navigator.platform : '')) {
+      syncs.push(syncWindowsTitleBarColors());
+    }
+    Promise.all(syncs).catch((error) => console.warn('Failed to sync native window theme:', error));
   }
   return resolved;
 }

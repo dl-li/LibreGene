@@ -295,6 +295,23 @@ pub(crate) async fn open_url(app: tauri::AppHandle, url: String) -> Result<(), S
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub(crate) fn set_native_title_bar_colors(
+    window: tauri::WebviewWindow,
+    background: [u8; 3],
+    foreground: [u8; 3],
+) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::windows::set_title_bar_colors(&window, background, foreground)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, background, foreground);
+        Ok(())
+    }
+}
+
 /// Show a window after its platform-specific chrome is ready.
 #[tauri::command]
 pub(crate) fn show_window(window: tauri::WebviewWindow) -> Result<(), String> {
