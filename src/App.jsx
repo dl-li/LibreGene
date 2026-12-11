@@ -858,7 +858,7 @@ export default function App() {
               {sidebarContent}
             </div>
           )}
-          <div className="relative flex flex-1 min-h-0">
+          <div className={`relative flex flex-1 min-h-0 ${hasProject ? 'pl-12' : ''}`}>
             {projects.length > 0 ? (
               orderedProjects.map((p) =>
                 p.projectKind === 'msa' ? (
@@ -869,7 +869,6 @@ export default function App() {
                     hidden={p.id !== activeId}
                     initialData={initialDataRef.current[p.id]}
                     agentLocked={agentTabs[p.id] === true}
-                    leftViewportInset={48}
                     {...workspaceProps}
                   />
                 ) : (
@@ -882,7 +881,6 @@ export default function App() {
                     topology={p.topology || 'circular'}
                     moleculeType={p.moleculeType || 'dna'}
                     agentLocked={agentTabs[p.id] === true}
-                    leftViewportInset={48}
                     {...workspaceProps}
                   />
                 ),
