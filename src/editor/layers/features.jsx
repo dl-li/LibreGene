@@ -6,7 +6,6 @@ import {
   springAnim,
   getX,
   featureLabelW,
-  selectionColor,
   LABEL_LOOP_GAP,
 } from '../../editorConstants';
 import { editorCanvasHex, ensureReadableColor } from '../colors';
@@ -529,31 +528,7 @@ export function renderFeatureLabels({
             animation: `featureLabelScroll ${Math.max(2.5, scrollW / 40)}s linear infinite`,
           }
         : undefined;
-    const underlineLine = (x, animated = false) => (
-      <line
-        x1={x}
-        x2={x + labelNameWidth}
-        y1={textProps.y + 3}
-        y2={textProps.y + 3}
-        stroke={selectionColor}
-        strokeWidth={1}
-        pointerEvents="none"
-        className={animated ? 'feature-label-marquee' : undefined}
-        style={animated ? scrollStyle : undefined}
-      />
-    );
-    const underline =
-      isSelected && scrollW === 0
-        ? underlineLine(nameAnchor === 'end' ? nameX - labelNameWidth : nameX)
-        : null;
-    const scrollingUnderlines =
-      isSelected && scrollW > 0 ? (
-        <>
-          {underlineLine(nameX, true)}
-          {underlineLine(nameX + scrollW, true)}
-        </>
-      ) : null;
-    const labelPart = (text, x, textAnchor, animated = false) => (
+    const labelPart = (text, x, textAnchor, animated = false, underlined = false) => (
       <>
         <text
           x={x}
@@ -576,7 +551,18 @@ export function renderFeatureLabels({
           fill={labelColor}
           stroke="none"
           className={animated ? 'feature-label-marquee' : undefined}
-          style={animated ? scrollStyle : undefined}
+          style={{
+            ...(animated ? scrollStyle : {}),
+            ...(underlined
+              ? {
+                  color: labelColor,
+                  textDecoration: 'underline',
+                  textDecorationColor: labelColor,
+                  textDecorationThickness: '1px',
+                  textUnderlineOffset: '2px',
+                }
+              : {}),
+          }}
         >
           {text}
         </text>
@@ -585,12 +571,10 @@ export function renderFeatureLabels({
     const content = (
       <>
         <g clipPath={nameClipId ? `url(#${nameClipId})` : undefined}>
-          {labelPart(labelName, nameX, nameAnchor, scrollW > 0)}
-          {scrollW > 0 && labelPart(labelName, nameX + scrollW, 'start', true)}
-          {scrollingUnderlines}
+          {labelPart(labelName, nameX, nameAnchor, scrollW > 0, isSelected)}
+          {scrollW > 0 && labelPart(labelName, nameX + scrollW, 'start', true, isSelected)}
         </g>
         {arrowText ? labelPart(arrowText, arrowX, arrowAnchor) : null}
-        {underline}
       </>
     );
     if (!clipId) return content;

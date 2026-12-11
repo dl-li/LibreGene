@@ -91,15 +91,10 @@ describe('feature label viewport bounds', () => {
 
     expect(html).toContain('DNA helicase, transcript variant X2');
     expect(html).toContain('featureLabelScroll');
-    expect(html).toContain('stroke="var(--editor-selection)"');
-    expect(html).toContain('stroke-width="1"');
-    const lines = html.match(/<line[^>]*>/g) || [];
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('x1="32"');
-    expect(lines[0]).toContain('x2="424"');
-    expect(lines[1]).toContain('x1="488"');
-    expect(lines[1]).toContain('x2="880"');
-    expect(lines.every((line) => line.includes('featureLabelScroll'))).toBe(true);
+    expect(html).not.toContain('<line');
+    expect(html.match(/text-decoration:underline/g)).toHaveLength(2);
+    expect(html.match(/text-decoration-color:#60A5FA/g)).toHaveLength(2);
+    expect(html).toContain('text-underline-offset:2px');
   });
 
   it('keeps the continuous label window fixed before and after hover', () => {
@@ -150,9 +145,9 @@ describe('feature label viewport bounds', () => {
       </>,
     );
 
-    expect(html).toContain('stroke="var(--editor-selection)"');
-    expect(html).toContain('x1="112"');
-    expect(html).toContain('x2="144"');
+    expect(html).toContain('text-decoration:underline');
+    expect(html).toContain('text-decoration-color:#60A5FA');
+    expect(html).not.toContain('<line');
     expect(html).not.toContain('featureLabelScroll');
   });
 
