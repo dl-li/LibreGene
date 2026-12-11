@@ -505,7 +505,7 @@ export function renderFeatureLabels({
           ? featureLabelW(fullName) + LABEL_LOOP_GAP
           : 0;
       if (scrollW > 0 || availableNameWidth === 0) {
-        nameClipStart = collapsedNameStart;
+        nameClipStart = arrowText === '>' ? clipStart : collapsedNameStart;
         nameClipWidth = labelViewport
           ? Math.min(availableNameWidth, compactNameWidth)
           : arrowText === '>'

@@ -93,7 +93,7 @@ describe('feature label viewport bounds', () => {
     expect(html).toContain('featureLabelScroll');
     expect(html).toContain('stroke="var(--editor-selection)"');
     expect(html).toContain('stroke-width="1"');
-    expect(html).toContain('x1="32"');
+    expect(html).toContain('x1="64"');
     expect(html).toContain('x2="152"');
   });
 
