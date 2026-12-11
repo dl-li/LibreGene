@@ -426,10 +426,133 @@ fn render_circular(project: &ProjectData, include_labels: bool) -> MapImage {
     }
 }
 
-struct LinearLabel<'a> {
+#[derive(Clone, Copy)]
+struct LinearInterval {
+    start: f64,
+    end: f64,
+    gap: f64,
+}
+
+struct LinearFeature<'a> {
     feature: &'a Feature,
-    level: usize,
+    index: usize,
+    feature_length: i64,
+    lane: usize,
+    label: String,
     center: f64,
+    intervals: Vec<LinearInterval>,
+}
+
+fn split_linear_range(start: i64, end: i64, length: i64) -> Vec<(i64, i64)> {
+    let mut pieces = Vec::new();
+    if start < length {
+        pieces.push((start, end.min(length - 1)));
+    }
+    if end >= length {
+        pieces.push(((start - length).max(0), end - length));
+    }
+    pieces
+}
+
+fn linear_feature_pieces(feature: &Feature, length: i64) -> Vec<(i64, i64)> {
+    unwrap_runs(feature, length)
+        .into_iter()
+        .flat_map(|(start, end)| split_linear_range(start, end, length))
+        .collect()
+}
+
+fn linear_connector_pieces(feature: &Feature, length: i64) -> Vec<(i64, i64)> {
+    let runs = unwrap_runs(feature, length);
+    let mut pieces = Vec::new();
+    for pair in runs.windows(2) {
+        let start = pair[0].1 + 1;
+        let end = pair[1].0 - 1;
+        if start <= end {
+            pieces.extend(split_linear_range(start, end, length));
+        }
+    }
+    pieces
+}
+
+fn linear_layout(
+    features: &[Feature],
+    length: i64,
+    include_labels: bool,
+) -> Vec<LinearFeature<'_>> {
+    let x0 = 24.0;
+    let x1 = 616.0;
+    let px = |position: f64| x0 + position / length as f64 * (x1 - x0);
+    let mut items: Vec<LinearFeature> = features
+        .iter()
+        .enumerate()
+        .map(|(index, feature)| {
+            let runs = unwrap_runs(feature, length);
+            let midpoint =
+                ((runs[0].0 + runs[runs.len() - 1].1 + 1) as f64 / 2.0).rem_euclid(length as f64);
+            let label = if include_labels {
+                ellipsize(&feature.name, 200.0)
+            } else {
+                String::new()
+            };
+            let width = if include_labels {
+                text_width(&label)
+            } else {
+                0.0
+            };
+            let center = (x0 + width / 2.0 + 4.0).max((x1 - width / 2.0 - 4.0).min(px(midpoint)));
+            let mut intervals: Vec<LinearInterval> = linear_feature_pieces(feature, length)
+                .into_iter()
+                .chain(linear_connector_pieces(feature, length))
+                .map(|(start, end)| LinearInterval {
+                    start: px(start as f64),
+                    end: px((end + 1) as f64),
+                    gap: 3.0,
+                })
+                .collect();
+            if include_labels {
+                intervals.push(LinearInterval {
+                    start: center - width / 2.0,
+                    end: center + width / 2.0,
+                    gap: 6.0,
+                });
+            }
+            LinearFeature {
+                feature,
+                index,
+                feature_length: feature_length(feature, length),
+                lane: 0,
+                label,
+                center,
+                intervals,
+            }
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        b.feature_length
+            .cmp(&a.feature_length)
+            .then_with(|| a.index.cmp(&b.index))
+    });
+
+    let mut lanes: Vec<Vec<LinearInterval>> = Vec::new();
+    for item in &mut items {
+        let lane = lanes
+            .iter()
+            .position(|occupied| {
+                item.intervals.iter().all(|a| {
+                    occupied.iter().all(|b| {
+                        let gap = a.gap.max(b.gap);
+                        a.start >= b.end + gap || b.start >= a.end + gap
+                    })
+                })
+            })
+            .unwrap_or(lanes.len());
+        if lane == lanes.len() {
+            lanes.push(Vec::new());
+        }
+        lanes[lane].extend_from_slice(&item.intervals);
+        item.lane = lane;
+    }
+    items
 }
 
 fn linear_piece_points(start: f64, end: f64, line_y: f64, tip: bool, strand: &str) -> String {
@@ -493,48 +616,24 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
     let x0 = 24.0;
     let x1 = 616.0;
     let px = |position: f64| x0 + position / length as f64 * (x1 - x0);
-    let mut labels: Vec<LinearLabel> = Vec::new();
-    if include_labels {
-        let mut positioned: Vec<(&Feature, f64, f64)> = project
-            .features
-            .iter()
-            .map(|feature| {
-                let runs = unwrap_runs(feature, length);
-                let midpoint = ((runs[0].0 + runs[runs.len() - 1].1 + 1) as f64 / 2.0)
-                    .rem_euclid(length as f64);
-                (feature, midpoint, text_width(&feature.name))
-            })
-            .collect();
-        positioned.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-        let mut level_end: Vec<f64> = Vec::new();
-        for (feature, midpoint, width) in positioned {
-            let center = (width / 2.0 + 4.0).max((640.0 - width / 2.0 - 4.0).min(px(midpoint)));
-            let mut level = 0;
-            while level_end
-                .get(level)
-                .is_some_and(|end| center - width / 2.0 < *end + 6.0)
-            {
-                level += 1;
-            }
-            if level == level_end.len() {
-                level_end.push(center + width / 2.0);
-            } else {
-                level_end[level] = center + width / 2.0;
-            }
-            labels.push(LinearLabel {
-                feature,
-                level,
-                center,
-            });
-        }
-    }
-    let max_level = labels.iter().map(|label| label.level).max().unwrap_or(0);
-    let line_y = if include_labels {
-        74.0 + max_level as f64 * 16.0
+    let feature_layout = linear_layout(&project.features, length, include_labels);
+    let lane_count = feature_layout
+        .iter()
+        .map(|item| item.lane + 1)
+        .max()
+        .unwrap_or(0);
+    let lane_pitch = if include_labels { 42.0 } else { 30.0 };
+    let last_feature_y = if lane_count > 0 {
+        62.0 + (lane_count - 1) as f64 * lane_pitch
     } else {
         26.0
     };
-    let height = line_y + if project.name.is_empty() { 34.0 } else { 52.0 };
+    let content_bottom = if lane_count > 0 {
+        last_feature_y + if include_labels { 27.0 } else { 16.0 }
+    } else {
+        26.0
+    };
+    let height = content_bottom + if project.name.is_empty() { 20.0 } else { 42.0 };
     let mut svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 {}\" width=\"640\" height=\"{}\" role=\"img\" aria-label=\"{}\">", n(height), n(height), esc(&project.name));
     let _ = write!(
         svg,
@@ -544,29 +643,31 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
     );
     let _ = write!(
         svg,
-        "<line x1=\"24\" y1=\"{}\" x2=\"616\" y2=\"{}\" stroke=\"#8a8577\" stroke-width=\"1.5\"/>",
-        n(line_y),
-        n(line_y)
+        "<g stroke=\"#8a8577\" stroke-width=\"3\"><line x1=\"24\" y1=\"26\" x2=\"616\" y2=\"26\"/><line x1=\"24\" y1=\"19\" x2=\"24\" y2=\"33\"/><line x1=\"616\" y1=\"19\" x2=\"616\" y2=\"33\"/></g>"
     );
-    for feature in &project.features {
+    for item in &feature_layout {
+        let feature = item.feature;
+        let line_y = 62.0 + item.lane as f64 * lane_pitch;
         let directed = matches!(feature.strand.as_str(), "+" | "-");
-        let buried = directed && tip_buried(feature, &project.features, length);
-        let runs = unwrap_runs(feature, length);
-        let wraps = runs.iter().any(|run| run.1 >= length);
-        let mut pieces = Vec::new();
-        if wraps {
-            for (start, end) in runs {
-                pieces.push((start, end.min(length - 1)));
-                if end >= length {
-                    pieces.push((0, end - length));
-                }
-            }
+        let pieces = linear_feature_pieces(feature, length);
+        let color = if feature.color.is_empty() {
+            "#9e9e9e"
         } else {
-            pieces.push((feature.start, feature.end));
+            &feature.color
+        };
+        for (start, end) in linear_connector_pieces(feature, length) {
+            let _ = write!(
+                svg,
+                "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-opacity=\"0.65\" stroke-width=\"2\" stroke-dasharray=\"4 4\"/>",
+                n(px(start as f64)),
+                n(line_y),
+                n(px((end + 1) as f64)),
+                n(line_y),
+                esc(color)
+            );
         }
         for (index, (start, end)) in pieces.iter().enumerate() {
             let tip = directed
-                && !buried
                 && (feature.strand == "-" && index == 0
                     || feature.strand != "-" && index + 1 == pieces.len());
             let points = linear_piece_points(
@@ -576,35 +677,21 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
                 tip,
                 &feature.strand,
             );
-            let color = if feature.color.is_empty() {
-                "#9e9e9e"
-            } else {
-                &feature.color
-            };
             let _ = write!(svg, "<polygon points=\"{}\" fill=\"{}\" fill-opacity=\"0.85\" stroke=\"#333\" stroke-width=\"1.2\"/>", points, esc(color));
         }
     }
-    for label in &labels {
-        let y2 = line_y - 26.0 - label.level as f64 * 16.0;
-        let _ = write!(
-            svg,
-            "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#aaa\" stroke-width=\"0.7\"/>",
-            n(label.center),
-            n(line_y - 10.0),
-            n(label.center),
-            n(y2)
-        );
-    }
-    for label in &labels {
-        let y = line_y - 30.0 - label.level as f64 * 16.0;
-        let _ = write!(svg, "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" font-family=\"TeX Gyre Heros\" fill=\"#333\" stroke=\"{}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>", n(label.center), n(y), BG, esc(&label.feature.name));
+    if include_labels {
+        for item in &feature_layout {
+            let y = 62.0 + item.lane as f64 * lane_pitch + 21.0;
+            let _ = write!(svg, "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" font-family=\"TeX Gyre Heros\" fill=\"#333\" stroke=\"{}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>", n(item.center), n(y), BG, esc(&item.label));
+        }
     }
     if !project.name.is_empty() {
         let title = ellipsize(
             &format!("{} · {} {}", project.name, length, unit(project)),
             572.0,
         );
-        let _ = write!(svg, "<text x=\"320\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"bold\" font-family=\"TeX Gyre Heros\" fill=\"#222\">{}</text>", n(line_y + 32.0), esc(&title));
+        let _ = write!(svg, "<text x=\"320\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"bold\" font-family=\"TeX Gyre Heros\" fill=\"#222\">{}</text>", n(content_bottom + 24.0), esc(&title));
     }
     svg.push_str("</svg>");
     MapImage {
@@ -751,6 +838,87 @@ mod tests {
         assert!(!image.svg.contains("AmpR &amp;"));
         assert!(image.svg.contains("Demo &amp; &lt;vector&gt; · 100 bp"));
         assert!(image.svg.contains("<polygon"));
+    }
+
+    #[test]
+    fn linear_layout_places_longer_overlapping_features_on_upper_lanes() {
+        let mut project = project("linear");
+        let template = project.features[1].clone();
+        project.features = vec![
+            Feature {
+                id: "small".to_string(),
+                name: "small".to_string(),
+                start: 20,
+                end: 30,
+                ..template.clone()
+            },
+            Feature {
+                id: "large".to_string(),
+                name: "large".to_string(),
+                start: 0,
+                end: 80,
+                ..template.clone()
+            },
+            Feature {
+                id: "medium".to_string(),
+                name: "medium".to_string(),
+                start: 10,
+                end: 50,
+                ..template
+            },
+        ];
+        let layout = linear_layout(&project.features, project.length, true);
+        let lane = |id: &str| {
+            layout
+                .iter()
+                .find(|item| item.feature.id == id)
+                .unwrap()
+                .lane
+        };
+        assert_eq!(lane("large"), 0);
+        assert_eq!(lane("medium"), 1);
+        assert_eq!(lane("small"), 2);
+    }
+
+    #[test]
+    fn linear_feature_pieces_split_origin_without_reversed_intervals() {
+        let project = project("linear");
+        assert_eq!(
+            linear_feature_pieces(&project.features[0], project.length),
+            vec![(90, 99), (0, 9)]
+        );
+    }
+
+    #[test]
+    fn linear_feature_pieces_preserve_segment_gaps() {
+        let mut project = project("linear");
+        let mut segmented = project.features[1].clone();
+        segmented.start = 10;
+        segmented.end = 39;
+        segmented.segments = vec![
+            crate::models::Segment {
+                start: 10,
+                end: 19,
+                color: None,
+            },
+            crate::models::Segment {
+                start: 30,
+                end: 39,
+                color: None,
+            },
+        ];
+        assert_eq!(
+            linear_feature_pieces(&segmented, project.length),
+            vec![(10, 19), (30, 39)]
+        );
+        assert_eq!(
+            linear_connector_pieces(&segmented, project.length),
+            vec![(20, 29)]
+        );
+        project.features = vec![segmented];
+        let image = render_map(&project, None, true).unwrap();
+        assert!(image.svg.contains("stroke-dasharray=\"4 4\""));
+        assert!(image.svg.contains("stroke=\"#8a8577\" stroke-width=\"3\""));
     }
 
     #[test]

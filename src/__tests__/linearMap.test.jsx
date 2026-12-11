@@ -1,0 +1,52 @@
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { LinearMap, linearFeatureSelectionId } from '../MapView';
+
+function feature(id, start, end, segments = []) {
+  return { id, name: id, start, end, strand: '+', color: '#60a5fa', segments };
+}
+
+function mapProps(features, selection = null) {
+  return {
+    length: 100,
+    features,
+    selection,
+    onSelect: () => {},
+    onClear: () => {},
+    onFeatureOpen: () => {},
+  };
+}
+
+describe('linear map rendering', () => {
+  it('draws separated segments with dashed connectors and a capped bold axis', () => {
+    const segmented = feature('segmented', 10, 39, [
+      { start: 10, end: 19 },
+      { start: 30, end: 39 },
+    ]);
+    const html = renderToString(<LinearMap {...mapProps([segmented])} />);
+
+    expect(html.match(/<polygon/g)).toHaveLength(2);
+    expect(html.match(/stroke-dasharray="4 4"/g)).toHaveLength(1);
+    expect(html).toContain('<g stroke="var(--map-backbone)" stroke-width="3"');
+    expect(html).toContain('<line x1="24" y1="19" x2="24" y2="33"></line>');
+    expect(html).toContain('<line x1="616" y1="19" x2="616" y2="33"></line>');
+  });
+
+  it('does not highlight every overlapping feature for a sequence selection', () => {
+    const features = [feature('A', 10, 29), feature('B', 15, 34)];
+    const html = renderToString(<LinearMap {...mapProps(features, { start: 10, end: 29 })} />);
+
+    expect(html.match(/<polygon[^>]*fill="var\(--editor-selection\)"/g) || []).toHaveLength(0);
+    expect(html).toContain('font-weight="400" font-family="TeX Gyre Heros"');
+    expect(html).not.toContain('font-weight="700"');
+  });
+
+  it('matches clicked-feature highlighting only to its own sequence selection', () => {
+    const clicked = { id: 'A', start: 10, end: 29 };
+
+    expect(linearFeatureSelectionId(clicked, { start: 10, end: 29 })).toBe('A');
+    expect(linearFeatureSelectionId(clicked, { start: 15, end: 34 })).toBeNull();
+    expect(linearFeatureSelectionId(clicked, null)).toBeNull();
+    expect(linearFeatureSelectionId(null, { start: 10, end: 29 })).toBeNull();
+  });
+});
