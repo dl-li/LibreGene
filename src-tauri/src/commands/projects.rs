@@ -1,4 +1,4 @@
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, State};
 
 use libregene_core::file_io;
 
@@ -297,11 +297,19 @@ pub(crate) async fn get_project_by_id(
 }
 
 #[tauri::command]
-pub(crate) async fn activate_project(
+pub(crate) async fn activate_project<R: tauri::Runtime>(
+    app_handle: AppHandle<R>,
     state: State<'_, AppState>,
     id: String,
 ) -> Result<serde_json::Value, String> {
-    do_activate_project(&state.pm, id).await
+    let result = do_activate_project(&state.pm, id.clone()).await?;
+    if result.get("error").is_none() {
+        let _ = app_handle.emit(
+            "active-project-changed",
+            serde_json::json!({ "projectId": id }),
+        );
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -372,7 +380,7 @@ mod tests {
 
     use libregene_core::models::ProjectData;
     use libregene_core::project::ProjectManager;
-    use tauri::Manager;
+    use tauri::{Listener, Manager};
     use tokio::sync::RwLock;
 
     #[tokio::test]
@@ -385,6 +393,50 @@ mod tests {
             .unwrap();
         assert_eq!(result["records"].as_array().unwrap().len(), 0);
         std::fs::remove_file(&path).ok();
+    }
+
+    #[tokio::test]
+    async fn activate_project_broadcasts_the_new_active_id() {
+        let app = tauri::test::mock_builder()
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app builds");
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        for (id, sequence) in [("a", "AAAA"), ("b", "CCCC")] {
+            pm.write()
+                .await
+                .load(
+                    id,
+                    ProjectData {
+                        sequence: sequence.to_string(),
+                        length: 4,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        app.manage(AppState {
+            pm,
+            agent_tabs: Arc::new(RwLock::new(HashMap::new())),
+            workspace: Arc::new(RwLock::new(Vec::new())),
+            session_edit_log: Arc::new(RwLock::new(Default::default())),
+            pending_opens: Arc::new(std::sync::Mutex::new(Vec::new())),
+            tray_status: Arc::new(std::sync::Mutex::new(None)),
+        });
+        let active = Arc::new(std::sync::Mutex::new(None));
+        let received = active.clone();
+        app.listen("active-project-changed", move |event| {
+            *received.lock().unwrap() = Some(event.payload().to_string());
+        });
+
+        let result = activate_project(app.handle().clone(), app.state(), "a".to_string())
+            .await
+            .unwrap();
+
+        assert!(result.get("error").is_none());
+        assert_eq!(
+            active.lock().unwrap().as_deref(),
+            Some("{\"projectId\":\"a\"}")
+        );
     }
 
     #[tokio::test]

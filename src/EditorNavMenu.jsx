@@ -40,6 +40,7 @@ import {
   RotateCcw,
   ArrowLeftRight,
   Triangle,
+  ExternalLink,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -1103,6 +1104,10 @@ export default function EditorNavMenu({
             {onOpenMapView && (
               <DropdownMenuItem onSelect={onOpenMapView}>
                 <MapIcon /> <T>{'Examine Map'}</T>
+                <span className="ml-auto inline-flex" title={t('Open in new window')}>
+                  <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span className="sr-only">{t('Open in new window')}</span>
+                </span>
               </DropdownMenuItem>
             )}
             {hasFolding && (

@@ -65,6 +65,9 @@ pub fn run() {
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
+                    if let Some(map) = window.app_handle().get_webview_window("map") {
+                        let _ = map.close();
+                    }
                     let workspace = window.app_handle().state::<AppState>().workspace.clone();
                     tauri::async_runtime::spawn(async move {
                         mcp::clear_fragments(&workspace).await;

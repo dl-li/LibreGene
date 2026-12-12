@@ -67,12 +67,12 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 ### 后端（Rust）
 
 - **锁顺序**：`session_edit_log` 可在持有 `pm` 时获取，但持日志锁时不得再取 `pm`；`agent_tabs`/`workspace` 锁不得与 `pm` 同时持有（取前先 drop guard）。
-- 重计算（酶/引物/比对）放 `spawn_blocking`；所有 mutation 命令调用 `broadcast_project()` 同步单窗口中的工作区；`update_sequence` 路径的广播不再向发起窗口回传整份工程（命令响应已携带），且广播载荷中 `data` 与 `projectData[active]` 不再重复同一份工程。
+- 重计算（酶/引物/比对）放 `spawn_blocking`；所有 mutation 命令调用 `broadcast_project()` 同步主窗口工作区与图谱窗口；`update_sequence` 路径的广播不再向发起窗口回传整份工程（命令响应已携带），且广播载荷中 `data` 与 `projectData[active]` 不再重复同一份工程。
 - 环状序列 region 用 `wrap_template_region` 拼接（`% tlen` 可能为 0 导致空切片）。
 
-### 单窗口与多项目
+### 主窗口与多项目
 
-- 应用只有主窗口 label `"main"`，不提供“在另一个窗口中打开项目”；多个项目以侧边栏标签共存。`active_id()` 只用于显示当前项目，**项目读写命令必须显式传 `projectId`，不得用 active 猜测调用目标**。
+- 项目编辑只有主窗口 label `"main"`，不提供“在另一个窗口中打开项目”；多个项目以侧边栏标签共存。图谱使用辅助窗口 label `"map"`，通过 `active-project-changed` 和 `project-update` 同步当前项目，选区与特征打开操作经独立事件回传主窗口；主窗口关闭时同时关闭图谱窗口。`active_id()` 只用于显示当前项目，**项目读写命令必须显式传 `projectId`，不得用 active 猜测调用目标**。
 - 文件型项目 ID 使用 `normalize_project_path` 规范化后的路径，避免相对路径/符号链接等别名重复打开同一文件。`ProjectManager` 为每个项目维护全局 `revision` 和模板 `template_revision`：所有 mutation 递增前者，序列/拓扑变化另递增后者；异步回写必须检查对应 revision。
 - 同项目/同路径保存经 `do_save_file` 串行，保存只在 live revision 仍等于快照 revision 时清除 dirty；Tauri Save As 在同一后端流程中 rekey，MCP 导出到其他路径不清源项目 dirty。GBK/GPT 经同目录临时文件原子替换落盘。
 - MCP `open_project` 不开窗口：加载文件或复用已打开项目，并通过 `AppState.agent_tabs` 记录项目编辑锁（列表条目带 `agentLocked: bool|null`）；该注册表不代表独立的标签类型。

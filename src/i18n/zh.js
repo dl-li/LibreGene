@@ -126,6 +126,8 @@ export const zh = {
   'Alignment Overview…': '比对概览…',
   'Alignment Overview': '比对概览',
   'Examine Map': '查看图谱',
+  'Open in new window': '在新窗口中打开',
+  'No map is available for the current project.': '当前项目没有可显示的图谱。',
   'Examine Secondary Structure': '查看二级结构',
   'Examine Dotplot': '查看点阵图',
   'Show as Background': '显示为背景',

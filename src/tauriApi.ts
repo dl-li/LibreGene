@@ -87,6 +87,27 @@ async function tauriListen(event, callback) {
   return listen(event, callback);
 }
 
+async function tauriEmit(event, payload) {
+  if (!emit) {
+    const mod = await import('@tauri-apps/api/event');
+    emit = mod.emit;
+  }
+  return emit(event, payload);
+}
+
+function tauriEventListener(event, callback) {
+  let closed = false;
+  const ready = tauriListen(event, (message) => {
+    if (!closed) callback(message.payload);
+  });
+  return {
+    close: () => {
+      closed = true;
+      ready.then((fn) => fn()).catch(() => {});
+    },
+  };
+}
+
 async function tauriOpen(options) {
   if (!dialog) {
     const mod = await import('@tauri-apps/plugin-dialog');
@@ -965,4 +986,40 @@ export function listenEditorBackground(callback) {
       ready.then((fn) => fn()).catch(() => {});
     },
   };
+}
+
+export function emitMapWindowReady() {
+  if (isTauri) tauriEmit('map-window-ready', null).catch(() => {});
+}
+
+export function listenMapWindowReady(callback) {
+  return tauriEventListener('map-window-ready', callback);
+}
+
+export function emitMapSelection(projectId, selection) {
+  if (isTauri) tauriEmit('map-selection-changed', { projectId, selection }).catch(() => {});
+}
+
+export function listenMapSelection(callback) {
+  return tauriEventListener('map-selection-changed', callback);
+}
+
+export function emitMapFeatureOpen(projectId, feature) {
+  if (isTauri) tauriEmit('map-feature-open', { projectId, feature }).catch(() => {});
+}
+
+export function listenMapFeatureOpen(callback) {
+  return tauriEventListener('map-feature-open', callback);
+}
+
+export function emitEditorMapSelection(projectId, selection) {
+  if (isTauri) tauriEmit('editor-map-selection-changed', { projectId, selection }).catch(() => {});
+}
+
+export function listenEditorMapSelection(callback) {
+  return tauriEventListener('editor-map-selection-changed', callback);
+}
+
+export function listenActiveProjectChanged(callback) {
+  return tauriEventListener('active-project-changed', callback);
 }

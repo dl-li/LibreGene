@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, useCallback } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { bgColor, featLabelW, featureSelRange, measureWidth, rangeLen } from './editorConstants';
 import {
   advanceCircularDrag,
@@ -923,9 +922,7 @@ export function LinearMap({
   );
 }
 
-export default function MapView({
-  open,
-  onOpenChange,
+export function MapViewContent({
   sequenceLength,
   features,
   topology,
@@ -947,98 +944,89 @@ export default function MapView({
       ? { start: selection.selStart, end: selection.selEnd }
       : null;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={`flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 [&>button]:top-1 [&>button]:right-2 ${view === 'linear' ? 'sm:max-w-[720px]' : 'sm:max-w-[680px]'}`}
-      >
-        <DialogHeader className="border-b border-border px-4 py-2.5">
-          <DialogTitle>{name}</DialogTitle>
-        </DialogHeader>
-        <div className="flex-1 overflow-y-auto p-3" style={{ background: bgColor }}>
-          {view === 'circular' ? (
-            <CircularMap
-              length={sequenceLength}
-              features={features}
-              name={name}
-              selection={sel}
-              onSelect={onSelect}
-              onClear={onClear}
-              onFeatureOpen={onFeatureOpen}
-            />
+    <>
+      <div className="flex-1 overflow-y-auto p-3" style={{ background: bgColor }}>
+        {view === 'circular' ? (
+          <CircularMap
+            length={sequenceLength}
+            features={features}
+            name={name}
+            selection={sel}
+            onSelect={onSelect}
+            onClear={onClear}
+            onFeatureOpen={onFeatureOpen}
+          />
+        ) : (
+          <LinearMap
+            length={sequenceLength}
+            features={features}
+            selection={sel}
+            onSelect={onSelect}
+            onClear={onClear}
+            onFeatureOpen={onFeatureOpen}
+          />
+        )}
+      </div>
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground">
+        <span>
+          {sel ? (
+            `${sel.start + 1} .. ${sel.end + 1} = ${rangeLen(sel.start, sel.end, sequenceLength)} ${unit}`
+          ) : view === 'circular' ? (
+            <T>{'Circular'}</T>
           ) : (
-            <LinearMap
-              length={sequenceLength}
-              features={features}
-              selection={sel}
-              onSelect={onSelect}
-              onClear={onClear}
-              onFeatureOpen={onFeatureOpen}
-            />
+            <T>{'Linear'}</T>
           )}
-        </div>
-        <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground">
-          <span>
-            {sel ? (
-              `${sel.start + 1} .. ${sel.end + 1} = ${rangeLen(sel.start, sel.end, sequenceLength)} ${unit}`
-            ) : view === 'circular' ? (
+        </span>
+        <div className="flex items-center gap-4">
+          <button
+            role="switch"
+            aria-checked={watermark}
+            onClick={() => onToggleWatermark?.()}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            title={t('Show the map as a watermark behind the sequence editor')}
+          >
+            <span
+              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                watermark ? 'bg-primary' : 'bg-input'
+              }`}
+            >
+              <span
+                className={`inline-block size-3 rounded-full bg-background shadow transition-transform ${
+                  watermark ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>
+              <T>{'Show as Background'}</T>
+            </span>
+          </button>
+          <button
+            role="switch"
+            aria-checked={view === 'linear'}
+            onClick={() => setForceView(view === 'circular' ? 'linear' : 'circular')}
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            title={view === 'circular' ? t('Switch to linear view') : t('Switch to circular view')}
+          >
+            <span>
               <T>{'Circular'}</T>
-            ) : (
+            </span>
+            <span
+              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
+                view === 'linear' ? 'bg-primary' : 'bg-input'
+              }`}
+            >
+              <span
+                className={`inline-block size-3 rounded-full bg-background shadow transition-transform ${
+                  view === 'linear' ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>
               <T>{'Linear'}</T>
-            )}
-          </span>
-          <div className="flex items-center gap-4">
-            <button
-              role="switch"
-              aria-checked={watermark}
-              onClick={() => onToggleWatermark?.()}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-              title={t('Show the map as a watermark behind the sequence editor')}
-            >
-              <span
-                className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                  watermark ? 'bg-primary' : 'bg-input'
-                }`}
-              >
-                <span
-                  className={`inline-block size-3 rounded-full bg-background shadow transition-transform ${
-                    watermark ? 'translate-x-3.5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
-              <span>
-                <T>{'Show as Background'}</T>
-              </span>
-            </button>
-            <button
-              role="switch"
-              aria-checked={view === 'linear'}
-              onClick={() => setForceView(view === 'circular' ? 'linear' : 'circular')}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-              title={
-                view === 'circular' ? t('Switch to linear view') : t('Switch to circular view')
-              }
-            >
-              <span>
-                <T>{'Circular'}</T>
-              </span>
-              <span
-                className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                  view === 'linear' ? 'bg-primary' : 'bg-input'
-                }`}
-              >
-                <span
-                  className={`inline-block size-3 rounded-full bg-background shadow transition-transform ${
-                    view === 'linear' ? 'translate-x-3.5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
-              <span>
-                <T>{'Linear'}</T>
-              </span>
-            </button>
-          </div>
+            </span>
+          </button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </>
   );
 }

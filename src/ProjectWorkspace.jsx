@@ -9,6 +9,10 @@ import {
   getEnzymes,
   listenProjectUpdates,
   listenAgentMutationFocus,
+  emitEditorMapSelection,
+  listenMapSelection,
+  listenMapWindowReady,
+  listenMapFeatureOpen,
   isTauri,
 } from './tauriApi';
 import { orientChromatogram } from './chromatogram';
@@ -18,7 +22,7 @@ import ContinuousVerticalScrollbar from './components/ContinuousVerticalScrollba
 import ContinuousAlignmentNavigator from './workspace/ContinuousAlignmentNavigator';
 import { mapTextColorPalette } from './editor/textColors';
 import { allowsNativeVerticalScroll } from './editor/continuousLayout';
-import MapView from './MapView';
+import { openMapWindow } from './openMapWindow';
 import {
   loadProviderData,
   buildProviderIndex,
@@ -166,8 +170,6 @@ function ProjectWorkspace({
     setPluginDialogs,
     openPrimerEditorRef,
     openFeatureEditorRef,
-    mapViewOpen,
-    setMapViewOpen,
     background,
     setEditorBackground,
     showOrfs,
@@ -716,20 +718,10 @@ function ProjectWorkspace({
     [textColorsBottom, highContrastTextColors],
   );
 
-  const handleSelectionChange = useCallback(
-    (sel) => {
-      lastSelectionRef.current = sel;
-      if (mapViewOpen) setLiveSelection(sel);
-    },
-    [mapViewOpen],
-  );
-
-  // Seed the map's selection highlight from the editor's current selection when opening
-  useEffect(() => {
-    if (mapViewOpen) {
-      setLiveSelection(lastSelectionRef.current ?? null);
-    }
-  }, [mapViewOpen]);
+  const handleSelectionChange = useCallback((sel) => {
+    lastSelectionRef.current = sel;
+    setLiveSelection(sel);
+  }, []);
 
   // Map view: clicking/dragging on the map restores the corresponding selection in the editor
   const handleMapSelect = useCallback(
@@ -788,6 +780,39 @@ function ProjectWorkspace({
     });
     setLiveSelection(null);
   }, [setRestoreState, undoVersionRef]);
+
+  useEffect(() => {
+    if (!hidden) emitEditorMapSelection(projectId, liveSelection);
+  }, [hidden, projectId, liveSelection]);
+
+  useEffect(() => {
+    if (hidden) return undefined;
+    const selectionListener = listenMapSelection((message) => {
+      if (message?.projectId !== projectId) return;
+      const sel = message.selection;
+      if (sel) handleMapSelect(sel.selStart, sel.selEnd);
+      else handleMapClear();
+    });
+    const featureListener = listenMapFeatureOpen((message) => {
+      if (message?.projectId !== projectId) return;
+      openFeatureEditorRef.current?.(message.feature);
+      import('@tauri-apps/api/window')
+        .then(async ({ getCurrentWindow }) => {
+          const window = getCurrentWindow();
+          await window.show();
+          await window.setFocus();
+        })
+        .catch(() => {});
+    });
+    const readyListener = listenMapWindowReady(() => {
+      emitEditorMapSelection(projectId, lastSelectionRef.current ?? null);
+    });
+    return () => {
+      selectionListener.close();
+      featureListener.close();
+      readyListener.close();
+    };
+  }, [hidden, projectId, handleMapSelect, handleMapClear, openFeatureEditorRef]);
 
   // --- Edit request from SequenceEditor: open the confirmation dialog ---
   const handleEditRequest = useCallback(
@@ -1293,7 +1318,7 @@ function ProjectWorkspace({
                       }))
                   : undefined
               }
-              onOpenMapView={mapEnabled ? () => setMapViewOpen(true) : undefined}
+              onOpenMapView={mapEnabled ? openMapWindow : undefined}
               onOpenSnapshots={
                 pluginGate('snapgeneHistory')
                   ? () => setPluginDialogs((prev) => ({ ...prev, snapshots: true }))
@@ -1366,24 +1391,6 @@ function ProjectWorkspace({
           {!hidden && viewMode === 'continuous' && (
             <ContinuousVerticalScrollbar scrollContainerRef={mainScrollRef} />
           )}
-
-          <MapView
-            open={mapEnabled && mapViewOpen}
-            onOpenChange={setMapViewOpen}
-            sequenceLength={sequence.length}
-            features={displayFeatures}
-            topology={topologyLive}
-            name={mapName}
-            selection={liveSelection}
-            onSelect={handleMapSelect}
-            onClear={handleMapClear}
-            onFeatureOpen={(f) => openFeatureEditorRef.current?.(f)}
-            moleculeType={moleculeType}
-            watermark={background === 'map'}
-            onToggleWatermark={() =>
-              setEditorBackground(moleculeType, background === 'map' ? 'none' : 'map')
-            }
-          />
         </>
       ) : null}
 

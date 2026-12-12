@@ -84,7 +84,6 @@ export default function useProjectData({
   const [pluginDialogs, setPluginDialogs] = useState({});
   const openPrimerEditorRef = useRef(null);
   const openFeatureEditorRef = useRef(null);
-  const [mapViewOpen, setMapViewOpen] = useState(false);
   // Editor background (watermark) per molecule type, persisted globally and
   // shared across projects of the same type: dna → none|map, rna →
   // none|map|folding, protein → none|map.
@@ -266,8 +265,6 @@ export default function useProjectData({
     setPluginDialogs,
     openPrimerEditorRef,
     openFeatureEditorRef,
-    mapViewOpen,
-    setMapViewOpen,
     background,
     setEditorBackground,
     showOrfs,
