@@ -500,14 +500,32 @@ fn linear_layout(
                 0.0
             };
             let center = (x0 + width / 2.0 + 4.0).max((x1 - width / 2.0 - 4.0).min(px(midpoint)));
-            let mut intervals: Vec<LinearInterval> = linear_feature_pieces(feature, length)
-                .into_iter()
-                .chain(linear_connector_pieces(feature, length))
-                .map(|(start, end)| LinearInterval {
-                    start: px(start as f64),
-                    end: px((end + 1) as f64),
-                    gap: 3.0,
+            let pieces = linear_feature_pieces(feature, length);
+            let directed = matches!(feature.strand.as_str(), "+" | "-");
+            let mut intervals: Vec<LinearInterval> = pieces
+                .iter()
+                .enumerate()
+                .map(|(index, (start, end))| {
+                    let tip = directed
+                        && (feature.strand == "-" && index == 0
+                            || feature.strand != "-" && index + 1 == pieces.len());
+                    let (start, end) =
+                        linear_piece_bounds(px(*start as f64), px((*end + 1) as f64), tip, x0, x1);
+                    LinearInterval {
+                        start,
+                        end,
+                        gap: 3.0,
+                    }
                 })
+                .chain(
+                    linear_connector_pieces(feature, length)
+                        .into_iter()
+                        .map(|(start, end)| LinearInterval {
+                            start: px(start as f64),
+                            end: px((end + 1) as f64),
+                            gap: 3.0,
+                        }),
+                )
                 .collect();
             if include_labels {
                 intervals.push(LinearInterval {
@@ -555,8 +573,27 @@ fn linear_layout(
     items
 }
 
-fn linear_piece_points(start: f64, end: f64, line_y: f64, tip: bool, strand: &str) -> String {
-    let head = ((end - start) / 2.0).clamp(2.0, 10.0);
+fn linear_piece_bounds(start: f64, end: f64, tip: bool, min_x: f64, max_x: f64) -> (f64, f64) {
+    if !tip || end - start >= 12.0 {
+        return (start, end);
+    }
+    let width = 12.0_f64.min(max_x - min_x);
+    let center = (start + end) / 2.0;
+    let fitted_start = (center - width / 2.0).max(min_x).min(max_x - width);
+    (fitted_start, fitted_start + width)
+}
+
+fn linear_piece_points(
+    start: f64,
+    end: f64,
+    line_y: f64,
+    tip: bool,
+    strand: &str,
+    min_x: f64,
+    max_x: f64,
+) -> String {
+    let (start, end) = linear_piece_bounds(start, end, tip, min_x, max_x);
+    let head = ((end - start) / 2.0).min(10.0);
     let h = 8.0;
     let flare = h + HEAD_FLARE;
     if !tip {
@@ -643,7 +680,7 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
     );
     let _ = write!(
         svg,
-        "<g stroke=\"#8a8577\" stroke-width=\"3\"><line x1=\"24\" y1=\"26\" x2=\"616\" y2=\"26\"/><line x1=\"24\" y1=\"19\" x2=\"24\" y2=\"33\"/><line x1=\"616\" y1=\"19\" x2=\"616\" y2=\"33\"/></g>"
+        "<g stroke=\"#000\" stroke-width=\"3\"><line x1=\"24\" y1=\"26\" x2=\"616\" y2=\"26\"/><line x1=\"24\" y1=\"19\" x2=\"24\" y2=\"33\"/><line x1=\"616\" y1=\"19\" x2=\"616\" y2=\"33\"/></g>"
     );
     for item in &feature_layout {
         let feature = item.feature;
@@ -676,8 +713,15 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
                 line_y,
                 tip,
                 &feature.strand,
+                x0,
+                x1,
             );
-            let _ = write!(svg, "<polygon points=\"{}\" fill=\"{}\" fill-opacity=\"0.85\" stroke=\"#333\" stroke-width=\"1.2\"/>", points, esc(color));
+            let _ = write!(
+                svg,
+                "<polygon points=\"{}\" fill=\"{}\" stroke=\"#333\" stroke-width=\"1.2\"/>",
+                points,
+                esc(color)
+            );
         }
     }
     if include_labels {
@@ -855,6 +899,22 @@ mod tests {
     }
 
     #[test]
+    fn linear_short_directed_features_use_minimum_width_arrows() {
+        assert_eq!(
+            linear_piece_points(100.0, 101.0, 26.0, true, "+", 0.0, 640.0),
+            "94.5,18 100.5,18 100.5,14 106.5,26 100.5,38 100.5,34 94.5,34"
+        );
+        assert_eq!(
+            linear_piece_points(100.0, 101.0, 26.0, true, "-", 0.0, 640.0),
+            "106.5,18 100.5,18 100.5,14 94.5,26 100.5,38 100.5,34 106.5,34"
+        );
+        assert_eq!(
+            linear_piece_points(100.0, 101.0, 26.0, false, "", 0.0, 640.0),
+            "100,18 101,18 101,34 100,34"
+        );
+    }
+
+    #[test]
     fn linear_layout_places_longer_overlapping_features_on_upper_lanes() {
         let mut project = project("linear");
         let template = project.features[1].clone();
@@ -932,7 +992,8 @@ mod tests {
         project.features = vec![segmented];
         let image = render_map(&project, None, true).unwrap();
         assert!(image.svg.contains("stroke-dasharray=\"4 4\""));
-        assert!(image.svg.contains("stroke=\"#8a8577\" stroke-width=\"3\""));
+        assert!(image.svg.contains("stroke=\"#000\" stroke-width=\"3\""));
+        assert!(!image.svg.contains("fill-opacity=\"0.85\""));
     }
 
     #[test]

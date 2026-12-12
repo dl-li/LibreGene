@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LinearMap, linearFeatureSelectionId } from '../MapView';
+import { LinearMap, linearFeatureSelectionId, linearPiecePoints } from '../MapView';
 
 function feature(id, start, end, segments = []) {
   return { id, name: id, start, end, strand: '+', color: '#60a5fa', segments };
@@ -35,9 +35,28 @@ describe('linear map rendering', () => {
 
     expect(html.match(/<polygon/g)).toHaveLength(2);
     expect(html.match(/stroke-dasharray="4 4"/g)).toHaveLength(1);
-    expect(html).toContain('<g stroke="var(--map-backbone)" stroke-width="3"');
+    expect(html).toContain('<g stroke="#000" stroke-width="3"');
     expect(html).toContain('<line x1="24" y1="19" x2="24" y2="33"></line>');
     expect(html).toContain('<line x1="616" y1="19" x2="616" y2="33"></line>');
+  });
+
+  it('gives very short directed features a clear minimum-width arrow', () => {
+    expect(linearPiecePoints(100, 101, 26, true, '+', 8, 0, 640)).toBe(
+      '94.5,18 100.5,18 100.5,14 106.5,26 100.5,38 100.5,34 94.5,34',
+    );
+    expect(linearPiecePoints(100, 101, 26, true, '-', 8, 0, 640)).toBe(
+      '106.5,18 100.5,18 100.5,14 94.5,26 100.5,38 100.5,34 106.5,34',
+    );
+    expect(linearPiecePoints(100, 101, 26, false, '', 8, 0, 640)).toBe(
+      '100,18 101,18 101,34 100,34',
+    );
+  });
+
+  it('renders opaque feature fills', () => {
+    const html = renderToString(<LinearMap {...mapProps([feature('A', 10, 29)])} />);
+
+    expect(html).toContain('<polygon');
+    expect(html).not.toContain('fill-opacity=');
   });
 
   it('does not highlight every overlapping feature for a sequence selection', () => {

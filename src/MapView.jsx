@@ -544,6 +544,7 @@ const LINEAR_X1 = LINEAR_W - 24;
 const LINEAR_AXIS_Y = 26;
 const LINEAR_LABEL_FONT = '11px TeX Gyre Heros';
 const LINEAR_LABEL_MAX_W = 200;
+const LINEAR_MIN_ARROW_W = 12;
 
 function splitLinearRange(start, end, length) {
   const pieces = [];
@@ -565,6 +566,35 @@ function linearConnectorPieces(f, length) {
   });
 }
 
+function linearPieceBounds(start, end, tip, minX, maxX) {
+  if (!tip || end - start >= LINEAR_MIN_ARROW_W) return { start, end };
+  const width = Math.min(LINEAR_MIN_ARROW_W, maxX - minX);
+  const center = (start + end) / 2;
+  const fittedStart = Math.max(minX, Math.min(maxX - width, center - width / 2));
+  return { start: fittedStart, end: fittedStart + width };
+}
+
+export function linearPiecePoints(
+  start,
+  end,
+  lineY,
+  tip,
+  strand,
+  half = 8,
+  minX = -Infinity,
+  maxX = Infinity,
+) {
+  ({ start, end } = linearPieceBounds(start, end, tip, minX, maxX));
+  const head = Math.min(10, (end - start) / 2);
+  const flare = half + HEAD_FLARE;
+  if (!tip) {
+    return `${start},${lineY - half} ${end},${lineY - half} ${end},${lineY + half} ${start},${lineY + half}`;
+  }
+  return strand !== '-'
+    ? `${start},${lineY - half} ${end - head},${lineY - half} ${end - head},${lineY - flare} ${end},${lineY} ${end - head},${lineY + flare} ${end - head},${lineY + half} ${start},${lineY + half}`
+    : `${end},${lineY - half} ${start + head},${lineY - half} ${start + head},${lineY - flare} ${start},${lineY} ${start + head},${lineY + flare} ${start + head},${lineY + half} ${end},${lineY + half}`;
+}
+
 export function layoutLinearFeatures(features, length, includeLabels = true) {
   const px = (pos) => LINEAR_X0 + (pos / length) * (LINEAR_X1 - LINEAR_X0);
   const items = features
@@ -576,14 +606,22 @@ export function layoutLinearFeatures(features, length, includeLabels = true) {
         : '';
       const width = includeLabels ? measureWidth(label, LINEAR_LABEL_FONT) : 0;
       const cxp = Math.max(LINEAR_X0 + width / 2 + 4, Math.min(LINEAR_X1 - width / 2 - 4, px(mid)));
+      const pieces = linearFeaturePieces(f, length);
+      const directed = f.strand === '+' || f.strand === '-';
       const intervals = [
-        ...linearFeaturePieces(f, length),
-        ...linearConnectorPieces(f, length),
-      ].map((piece) => ({
-        start: px(piece.s),
-        end: px(piece.e + 1),
-        gap: 3,
-      }));
+        ...pieces.map((piece, index) => {
+          const tip = directed && (f.strand === '-' ? index === 0 : index === pieces.length - 1);
+          return {
+            ...linearPieceBounds(px(piece.s), px(piece.e + 1), tip, LINEAR_X0, LINEAR_X1),
+            gap: 3,
+          };
+        }),
+        ...linearConnectorPieces(f, length).map((piece) => ({
+          start: px(piece.s),
+          end: px(piece.e + 1),
+          gap: 3,
+        })),
+      ];
       if (includeLabels) {
         intervals.push({ start: cxp - width / 2, end: cxp + width / 2, gap: 6 });
       }
@@ -720,7 +758,7 @@ export function LinearMap({
           pointerEvents="none"
         />
       ))}
-      <g stroke="var(--map-backbone)" strokeWidth="3" pointerEvents="none">
+      <g stroke="#000" strokeWidth="3" pointerEvents="none">
         <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y} x2={LINEAR_X1} y2={LINEAR_AXIS_Y} />
         <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X0} y2={LINEAR_AXIS_Y + 7} />
         <line x1={LINEAR_X1} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X1} y2={LINEAR_AXIS_Y + 7} />
@@ -733,17 +771,17 @@ export function LinearMap({
         const lineY = featureY(lane);
         const featureSelected = selectedFeatureId === f.id;
         const piecePts = (p, i) => {
-          const fx0 = px(p.s);
-          const fx1 = px(p.e + 1);
-          const head = Math.min(10, Math.max(2, (fx1 - fx0) / 2));
-          const h = 8;
-          const hf = h + HEAD_FLARE;
           const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
-          if (!isTip)
-            return `${fx0},${lineY - h} ${fx1},${lineY - h} ${fx1},${lineY + h} ${fx0},${lineY + h}`;
-          return f.strand !== '-'
-            ? `${fx0},${lineY - h} ${fx1 - head},${lineY - h} ${fx1 - head},${lineY - hf} ${fx1},${lineY} ${fx1 - head},${lineY + hf} ${fx1 - head},${lineY + h} ${fx0},${lineY + h}`
-            : `${fx1},${lineY - h} ${fx0 + head},${lineY - h} ${fx0 + head},${lineY - hf} ${fx0},${lineY} ${fx0 + head},${lineY + hf} ${fx0 + head},${lineY + h} ${fx1},${lineY + h}`;
+          return linearPiecePoints(
+            px(p.s),
+            px(p.e + 1),
+            lineY,
+            isTip,
+            f.strand,
+            8,
+            LINEAR_X0,
+            LINEAR_X1,
+          );
         };
         return (
           <g
@@ -783,7 +821,6 @@ export function LinearMap({
                 key={i}
                 points={piecePts(p, i)}
                 fill={f.color || '#9e9e9e'}
-                fillOpacity={hovered ? 1 : 0.85}
                 stroke="var(--map-feature-stroke)"
                 strokeWidth={hovered ? 1.8 : 1.2}
               />
@@ -795,13 +832,15 @@ export function LinearMap({
                   const o1 = Math.min(p.e, pe);
                   if (o0 > o1) return null;
                   const clipId = `mapovl-${f.id}-${i}-${pi}`;
+                  const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
+                  const clip = linearPieceBounds(px(o0), px(o1 + 1), isTip, LINEAR_X0, LINEAR_X1);
                   return (
                     <g key={`ov-${i}-${pi}`} pointerEvents="none">
                       <clipPath id={clipId}>
                         <rect
-                          x={px(o0)}
+                          x={clip.start}
                           y={lineY - 8 - HEAD_FLARE}
-                          width={Math.max(1, px(o1 + 1) - px(o0))}
+                          width={Math.max(1, clip.end - clip.start)}
                           height={16 + HEAD_FLARE * 2}
                         />
                       </clipPath>

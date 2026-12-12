@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { HEAD_FLARE, tipBuried, unwrapRuns, useThemedFeatures } from '../MapView';
+import {
+  HEAD_FLARE,
+  linearPiecePoints,
+  tipBuried,
+  unwrapRuns,
+  useThemedFeatures,
+} from '../MapView';
 import useNavigationWheel from '../hooks/useNavigationWheel';
 
 const H = 64;
@@ -25,14 +31,7 @@ export function OverviewMap({
 
   return (
     <svg width={width} height={height} className="pointer-events-none block">
-      <line
-        x1={padX}
-        y1={lineY}
-        x2={width - padX}
-        y2={lineY}
-        stroke="var(--map-backbone)"
-        strokeWidth="1.5"
-      />
+      <line x1={padX} y1={lineY} x2={width - padX} y2={lineY} stroke="#000" strokeWidth="1.5" />
       {(features || []).map((f) => {
         const hasDir = f.strand === '+' || f.strand === '-';
         const buried = hasDir && tipBuried(f, features, sequenceLength);
@@ -48,23 +47,22 @@ export function OverviewMap({
           pieces.push({ s: f.start, e: f.end });
         }
         return pieces.map((p, i) => {
-          const fx0 = px(p.s);
-          const fx1 = px(p.e + 1);
-          const head = Math.min(10, Math.max(2, (fx1 - fx0) / 2));
-          const h = BAND_H;
-          const hf = h + HEAD_FLARE;
           const isTip = hasDir && !buried && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
-          const points = !isTip
-            ? `${fx0},${lineY - h} ${fx1},${lineY - h} ${fx1},${lineY + h} ${fx0},${lineY + h}`
-            : f.strand !== '-'
-              ? `${fx0},${lineY - h} ${fx1 - head},${lineY - h} ${fx1 - head},${lineY - hf} ${fx1},${lineY} ${fx1 - head},${lineY + hf} ${fx1 - head},${lineY + h} ${fx0},${lineY + h}`
-              : `${fx1},${lineY - h} ${fx0 + head},${lineY - h} ${fx0 + head},${lineY - hf} ${fx0},${lineY} ${fx0 + head},${lineY + hf} ${fx0 + head},${lineY + h} ${fx1},${lineY + h}`;
+          const points = linearPiecePoints(
+            px(p.s),
+            px(p.e + 1),
+            lineY,
+            isTip,
+            f.strand,
+            BAND_H,
+            padX,
+            width - padX,
+          );
           return (
             <polygon
               key={`${f.id}-${i}`}
               points={points}
               fill={f.color || '#9e9e9e'}
-              fillOpacity={0.85}
               stroke="var(--map-feature-stroke)"
               strokeWidth={1}
             />

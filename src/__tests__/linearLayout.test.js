@@ -53,6 +53,16 @@ describe('linear map feature layout', () => {
     expect(lanesById(layout)).toEqual({ left: 0, right: 0 });
   });
 
+  it('reserves the minimum display width of short arrows', () => {
+    const layout = layoutLinearFeatures(
+      [feature('left', 100, 100), feature('right', 180, 180)],
+      5920,
+      false,
+    );
+
+    expect(lanesById(layout)).toEqual({ left: 0, right: 1 });
+  });
+
   it('reserves both ends of an origin-crossing feature', () => {
     const layout = layoutLinearFeatures(
       [feature('left', 0, 5), feature('wrap', 90, 9), feature('right', 95, 99)],
