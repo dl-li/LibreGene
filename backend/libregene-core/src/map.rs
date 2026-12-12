@@ -624,7 +624,7 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
         .unwrap_or(0);
     let lane_pitch = if include_labels { 42.0 } else { 30.0 };
     let last_feature_y = if lane_count > 0 {
-        62.0 + (lane_count - 1) as f64 * lane_pitch
+        26.0 + (lane_count - 1) as f64 * lane_pitch
     } else {
         26.0
     };
@@ -647,7 +647,7 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
     );
     for item in &feature_layout {
         let feature = item.feature;
-        let line_y = 62.0 + item.lane as f64 * lane_pitch;
+        let line_y = 26.0 + item.lane as f64 * lane_pitch;
         let directed = matches!(feature.strand.as_str(), "+" | "-");
         let pieces = linear_feature_pieces(feature, length);
         let color = if feature.color.is_empty() {
@@ -682,7 +682,7 @@ fn render_linear(project: &ProjectData, include_labels: bool) -> MapImage {
     }
     if include_labels {
         for item in &feature_layout {
-            let y = 62.0 + item.lane as f64 * lane_pitch + 21.0;
+            let y = 26.0 + item.lane as f64 * lane_pitch + 21.0;
             let _ = write!(svg, "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-size=\"11\" font-family=\"TeX Gyre Heros\" fill=\"#333\" stroke=\"{}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>", n(item.center), n(y), BG, esc(&item.label));
         }
     }
@@ -838,6 +838,20 @@ mod tests {
         assert!(!image.svg.contains("AmpR &amp;"));
         assert!(image.svg.contains("Demo &amp; &lt;vector&gt; · 100 bp"));
         assert!(image.svg.contains("<polygon"));
+    }
+
+    #[test]
+    fn linear_svg_places_first_feature_lane_on_sequence_axis() {
+        let mut project = project("linear");
+        project.features[1].start = 0;
+        project.features[1].end = 99;
+        project.features[1].strand = String::new();
+        project.features.remove(0);
+        let image = render_map(&project, None, true).unwrap();
+        assert!(image
+            .svg
+            .contains("<polygon points=\"24,18 616,18 616,34 24,34\""));
+        assert!(image.svg.contains("y=\"47\" text-anchor=\"middle\""));
     }
 
     #[test]

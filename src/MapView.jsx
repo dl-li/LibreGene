@@ -542,7 +542,6 @@ const LINEAR_W = 640;
 const LINEAR_X0 = 24;
 const LINEAR_X1 = LINEAR_W - 24;
 const LINEAR_AXIS_Y = 26;
-const LINEAR_FIRST_LANE_Y = 62;
 const LINEAR_LABEL_FONT = '11px TeX Gyre Heros';
 const LINEAR_LABEL_MAX_W = 200;
 
@@ -644,12 +643,10 @@ export function LinearMap({
   );
   const laneCount = featureLayout.reduce((count, item) => Math.max(count, item.lane + 1), 0);
   const lanePitch = hideLabels ? 30 : 42;
-  const lastFeatureY = laneCount
-    ? LINEAR_FIRST_LANE_Y + (laneCount - 1) * lanePitch
-    : LINEAR_AXIS_Y;
+  const lastFeatureY = laneCount ? LINEAR_AXIS_Y + (laneCount - 1) * lanePitch : LINEAR_AXIS_Y;
   const contentBottom = laneCount ? lastFeatureY + (hideLabels ? 16 : 27) : LINEAR_AXIS_Y;
   const H = contentBottom + (name ? 42 : 20);
-  const featureY = (lane) => LINEAR_FIRST_LANE_Y + lane * lanePitch;
+  const featureY = (lane) => LINEAR_AXIS_Y + lane * lanePitch;
   const toPos = useCallback(
     (e) => {
       const rect = svgRef.current.getBoundingClientRect();

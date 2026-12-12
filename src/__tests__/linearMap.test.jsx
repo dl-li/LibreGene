@@ -18,6 +18,14 @@ function mapProps(features, selection = null) {
 }
 
 describe('linear map rendering', () => {
+  it('places the first feature lane on the sequence axis', () => {
+    const axisFeature = { ...feature('axis', 0, 99), strand: '' };
+    const html = renderToString(<LinearMap {...mapProps([axisFeature])} />);
+
+    expect(html).toContain('<polygon points="24,18 616,18 616,34 24,34"');
+    expect(html).toContain('y="47" text-anchor="middle"');
+  });
+
   it('draws separated segments with dashed connectors and a capped bold axis', () => {
     const segmented = feature('segmented', 10, 39, [
       { start: 10, end: 19 },
