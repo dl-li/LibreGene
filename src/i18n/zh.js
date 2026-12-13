@@ -51,7 +51,7 @@ export const zh = {
   Light: '浅色',
   Dark: '深色',
   'Switch language': '切换语言',
-  'New MSA from Sequence': '从序列新建 MSA',
+  'Create MSA Project from Current Sequence': '使用当前序列创建MSA项目',
   MSA: 'MSA',
   'Multiple Sequence Alignment': '多序列比对',
   'Copy (+) Strand': '复制（+）链',

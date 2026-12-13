@@ -1028,6 +1028,14 @@ export default function EditorNavMenu({
             }
             contentClassName="min-w-56"
           >
+            {onCreateMsa && (
+              <>
+                <DropdownMenuItem onSelect={onCreateMsa}>
+                  <Rows3 /> <T>{'Create MSA Project from Current Sequence'}</T>
+                </DropdownMenuItem>
+                {isDna && alignmentEnabled && <DropdownMenuSeparator />}
+              </>
+            )}
             {isDna && alignmentEnabled && (
               <>
                 <DropdownMenuCheckboxItem
@@ -1061,14 +1069,6 @@ export default function EditorNavMenu({
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={onManageAlignments}>
                   <ListChecks /> <T>{'Alignment Overview…'}</T>
-                </DropdownMenuItem>
-              </>
-            )}
-            {onCreateMsa && (
-              <>
-                {isDna && alignmentEnabled && <DropdownMenuSeparator />}
-                <DropdownMenuItem onSelect={onCreateMsa}>
-                  <Rows3 /> <T>{'New MSA from Sequence'}</T>
                 </DropdownMenuItem>
               </>
             )}

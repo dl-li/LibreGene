@@ -1,8 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { renderToString } from 'react-dom/server';
 import MsaSequenceInput from '../msa/MsaSequenceInput';
 import EditorNavMenu from '../EditorNavMenu';
+import { translate } from '../i18n';
+
+vi.mock('@/components/ui/dropdown-menu', async () => {
+  const { createElement } = await import('react');
+  const passthrough = ({ children }) => children;
+  const element =
+    (type) =>
+    ({ children }) =>
+      createElement(type, null, children);
+  return {
+    DropdownMenu: passthrough,
+    DropdownMenuTrigger: passthrough,
+    DropdownMenuContent: passthrough,
+    DropdownMenuItem: element('div'),
+    DropdownMenuCheckboxItem: element('div'),
+    DropdownMenuRadioGroup: passthrough,
+    DropdownMenuRadioItem: element('div'),
+    DropdownMenuSeparator: element('hr'),
+    DropdownMenuSub: passthrough,
+    DropdownMenuSubTrigger: element('div'),
+    DropdownMenuSubContent: passthrough,
+    DropdownMenuShortcut: element('span'),
+  };
+});
 
 describe('MSA sequence import', () => {
   it('offers file import ahead of manual FASTA input', () => {
@@ -21,6 +45,14 @@ describe('MSA sequence import', () => {
 });
 
 describe('sequence editor MSA navigation', () => {
+  it('puts current-sequence MSA creation first in the Align menu', () => {
+    const html = renderToString(React.createElement(EditorNavMenu, { onCreateMsa: () => {} }));
+    const label = 'Create MSA Project from Current Sequence';
+    expect(html).toContain(label);
+    expect(html.indexOf(label)).toBeLessThan(html.indexOf('Show Alignments'));
+    expect(translate('zh', label)).toBe('使用当前序列创建MSA项目');
+  });
+
   it.each(['dna', 'rna', 'protein'])(
     'keeps MSA creation within Align navigation for %s',
     (type) => {
