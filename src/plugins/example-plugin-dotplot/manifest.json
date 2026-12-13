@@ -1,7 +1,7 @@
 {
   "id": "dotplot",
   "name": "Dotplot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "dl-li",
   "description": "Dot-plot comparison of two DNA/RNA sequences",
   "entry": "index.js",
@@ -9,7 +9,7 @@
     "dialog": "DotplotDialog.jsx"
   },
   "dialogKey": "dotplot",
-  "dialogProps": ["open", "onOpenChange", "sequence", "fileName"],
+  "dialogProps": ["open", "onOpenChange", "sequence", "fileName", "features"],
   "constraints": {
     "notForProtein": true
   },
@@ -18,6 +18,7 @@
   },
   "hostContract": {
     "styling": "Tailwind CSS with shadcn-style theme tokens (bg-card, bg-foreground, text-muted-foreground, border-border, bg-accent, bg-muted, ring-ring, accent-primary)",
-    "sequence": "Plain DNA or RNA string; the plugin normalizes case and folds U to T internally"
+    "sequence": "Plain DNA or RNA string; the plugin normalizes case and folds U to T internally",
+    "features": "Optional LibreGene feature array with 0-based inclusive start/end, optional segments and color"
   }
 }

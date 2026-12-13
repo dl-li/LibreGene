@@ -2,7 +2,7 @@ const dotplotPlugin = {
   id: 'dotplot',
   name: 'Dotplot',
   description: 'Dot-plot comparison of two DNA/RNA sequences',
-  version: '1.0.0',
+  version: '1.1.0',
   author: 'dl-li',
   dialogKey: 'dotplot',
   // Self-contained, distributable plugin (see manifest.json/README.md in this

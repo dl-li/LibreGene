@@ -17,8 +17,10 @@ dependency is React.
 ## Host contract
 
 - The host renders the dialog component with props
-  `{ open, onOpenChange, sequence, fileName }` (all except `open`/`onOpenChange` optional).
+  `{ open, onOpenChange, sequence, fileName, features }` (all except `open`/`onOpenChange` optional).
 - `sequence` is a plain DNA/RNA string; the plugin uppercases it and folds U to T internally.
+- `features` uses LibreGene's 0-based inclusive coordinates and optional `segments`/`color`; opaque feature strips appear below and to the right of the plot.
+- Use the mouse wheel or `+`/`−` to zoom, drag or the arrow keys to pan, and `0` to reset. The axes and feature strips follow the visible sequence range.
 - Styling assumes Tailwind CSS with shadcn-style theme tokens
   (`bg-card`, `text-muted-foreground`, `border-border`, …). Without them the
   dialog still works but falls back to unstyled colors.

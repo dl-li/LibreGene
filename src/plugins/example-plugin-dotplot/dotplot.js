@@ -1,8 +1,41 @@
 export const MAX_DOTS = 200000;
 
-export const MIN_WINDOW = 3;
+export const MIN_WINDOW = 5;
 export const MAX_WINDOW = 30;
-export const DEFAULT_WINDOW = 9;
+export const DEFAULT_WINDOW = 8;
+export const MAX_ZOOM = 64;
+export const DEFAULT_VIEW = { zoom: 1, panX: 0, panY: 0 };
+
+export function clampView(view) {
+  const zoom = Math.min(MAX_ZOOM, Math.max(1, view.zoom || 1));
+  const maxPan = 1 - 1 / zoom;
+  return {
+    zoom,
+    panX: Math.min(maxPan, Math.max(0, view.panX || 0)),
+    panY: Math.min(maxPan, Math.max(0, view.panY || 0)),
+  };
+}
+
+export function zoomView(view, nextZoom, anchor = { x: 0.5, y: 0.5 }) {
+  const current = clampView(view);
+  const { zoom } = clampView({ ...current, zoom: nextZoom });
+  const x = Math.min(1, Math.max(0, anchor.x));
+  const y = Math.min(1, Math.max(0, anchor.y));
+  return clampView({
+    zoom,
+    panX: current.panX + x / current.zoom - x / zoom,
+    panY: current.panY + y / current.zoom - y / zoom,
+  });
+}
+
+export function panView(view, deltaX, deltaY) {
+  const current = clampView(view);
+  return clampView({
+    ...current,
+    panX: current.panX + deltaX / current.zoom,
+    panY: current.panY + deltaY / current.zoom,
+  });
+}
 
 // Fold U into T so DNA (T) and RNA (U) bases compare equal; drop non-letters.
 export function normalizeSequence(seq) {

@@ -17,6 +17,13 @@ const ZH = {
   'direct match': '正向匹配',
   'rev-comp': '反向互补',
   'Showing the first {count} dots': '仅显示前 {count} 个点',
+  'Wheel or +/− to zoom; drag or arrow keys to pan; 0 to reset':
+    '滚轮或 +/− 缩放；拖动或方向键平移；0 复位',
+  'Zoom out': '缩小',
+  'Zoom in': '放大',
+  Reset: '复位',
+  'Interactive dotplot view': '可交互点阵图',
+  'Position (nt)': '位置（nt）',
 };
 
 function subscribeLanguage(callback) {
