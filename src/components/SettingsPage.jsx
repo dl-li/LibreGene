@@ -112,6 +112,41 @@ function TmAlgorithmSummaryTooltip() {
   );
 }
 
+function MethylationDetectionTooltip() {
+  const { t } = useTranslation();
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('About the methylation detection window')}
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <CircleHelp className="size-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start" sideOffset={6} className="max-w-80 text-left">
+        <div className="space-y-2">
+          <p>
+            <T>
+              {
+                'Methylation within this window only indicates possible inhibition. Many enzymes are sensitive only to methylation at specific positions, so methylation elsewhere in the window may have no effect.'
+              }
+            </T>
+          </p>
+          <p>
+            <T>
+              {
+                "If a site is marked as blocked, consult the enzyme's methylation sensitivity documentation to confirm the exact positions and mechanism involved."
+              }
+            </T>
+          </p>
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function NumberField({ value, min, max, step, onCommit, className }) {
   return (
     <Input
@@ -538,22 +573,6 @@ export default function SettingsPage({
             {activeSection.id === 'enzymes' && (
               <div className="divide-y divide-border/60">
                 <SettingRow
-                  label="Handwritten ligatures for enzyme labels"
-                  hint={
-                    <>
-                      <T>{"Use Cascadia Code's cursive connected letterforms for enzyme names"}</T>
-                      <div className="mt-2">
-                        <EnzymeLigaturePreview enabled={enzymeLabelLigatures} />
-                      </div>
-                    </>
-                  }
-                >
-                  <Checkbox
-                    checked={enzymeLabelLigatures}
-                    onCheckedChange={onToggleEnzymeLabelLigatures}
-                  />
-                </SettingRow>
-                <SettingRow
                   label="Hide enzymes with many cut sites"
                   hint='Applies to every enzyme filter, including "All"'
                 >
@@ -600,8 +619,9 @@ export default function SettingsPage({
                   </div>
                 </div>
                 <SettingRow
-                  label="Detection window"
-                  hint="A methylation target within ±N bp of a recognition site blocks methylation-sensitive enzymes"
+                  label="Methylation detection window"
+                  hint="Search for methylation targets within ±N bp of each recognition site"
+                  labelAccessory={<MethylationDetectionTooltip />}
                 >
                   <span className="text-sm text-muted-foreground">±</span>
                   <NumberField
@@ -613,6 +633,22 @@ export default function SettingsPage({
                   <span className="text-sm text-muted-foreground">
                     <T>{'bp'}</T>
                   </span>
+                </SettingRow>
+                <SettingRow
+                  label="Handwritten ligatures for enzyme labels"
+                  hint={
+                    <>
+                      <T>{"Use Cascadia Code's cursive connected letterforms for enzyme names"}</T>
+                      <div className="mt-2">
+                        <EnzymeLigaturePreview enabled={enzymeLabelLigatures} />
+                      </div>
+                    </>
+                  }
+                >
+                  <Checkbox
+                    checked={enzymeLabelLigatures}
+                    onCheckedChange={onToggleEnzymeLabelLigatures}
+                  />
                 </SettingRow>
               </div>
             )}

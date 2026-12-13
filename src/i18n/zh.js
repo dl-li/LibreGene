@@ -89,7 +89,7 @@ export const zh = {
   'Detect Common Features': '检测常见特征',
   'Show Primers': '显示引物',
   'Create Primer': '创建引物',
-  'Primer Overview': '引物总览',
+  'Primer Overview': '引物概览',
   'My Primer Collection': '我的引物库',
   'My Primer Collection…': '我的引物库…',
   'Add Current Primer': '添加当前引物',
@@ -99,8 +99,8 @@ export const zh = {
   'Amplify Fragment': '扩增片段',
   'PCR Mutagenesis': 'PCR 定点突变',
   'Show Enzyme Sites': '显示酶切位点',
-  'Digestion Overview': '酶切概况',
-  'Digestion Overview (': '酶切概况（',
+  'Digestion Overview': '酶切概览',
+  'Digestion Overview (': '酶切概览（',
   'Cut Positions': '切点位置',
   'No cut sites': '无切点',
   'No enzymes in this set': '此酶组中没有酶',
@@ -280,7 +280,7 @@ export const zh = {
   'Discard changes?': '放弃更改？',
   'The primer has unapplied changes. Discard them?': '引物序列已修改但尚未应用，是否放弃更改？',
   Discard: '放弃',
-  'Primer Overview (': '引物总览（',
+  'Primer Overview (': '引物概览（',
   Length: '长度',
   'Primary Site': '主要位点',
   Dir: '方向',
@@ -635,14 +635,19 @@ export const zh = {
   'As-is keeps the case stored in the file (e.g. .faa, .prot)':
     '保持文件中存储的大小写（如 .faa、.prot）',
   'High contrast text colors': '高对比度文字颜色',
-  'Handwritten ligatures for enzyme labels': '酶切位点标签手写连字',
+  'Handwritten ligatures for enzyme labels': '手写字形',
   "Use Cascadia Code's cursive connected letterforms for enzyme names":
     '为酶切位点名称使用 Cascadia Code 的手写连字字型',
   'Hide enzymes with many cut sites': '隐藏切点过多的酶',
   'Applies to every enzyme filter, including "All"': '应用于所有酶筛选条件，包括“全部”',
-  'Detection window': '检测窗口',
-  'A methylation target within ±N bp of a recognition site blocks methylation-sensitive enzymes':
-    '识别位点 ±N bp 内的甲基化靶点会阻断甲基化敏感酶',
+  'Methylation detection window': '甲基化检测窗口',
+  'Search for methylation targets within ±N bp of each recognition site':
+    '检测识别位点 ±N bp 内的甲基化靶点',
+  'About the methylation detection window': '关于甲基化检测窗口',
+  'Methylation within this window only indicates possible inhibition. Many enzymes are sensitive only to methylation at specific positions, so methylation elsewhere in the window may have no effect.':
+    '窗口内存在甲基化仅表示该位点可能受影响。许多酶只对特定位置的甲基化敏感，窗口内其他位置的甲基化可能并不影响酶切。',
+  "If a site is marked as blocked, consult the enzyme's methylation sensitivity documentation to confirm the exact positions and mechanism involved.":
+    '如果位点被标记为受阻，建议查阅该酶的甲基化敏感性说明，确认具体的作用位置和阻断机制。',
   'Seed region length': '种子区长度',
   '3′ seed used when checking primer binding': '检查引物结合时使用的 3′ 种子区',
   Algorithm: '算法',
