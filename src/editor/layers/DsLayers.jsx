@@ -84,6 +84,7 @@ export const ComplementLayer = React.memo(function ComplementLayer({
   visibleCols,
   // Bottom-strand text colors (canonical 0-based inclusive runs).
   textColors,
+  highContrastTextColors = false,
 }) {
   const vs = Math.max(0, visibleRows.start - rowBuf);
   const ve = Math.min(numRows - 1, visibleRows.end + rowBuf);
@@ -133,7 +134,7 @@ export const ComplementLayer = React.memo(function ComplementLayer({
                 key={visStart + off + piece.off}
                 visStart={visStart + off + piece.off}
                 text={text}
-                fill={resolveTextColor(piece.color, darkMode)}
+                fill={resolveTextColor(piece.color, darkMode, highContrastTextColors)}
               />,
             );
           }

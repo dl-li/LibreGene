@@ -7,37 +7,56 @@ import { editorCanvasHex, ensureReadableColor } from './colors';
 
 // Preset palettes for the selection context menu and display-time color mapping.
 export const TEXT_COLOR_PALETTE = [
-  { label: 'Green', color: '#009844' },
+  { label: 'Green', color: '#008429' },
   { label: 'Blue', color: '#0065af' },
   { label: 'Orange', color: '#da8200' },
   { label: 'Red', color: '#e00000' },
-  { label: 'Purple', color: '#662990' },
+  { label: 'Purple', color: '#7b2bb1' },
   { label: 'Cyan', color: '#0092bd' },
   { label: 'Yellow', color: '#b0ab00' },
   { label: 'Gray', color: '#707070' },
 ];
 
 export const HIGH_CONTRAST_TEXT_COLOR_PALETTE = [
-  { label: 'Green', color: '#00b050' },
-  { label: 'Blue', color: '#0070c0' },
-  { label: 'Orange', color: '#ffa500' },
+  { label: 'Green', color: '#00cc44' },
+  { label: 'Blue', color: '#00aaff' },
+  { label: 'Orange', color: '#ff9100' },
   { label: 'Red', color: '#ff0000' },
-  { label: 'Purple', color: '#7030a0' },
-  { label: 'Cyan', color: '#00b0f0' },
-  { label: 'Yellow', color: '#e6e600' },
-  { label: 'Gray', color: '#808080' },
+  { label: 'Purple', color: '#9d00ff' },
+  { label: 'Cyan', color: '#00eaff' },
+  { label: 'Yellow', color: '#ffea00' },
+  { label: 'Gray', color: '#000000' },
 ];
 
+const LEGACY_TEXT_COLOR_PAIRS = [
+  ['#009844', '#00b050'],
+  ['#0065af', '#0070c0'],
+  ['#da8200', '#ffa500'],
+  ['#e00000', '#ff0000'],
+  ['#662990', '#7030a0'],
+  ['#0092bd', '#00b0f0'],
+  ['#b0ab00', '#e6e600'],
+  ['#707070', '#808080'],
+];
+const TEXT_COLOR_MAPPINGS = TEXT_COLOR_PALETTE.map((entry, index) => ({
+  balanced: entry.color,
+  vivid: HIGH_CONTRAST_TEXT_COLOR_PALETTE[index].color,
+  legacy: LEGACY_TEXT_COLOR_PAIRS[index],
+}));
 const TO_HIGH_CONTRAST = new Map(
-  TEXT_COLOR_PALETTE.map((entry, index) => [
-    entry.color,
-    HIGH_CONTRAST_TEXT_COLOR_PALETTE[index].color,
+  TEXT_COLOR_MAPPINGS.flatMap(({ balanced, vivid, legacy }) => [
+    [balanced, vivid],
+    [vivid, vivid],
+    [legacy[0], vivid],
+    [legacy[1], vivid],
   ]),
 );
 const TO_BALANCED = new Map(
-  HIGH_CONTRAST_TEXT_COLOR_PALETTE.map((entry, index) => [
-    entry.color,
-    TEXT_COLOR_PALETTE[index].color,
+  TEXT_COLOR_MAPPINGS.flatMap(({ balanced, vivid, legacy }) => [
+    [balanced, balanced],
+    [vivid, balanced],
+    [legacy[0], balanced],
+    [legacy[1], balanced],
   ]),
 );
 
@@ -56,8 +75,12 @@ export function mapTextColorPalette(ranges, highContrast) {
 
 export const DEFAULT_TEXT_FILL = 'var(--editor-foreground)';
 
-export const resolveTextColor = (color, darkMode = false) =>
-  color ? ensureReadableColor(color, editorCanvasHex(darkMode)) : DEFAULT_TEXT_FILL;
+export const resolveTextColor = (color, darkMode = false, highContrast = false) =>
+  color
+    ? highContrast
+      ? color
+      : ensureReadableColor(color, editorCanvasHex(darkMode))
+    : DEFAULT_TEXT_FILL;
 
 /**
  * Shift/clip color runs after replacing [editStart, editEnd] (0-based

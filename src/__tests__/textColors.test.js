@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   adjustTextColorsForEdit,
   mapTextColorPalette,
+  resolveTextColor,
   splitByTextColor,
 } from '../editor/textColors';
 
@@ -82,8 +83,15 @@ describe('mapTextColorPalette', () => {
   it('maps existing palette colors in both directions', () => {
     const balanced = [tc(0, 9, '#e00000'), tc(10, 19, '#0092bd')];
     const vivid = mapTextColorPalette(balanced, true);
-    expect(vivid).toEqual([tc(0, 9, '#ff0000'), tc(10, 19, '#00b0f0')]);
+    expect(vivid).toEqual([tc(0, 9, '#ff0000'), tc(10, 19, '#00eaff')]);
     expect(mapTextColorPalette(vivid, false)).toEqual(balanced);
+  });
+
+  it('maps legacy palette colors to the current palettes', () => {
+    const legacy = [tc(0, 9, '#009844'), tc(10, 19, '#00b0f0')];
+    const vivid = mapTextColorPalette(legacy, true);
+    expect(vivid).toEqual([tc(0, 9, '#00cc44'), tc(10, 19, '#00eaff')]);
+    expect(mapTextColorPalette(vivid, false)).toEqual([tc(0, 9, '#008429'), tc(10, 19, '#0092bd')]);
   });
 
   it('preserves custom colors and empty input', () => {
@@ -92,5 +100,16 @@ describe('mapTextColorPalette', () => {
     expect(mapTextColorPalette(custom, false)).toBe(custom);
     expect(mapTextColorPalette([], true)).toEqual([]);
     expect(mapTextColorPalette(undefined, true)).toBeUndefined();
+  });
+});
+
+describe('resolveTextColor', () => {
+  it('keeps exact text colors in high contrast mode', () => {
+    expect(resolveTextColor('#ffea00', false, true)).toBe('#ffea00');
+    expect(resolveTextColor('#00eaff', false, true)).toBe('#00eaff');
+  });
+
+  it('retains readability adjustment in default mode', () => {
+    expect(resolveTextColor('#ffea00', false, false)).not.toBe('#ffea00');
   });
 });

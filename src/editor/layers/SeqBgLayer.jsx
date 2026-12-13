@@ -23,6 +23,7 @@ const SeqBgLayer = React.memo(function SeqBgLayer({
   visibleCols,
   // Per-strand text colors (canonical 0-based inclusive runs); empty = default.
   textColors,
+  highContrastTextColors = false,
 }) {
   const vs = Math.max(0, visibleRows.start - rowBuf);
   const ve = Math.min(numRows - 1, visibleRows.end + rowBuf);
@@ -80,7 +81,7 @@ const SeqBgLayer = React.memo(function SeqBgLayer({
                 key={visStart + off + piece.off}
                 visStart={visStart + off + piece.off}
                 text={text}
-                fill={resolveTextColor(piece.color, darkMode)}
+                fill={resolveTextColor(piece.color, darkMode, highContrastTextColors)}
               />,
             );
           }

@@ -589,7 +589,7 @@ export const zh = {
   Isoschizomers: '同裂酶',
   'Copy Amplimer': '复制扩增片段',
   'BLAST Selection': 'BLAST 所选序列',
-  'Clear Color': '清除颜色',
+  'Default Color': '默认颜色',
   'Text Color': '文字颜色',
   '(+) Strand': '（+）链',
   '(−) Strand': '（−）链',

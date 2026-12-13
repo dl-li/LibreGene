@@ -79,7 +79,6 @@ import {
   CopyPlus,
   CopyMinus,
   CopyX,
-  Eraser,
   EyeOff,
   Globe,
   Image,
@@ -1700,8 +1699,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
             })),
             { type: 'separator' },
             {
-              icon: Eraser,
-              label: 'Clear Color',
+              icon: textColorSwatch('#000000'),
+              label: 'Default Color',
               onSelect: () => handleTextColorChange(strand, ''),
             },
           ];
@@ -3146,6 +3145,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               colFromVis={colFromVis}
               visibleCols={visibleCols}
               textColors={textColorsTop}
+              highContrastTextColors={highContrastTextColors}
             />
             {dsOn && (
               <RulerLayer
@@ -3176,6 +3176,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 colFromVis={colFromVis}
                 visibleCols={visibleCols}
                 textColors={textColorsBottom}
+                highContrastTextColors={highContrastTextColors}
               />
             )}
             <SeqSelLayer
