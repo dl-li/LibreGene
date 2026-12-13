@@ -446,13 +446,15 @@ export const SelectionInfoLayer = React.memo(function SelectionInfoLayer({
 
 export const HoverIndexLayer = React.memo(function HoverIndexLayer({
   hoveredIndex,
+  hoveredPrimer,
   isDragging,
   isTranslationDragging,
   rowOf,
   colOfAbs,
   getSeqY,
 }) {
-  if (hoveredIndex === null || isDragging || isTranslationDragging) return null;
+  if (hoveredIndex === null || hoveredPrimer != null || isDragging || isTranslationDragging)
+    return null;
   const row = rowOf(hoveredIndex);
   const sy = getSeqY(row);
   return (

@@ -3244,6 +3244,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
             />
             <HoverIndexLayer
               hoveredIndex={hoveredIndex}
+              hoveredPrimer={hoveredPrimer}
               isDragging={isDragging}
               isTranslationDragging={isTranslationDragging}
               rowOf={rowOf}

@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SelectionInfoLayer } from '../editor/layers/selectionLayers';
+import { HoverIndexLayer, SelectionInfoLayer } from '../editor/layers/selectionLayers';
 
 const selection = {
   isDragging: true,
@@ -21,6 +21,24 @@ const selection = {
   rowAbove: [20],
   rowBelow: [20],
 };
+
+describe('HoverIndexLayer', () => {
+  const props = {
+    hoveredIndex: 6,
+    isDragging: false,
+    isTranslationDragging: false,
+    rowOf: () => 0,
+    colOfAbs: (index) => index,
+    getSeqY: () => 100,
+  };
+
+  it('stays noninteractive and hides while a primer is hovered', () => {
+    const html = renderToString(<HoverIndexLayer {...props} />);
+    expect(html).toContain('>7</text>');
+    expect(html).toContain('pointer-events:none');
+    expect(renderToString(<HoverIndexLayer {...props} hoveredPrimer="fwd" />)).toBe('');
+  });
+});
 
 describe('SelectionInfoLayer', () => {
   it('shows the 1-based inclusive location above length and Tm', () => {
