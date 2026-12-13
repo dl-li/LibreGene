@@ -3,6 +3,7 @@ import {
   buildAmplimer,
   findSelectedPrimer,
   getSelectedPrimerPair,
+  resolveShiftClickPrimer,
 } from '../editor/primerSelection';
 
 const enrichedPrimers = [
@@ -77,5 +78,157 @@ describe('primer site selection', () => {
     const pair = getSelectedPrimerPair(enrichedPrimers, ['fwd', 'rev']);
     expect(pair.fwdPrimer.renderKey).toBe('fwd:site-0');
     expect(pair.revPrimer.renderKey).toBe('rev:site-0');
+  });
+});
+
+describe('resolveShiftClickPrimer', () => {
+  it('selects an amplimer when Shift-clicking an opposite-strand primer in either order', () => {
+    const fwdThenRev = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[2], // rev:site-0 (10..13)
+      enrichedPrimers,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-0'],
+      topology: 'linear',
+    });
+    expect(fwdThenRev).toEqual({
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-0'],
+    });
+
+    const revThenFwd = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[1], // fwd:site-1 (20..23)
+      enrichedPrimers,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['rev'],
+      selectedPrimerSiteKeys: ['rev:site-1'],
+      topology: 'linear',
+    });
+    expect(revThenFwd).toEqual({
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-1', 'rev:site-1'],
+    });
+  });
+
+  it('falls back to single selection for divergent linear pairs, but allows wrap on circular', () => {
+    const linearDivergent = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[2], // rev:site-0 (10..13)
+      enrichedPrimers,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-1'], // fwd:site-1 (20..23)
+      topology: 'linear',
+    });
+    expect(linearDivergent).toEqual({
+      selectionMode: 'primer',
+      selectedPrimerIds: ['rev'],
+      selectedPrimerSiteKeys: ['rev:site-0'],
+    });
+
+    const circularWrap = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[2],
+      enrichedPrimers,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-1'],
+      topology: 'circular',
+    });
+    expect(circularWrap).toEqual({
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-1', 'rev:site-0'],
+    });
+  });
+
+  it('replaces the same-strand primer when Shift-clicking a third primer in amplimer mode', () => {
+    const replacedRev = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[3], // rev:site-1 (30..33)
+      enrichedPrimers,
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-0'],
+      topology: 'linear',
+    });
+    expect(replacedRev).toEqual({
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-1'],
+    });
+
+    const replacedFwd = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[1], // fwd:site-1 (20..23)
+      enrichedPrimers,
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-1'],
+      topology: 'linear',
+    });
+    expect(replacedFwd).toEqual({
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-1', 'rev:site-1'],
+    });
+  });
+
+  it('unselects the clicked primer and keeps the other when Shift-clicking an already-paired primer', () => {
+    const keepRev = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[0], // fwd:site-0
+      enrichedPrimers,
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-0'],
+      topology: 'linear',
+    });
+    expect(keepRev).toEqual({
+      selectionMode: 'primer',
+      selectedPrimerIds: ['rev'],
+      selectedPrimerSiteKeys: ['rev:site-0'],
+    });
+
+    const keepFwd = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[2], // rev:site-0
+      enrichedPrimers,
+      selectionMode: 'amplimer',
+      selectedPrimerIds: ['fwd', 'rev'],
+      selectedPrimerSiteKeys: ['fwd:site-0', 'rev:site-0'],
+      topology: 'linear',
+    });
+    expect(keepFwd).toEqual({
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-0'],
+    });
+  });
+
+  it('switches to single selection when Shift-clicking a same-strand primer or from no selection', () => {
+    const sameStrand = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[1], // fwd:site-1
+      enrichedPrimers,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-0'],
+      topology: 'linear',
+    });
+    expect(sameStrand).toEqual({
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-1'],
+    });
+
+    const fromNone = resolveShiftClickPrimer({
+      clickedPrimer: enrichedPrimers[0],
+      enrichedPrimers,
+      selectionMode: 'none',
+      selectedPrimerIds: [],
+      selectedPrimerSiteKeys: [],
+      topology: 'linear',
+    });
+    expect(fromNone).toEqual({
+      selectionMode: 'primer',
+      selectedPrimerIds: ['fwd'],
+      selectedPrimerSiteKeys: ['fwd:site-0'],
+    });
   });
 });

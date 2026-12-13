@@ -2649,6 +2649,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         setPrimerAlignmentPrimer,
         enrichedPrimers,
         isDraggingRef,
+        topology,
       }),
     [
       visiblePrimers,
@@ -2689,6 +2690,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelectedPrimerSiteKeys,
       setSelectionMode,
       setTranslationSel,
+      topology,
       translationDragRef,
     ],
   );
@@ -3219,6 +3221,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 rowStarts={rowStarts}
                 colVis={colVis}
                 colRuns={colRuns}
+                dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
               />
             )}
             {renderedTooltips}

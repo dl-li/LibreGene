@@ -297,6 +297,7 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
   rowStarts,
   colVis,
   colRuns,
+  dsBottomY = 0,
 }) {
   if (selectionMode !== 'amplimer' || selectedPrimerIds.length !== 2) return null;
   const pair = getSelectedPrimerPair(enrichedPrimers, selectedPrimerIds, selectedPrimerSiteKeys);
@@ -323,6 +324,7 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
 
   const allSegs = ranges.flat();
   if (!allSegs.length) return null;
+  const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
 
   return (
     <g style={{ pointerEvents: 'none' }}>
@@ -333,21 +335,21 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
             x={getX(visStart)}
             y={getSeqY(seg.row) - 19}
             width={len * cw}
-            height={28}
+            height={height}
             fill={amplimerGreen}
             rx="1"
           />
         )),
       )}
       {allSegs.map((seg) => {
+        const sy = getSeqY(seg.row);
         const rowStart = rowStarts[seg.row];
         const chars = cleanSeq
           .substring(rowStart + seg.colStart, rowStart + seg.colEnd + 1)
           .split('');
-        return (
+        const renderText = (y, comp) => (
           <text
-            key={`amp-txt-${seg.row}-${seg.colStart}`}
-            y={getSeqY(seg.row)}
+            y={y}
             fontFamily={monoFont}
             fontSize="14px"
             fontWeight="bold"
@@ -360,10 +362,16 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
                 textAnchor="middle"
                 fill={bgColor}
               >
-                {c}
+                {comp ? complement(c) : c}
               </tspan>
             ))}
           </text>
+        );
+        return (
+          <g key={`amp-txt-${seg.row}-${seg.colStart}`}>
+            {renderText(sy, false)}
+            {dsBottomY > 0 && renderText(sy + dsBottomY, true)}
+          </g>
         );
       })}
     </g>
