@@ -217,6 +217,48 @@ const AlignmentTextLanes = React.memo(function AlignmentTextLanes({
   });
 });
 
+export function prioritizeHoveredAlignment(alignmentTracks, hoverAlignLabel) {
+  return alignmentTracks
+    .map((al, ti) => ({ al, ti }))
+    .sort(
+      (a, b) =>
+        Number(a.al.id === hoverAlignLabel?.alignmentId) -
+        Number(b.al.id === hoverAlignLabel?.alignmentId),
+    );
+}
+
+export function AlignmentHideButton({ x, y, expanded, onHide }) {
+  return (
+    <g
+      style={{ cursor: 'pointer' }}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onHide();
+      }}
+    >
+      <rect x={x + 1} y={y - 16} width={30} height={28} fill="transparent" pointerEvents="all" />
+      <rect
+        x={x + 3}
+        y={y - 12}
+        width={19}
+        height={16}
+        rx={3}
+        fill={expanded ? 'var(--editor-secondary)' : bgColor}
+        style={{ pointerEvents: 'none' }}
+      />
+      <EyeOff
+        x={x + 6}
+        y={y - 11}
+        width={13}
+        height={13}
+        color={expanded ? bgColor : 'var(--editor-secondary)'}
+        style={{ pointerEvents: 'none' }}
+      />
+    </g>
+  );
+}
+
 // Right-aligned per-row alignment labels: marquee on hover for truncated
 // names, eye-off hide button, and a clickable underline for alignments whose
 // trace .ab1 resolved (toggles the chromatogram band).
@@ -246,7 +288,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
   viewportH,
   verticalOffset,
 }) {
-  const [hoverAlignLabel, setHoverAlignLabel] = useState(null); // `${alignmentId}:${row}`
+  const [hoverAlignLabel, setHoverAlignLabel] = useState(null);
   if (!alignmentTracks.length) return null;
   const vs = Math.max(0, visibleRows.start - rowBuf);
   const ve = Math.min(numRows - 1, visibleRows.end + rowBuf);
@@ -273,7 +315,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
     }
     return s;
   };
-  return alignmentTracks.map((al, ti) => {
+  return prioritizeHoveredAlignment(alignmentTracks, hoverAlignLabel).map(({ al, ti }) => {
     const rowLabels = {};
     const rowLeft = {};
     // Real segments and gap-dash placeholder runs both mark a row as part
@@ -318,8 +360,8 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
             lane * lp.featTrackHeight +
             6.5;
           if (!alignmentLaneVisible(y, scrollY, viewportH, verticalOffset)) return null;
-          const hKey = `${al.id}:${v.row}`;
-          const labelHover = hoverAlignLabel === hKey;
+          const labelHover =
+            hoverAlignLabel?.alignmentId === al.id && hoverAlignLabel.row === v.row;
           const hovered = truncated && labelHover;
           const clipId = `align-label-clip-${al.id}-${v.row}`;
           const scrollW = hovered ? featLabelW(al.name) + LABEL_LOOP_GAP : 0;
@@ -381,7 +423,7 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
             <g
               key={v.row}
               style={{ cursor: traceable ? 'pointer' : 'default' }}
-              onMouseEnter={() => setHoverAlignLabel(hKey)}
+              onMouseEnter={() => setHoverAlignLabel({ alignmentId: al.id, row: v.row })}
               onMouseLeave={() => setHoverAlignLabel(null)}
             >
               {truncated && (
@@ -416,33 +458,27 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
               )}
               {/* Invisible hit area bridging label and eye-off icon, so the
                   icon stays reachable while the pointer moves toward it. */}
-              <rect x={labelX - 4} y={y - 12} width={labelW + 29} height={16} fill="transparent" />
+              <rect
+                x={labelX - 8}
+                y={y - 16}
+                width={labelW + 16}
+                height={28}
+                fill="transparent"
+                pointerEvents="all"
+                onClick={
+                  traceable && onToggleAlignmentChrom
+                    ? () => onToggleAlignmentChrom(al.id)
+                    : undefined
+                }
+              />
               {truncated ? <g clipPath={`url(#${clipId})`}>{textEl}</g> : textEl}
               {labelHover && onHideAlignment && (
-                <>
-                  {/* Opaque chip under the icon so it stays legible over the
-                      label background and the read lane. */}
-                  <rect
-                    x={labelX + labelW + 3}
-                    y={y - 12}
-                    width={19}
-                    height={16}
-                    rx={3}
-                    fill={expanded ? textProps.fill : bgColor}
-                  />
-                  <EyeOff
-                    x={labelX + labelW + 6}
-                    y={y - 11}
-                    width={13}
-                    height={13}
-                    color={expanded ? bgColor : textProps.fill}
-                    style={{ cursor: 'pointer' }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onHideAlignment(al.id);
-                    }}
-                  />
-                </>
+                <AlignmentHideButton
+                  x={labelX + labelW}
+                  y={y}
+                  expanded={expanded}
+                  onHide={() => onHideAlignment(al.id)}
+                />
               )}
             </g>
           );
