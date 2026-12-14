@@ -147,15 +147,26 @@ export function findSeqMatches(seq, query) {
     const starIdx = [];
     for (let i = 0; i < q.length; i++) if (q[i] === '*') starIdx.push(i);
     if (starIdx.length > 0) {
-      return out.filter((h) =>
+      const hasStopOnStrand = (start, strand) =>
         starIdx.every((i) => {
           // Negative-strand ORFs read right-to-left: residue i sits at template
           // offset (q.length - 1 - i) * 3.
-          const off = h.strand === '+' ? i * 3 : (q.length - 1 - i) * 3;
-          const codon = seq.substr(h.start + off, 3).toUpperCase();
-          return STOP_CODONS.has(h.strand === '+' ? codon : reverseComplementIupac(codon));
-        }),
-      );
+          const off = strand === '+' ? i * 3 : (q.length - 1 - i) * 3;
+          const codon = seq.substr(start + off, 3).toUpperCase();
+          return STOP_CODONS.has(strand === '+' ? codon : reverseComplementIupac(codon));
+        });
+      return out.reduce((acc, h) => {
+        if (h.strand === 'both') {
+          const plusOk = hasStopOnStrand(h.start, '+');
+          const minusOk = hasStopOnStrand(h.start, '-');
+          if (plusOk && minusOk) acc.push(h);
+          else if (plusOk) acc.push({ ...h, strand: '+' });
+          else if (minusOk) acc.push({ ...h, strand: '-' });
+        } else if (hasStopOnStrand(h.start, h.strand)) {
+          acc.push(h);
+        }
+        return acc;
+      }, []);
     }
   }
   return out;

@@ -344,6 +344,16 @@ describe('search scroll centering helpers', () => {
         center: true,
       }),
     ).toBe(2000);
+    expect(
+      computeContinuousScrollLeft({
+        x0: 450,
+        x1: 510,
+        scrollLeft: 0,
+        viewportWidth: 600,
+        maxScrollLeft: 0,
+        center: true,
+      }),
+    ).toBe(0);
   });
 
   it('left-aligns matches wider than the continuous viewport with margin', () => {
@@ -396,6 +406,26 @@ describe('search scroll centering helpers', () => {
         scrollTop: 300,
         viewportHeight: 600,
         maxScrollTop: 2000,
+        center: true,
+      }),
+    ).toBe(0);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 2400,
+        rowBottom: 2480,
+        scrollTop: 0,
+        viewportHeight: 600,
+        maxScrollTop: 2000,
+        center: true,
+      }),
+    ).toBe(2000);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 450,
+        rowBottom: 510,
+        scrollTop: 0,
+        viewportHeight: 600,
+        maxScrollTop: 0,
         center: true,
       }),
     ).toBe(0);

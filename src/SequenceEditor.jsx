@@ -351,6 +351,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setSelEnd,
     selectionSegments,
     selectionStrand,
+    setSelectionStrand,
     isDragging,
     setIsDragging,
     selectionTm,
@@ -2082,6 +2083,13 @@ const SequenceEditor = React.memo(function SequenceEditor({
   // --- Search: sequence (both strands, IUPAC) + feature/enzyme/primer names ---
   const [searchNav, setSearchNav] = useState({ query: '', index: -1, total: 0, strand: null });
   const [searchOpen, setSearchOpen] = useState(false);
+  const handleSearchOpenChange = useCallback(
+    (open) => {
+      setSearchOpen(open);
+      if (!open) setSelectionStrand(null);
+    },
+    [setSelectionStrand],
+  );
   const [searchMatches, setSearchMatches] = useState([]);
   const searchStateRef = useRef({ query: '', scope: 'all', results: [], index: -1 });
   const openSearchRef = useRef(null);
@@ -2905,7 +2913,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           enzymeProvider={enzymeProvider}
           onEnzymeProviderChange={onEnzymeProviderChange}
           onSearch={handleSearch}
-          onSearchOpenChange={setSearchOpen}
+          onSearchOpenChange={handleSearchOpenChange}
           searchNav={searchNav}
           openSearchRef={openSearchRef}
           alignments={alignments}

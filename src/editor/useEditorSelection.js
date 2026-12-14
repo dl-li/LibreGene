@@ -243,6 +243,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelEnd,
     selectionSegments,
     selectionStrand,
+    setSelectionStrand,
     isDragging,
     setIsDragging,
     selectionTm,

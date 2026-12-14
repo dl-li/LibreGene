@@ -288,7 +288,9 @@ export function useViewportMapping({
         const st = liveScrollTopRef.current;
         const vh = scroller ? scroller.clientHeight || viewportH : viewportH;
         const maxTop =
-          scroller && scroller.scrollHeight > vh ? scroller.scrollHeight - vh : Infinity;
+          scroller && scroller.scrollHeight > 0
+            ? Math.max(0, scroller.scrollHeight - vh)
+            : Infinity;
         const newTop = computeWrapScrollTop({
           rowTop,
           rowBottom,
@@ -317,7 +319,7 @@ export function useViewportMapping({
               : null;
         const sl = el.scrollLeft;
         const vw = el.clientWidth || viewportW;
-        const maxLeft = el.scrollWidth > vw ? el.scrollWidth - vw : Infinity;
+        const maxLeft = el.scrollWidth > 0 ? Math.max(0, el.scrollWidth - vw) : Infinity;
         const nl = computeContinuousScrollLeft({
           x0,
           x1,
