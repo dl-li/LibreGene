@@ -11,6 +11,53 @@ import { enzymeLabelIntersectsWindow } from './enzymeGeometry';
 // Horizontal virtualization buffer in stream cells (each side).
 const COL_BUF = 16;
 const VERTICAL_SCROLL_STEP = 48;
+const CONTINUOUS_SCROLL_MARGIN = 60;
+const WRAP_SCROLL_MARGIN = 40;
+
+export function computeContinuousScrollLeft({
+  x0,
+  x1 = null,
+  scrollLeft,
+  viewportWidth,
+  maxScrollLeft = Infinity,
+  margin = CONTINUOUS_SCROLL_MARGIN,
+  center = false,
+}) {
+  const clamp = (val) => Math.min(maxScrollLeft, Math.max(0, val));
+  if (center) {
+    const spanEnd = x1 != null && x1 > x0 ? x1 : x0;
+    const matchWidth = spanEnd - x0;
+    if (matchWidth >= viewportWidth - 2 * margin) {
+      return clamp(x0 - margin);
+    }
+    return clamp((x0 + spanEnd) / 2 - viewportWidth / 2);
+  }
+  let nl = scrollLeft;
+  if (x0 < scrollLeft + margin) nl = Math.max(0, x0 - margin);
+  else if (x0 > scrollLeft + viewportWidth - margin) nl = x0 - viewportWidth + margin;
+  return clamp(nl);
+}
+
+export function computeWrapScrollTop({
+  rowTop,
+  rowBottom,
+  scrollTop,
+  viewportHeight,
+  maxScrollTop = Infinity,
+  margin = WRAP_SCROLL_MARGIN,
+  center = false,
+}) {
+  const clamp = (val) => Math.min(maxScrollTop, Math.max(0, val));
+  if (center) {
+    const rowHeight = rowBottom - rowTop;
+    if (rowHeight >= viewportHeight - 2 * margin) {
+      return clamp(rowTop - margin);
+    }
+    return clamp((rowTop + rowBottom) / 2 - viewportHeight / 2);
+  }
+  if (rowTop >= scrollTop && rowBottom <= scrollTop + viewportHeight) return scrollTop;
+  return clamp(rowTop - margin);
+}
 
 // Scroll/viewport state: rAF-throttled scroll tracking, resize measurement and
 // the layoutKey re-measure. Must be called before useTrackPacking (which
@@ -231,7 +278,7 @@ export function useViewportMapping({
 
   // Scroll so the row containing `seqIndex` is inside the viewport
   const scrollToSeqIndex = useCallback(
-    (seqIndex) => {
+    (seqIndex, { center = false, endIndex = null } = {}) => {
       if (seqIndex == null || !rowY.length) return;
       const row = Math.min(rowY.length - 1, rowOf(seqIndex));
       const scroller = scrollContainerRef?.current;
@@ -239,8 +286,18 @@ export function useViewportMapping({
       const rowBottom = rowY[row] + (rowBelow[row] || 0);
       if (!continuous) {
         const st = liveScrollTopRef.current;
-        if (!(rowTop >= st && rowBottom <= st + viewportH)) {
-          const newTop = Math.max(0, rowTop - 40);
+        const vh = scroller ? scroller.clientHeight || viewportH : viewportH;
+        const maxTop =
+          scroller && scroller.scrollHeight > vh ? scroller.scrollHeight - vh : Infinity;
+        const newTop = computeWrapScrollTop({
+          rowTop,
+          rowBottom,
+          scrollTop: st,
+          viewportHeight: vh,
+          maxScrollTop: maxTop,
+          center,
+        });
+        if (newTop !== st) {
           if (scroller) scroller.scrollTop = newTop;
           else window.scrollTo(0, newTop);
           liveScrollTopRef.current = newTop;
@@ -250,13 +307,25 @@ export function useViewportMapping({
       if (continuous) {
         const el = containerRef?.current;
         if (!el) return;
-        const M = 60;
-        const x = startX + colVis(seqIndex - rowStarts[row], row) * cw;
+        const x0 = startX + colVis(seqIndex - rowStarts[row], row) * cw;
+        const validEnd = endIndex != null && endIndex >= seqIndex ? endIndex : null;
+        const x1 =
+          validEnd != null
+            ? startX + (colVis(validEnd - rowStarts[row], row) + 1) * cw
+            : center
+              ? x0 + cw
+              : null;
         const sl = el.scrollLeft;
         const vw = el.clientWidth || viewportW;
-        let nl = sl;
-        if (x < sl + M) nl = Math.max(0, x - M);
-        else if (x > sl + vw - M) nl = x - vw + M;
+        const maxLeft = el.scrollWidth > vw ? el.scrollWidth - vw : Infinity;
+        const nl = computeContinuousScrollLeft({
+          x0,
+          x1,
+          scrollLeft: sl,
+          viewportWidth: vw,
+          maxScrollLeft: maxLeft,
+          center,
+        });
         if (nl !== sl) {
           el.scrollLeft = nl;
           liveScrollLeftRef.current = nl;

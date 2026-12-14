@@ -11,6 +11,11 @@ import {
   rangeLocString1based,
 } from '../../editorConstants';
 import { getSelectedPrimerPair } from '../primerSelection';
+import {
+  SEARCH_HIGHLIGHT_COLOR,
+  SEARCH_STRAND_BAR_HEIGHT,
+  strandHighlightBoxes,
+} from './SearchHighlightLayer';
 
 // Read-only selection-state render layers. Each is React.memo'd and takes
 // only the state/derived values its body reads.
@@ -89,26 +94,62 @@ export const SelectionLayer = React.memo(function SelectionLayer({
   // The highlight then ends one top-margin (19 - cap height 0.7fs, uppercase
   // bases have no descender) below it, matching the enzyme tooltip's padding.
   dsBottomY = 0,
+  selectionStrand = null,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
   const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
   const segs = ranges.flatMap(({ start, end }) => sp(start, end));
-  const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
+  const strand = !isEnzymeSelection ? selectionStrand : null;
   return (
     <g style={{ pointerEvents: 'none' }}>
-      {segs.flatMap((seg) =>
-        colRuns(seg.colStart, seg.colEnd, seg.row).map(([visStart, len]) => (
-          <rect
-            key={`selbg-${seg.row}-${seg.colStart}-${visStart}`}
-            x={getX(visStart)}
-            y={getSeqY(seg.row) - 19}
-            width={len * cw}
-            height={height}
-            fill={currentSelColor}
-            rx="1"
-          />
-        )),
-      )}
+      {segs.flatMap((seg) => {
+        const sy = getSeqY(seg.row);
+        const boxes = strandHighlightBoxes(sy, dsBottomY, strand);
+        return colRuns(seg.colStart, seg.colEnd, seg.row).flatMap(([visStart, len]) => {
+          const x = getX(visStart);
+          const width = len * cw;
+          const items = boxes.map((box, bi) => (
+            <rect
+              key={`selbg-${seg.row}-${seg.colStart}-${visStart}-${bi}`}
+              x={x}
+              y={box.y}
+              width={width}
+              height={box.height}
+              fill={currentSelColor}
+              rx="1"
+            />
+          ));
+          if (!dsBottomY && strand) {
+            if (strand === '+' || strand === 'both') {
+              items.push(
+                <rect
+                  key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
+                  x={x}
+                  y={sy - 19}
+                  width={width}
+                  height={SEARCH_STRAND_BAR_HEIGHT}
+                  fill={SEARCH_HIGHLIGHT_COLOR}
+                  rx="1"
+                />,
+              );
+            }
+            if (strand === '-' || strand === 'both') {
+              items.push(
+                <rect
+                  key={`selbar-bot-${seg.row}-${seg.colStart}-${visStart}`}
+                  x={x}
+                  y={sy + 9 - SEARCH_STRAND_BAR_HEIGHT}
+                  width={width}
+                  height={SEARCH_STRAND_BAR_HEIGHT}
+                  fill={SEARCH_HIGHLIGHT_COLOR}
+                  rx="1"
+                />,
+              );
+            }
+          }
+          return items;
+        });
+      })}
     </g>
   );
 });
@@ -129,6 +170,7 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   // Bottom-strand baseline offset (0 = double-strand block off): selected
   // bottom-strand characters get the same white overlay.
   bottomY = 0,
+  selectionStrand = null,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
   const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
@@ -169,10 +211,13 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
           .flat()}
       </text>
     );
+    const strand = !isEnzymeSelection && bottomY > 0 ? selectionStrand : null;
+    const showTop = strand !== '-';
+    const showBottom = bottomY > 0 && strand !== '+';
     return (
       <g key={`sel-${row}`}>
-        {selText(sy, false)}
-        {bottomY > 0 && selText(sy + bottomY, true)}
+        {showTop && selText(sy, false)}
+        {showBottom && selText(sy + bottomY, true)}
       </g>
     );
   });

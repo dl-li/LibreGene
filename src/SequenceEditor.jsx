@@ -350,6 +350,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     selEnd,
     setSelEnd,
     selectionSegments,
+    selectionStrand,
     isDragging,
     setIsDragging,
     selectionTm,
@@ -2079,7 +2080,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   }, [hasSelection, selectionMode, cleanSeq, selStart, selEnd]);
 
   // --- Search: sequence (both strands, IUPAC) + feature/enzyme/primer names ---
-  const [searchNav, setSearchNav] = useState({ query: '', index: -1, total: 0 });
+  const [searchNav, setSearchNav] = useState({ query: '', index: -1, total: 0, strand: null });
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMatches, setSearchMatches] = useState([]);
   const searchStateRef = useRef({ query: '', scope: 'all', results: [], index: -1 });
@@ -2160,10 +2161,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
         clearCursorTimer();
       } else {
         if (hit.type === 'feature') selectFeature(hit.ref, { resetCursor: true });
-        else selectTextRange(hit.start, hit.end, { resetCursor: true });
+        else selectTextRange(hit.start, hit.end, { resetCursor: true, strand: hit.strand || null });
         setHoveredEnzyme(null);
       }
-      scrollToSeqIndex(hit.start);
+      scrollToSeqIndex(hit.start, { center: true, endIndex: hit.end });
     },
     [
       enzymes,
@@ -2210,7 +2211,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSearchMatches(results.filter((hit) => hit.type === 'seq'));
       if (direction === 'reset' || !results.length) {
         st.index = -1;
-        setSearchNav({ query, index: -1, total: results.length });
+        setSearchNav({ query, index: -1, total: results.length, strand: null });
         return;
       }
       if (st.index === -1) {
@@ -2235,7 +2236,12 @@ const SequenceEditor = React.memo(function SequenceEditor({
       } else {
         st.index = (st.index + (direction === 'prev' ? -1 : 1) + results.length) % results.length;
       }
-      setSearchNav({ query, index: st.index, total: results.length });
+      setSearchNav({
+        query,
+        index: st.index,
+        total: results.length,
+        strand: results[st.index]?.strand ?? null,
+      });
       applySearchHit(results[st.index]);
     },
     [cleanSeq, normFeatures, allEnzymes, primers, selStart, cursorIndex, applySearchHit],
@@ -3066,6 +3072,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               currentSelColor={currentSelColor}
               colRuns={colRuns}
               dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
+              selectionStrand={selectionStrand}
             />
             {/* rna/protein are single-strand: no alignment/enzyme/primer layers */}
             {isDna && (
@@ -3194,6 +3201,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               rowStarts={rowStarts}
               colVis={colVis}
               bottomY={dsOn ? DS_BOTTOM_Y : 0}
+              selectionStrand={selectionStrand}
             />
             {isDna && (
               <TranslationSelectionLayer

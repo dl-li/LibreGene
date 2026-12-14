@@ -11,6 +11,7 @@ import {
 } from '../editor/continuousLayout';
 import { continuousVerticalDrag } from '../components/ContinuousVerticalScrollbar';
 import { applyNavigationWheel } from '../hooks/useNavigationWheel';
+import { computeContinuousScrollLeft, computeWrapScrollTop } from '../editor/useEditorViewport';
 
 const wheel = (overrides = {}) => ({
   deltaX: 0,
@@ -284,5 +285,129 @@ describe('independent scroll axis schedulers', () => {
     frames.forEach((cb) => cb());
     expect(verticalUpdate).toHaveBeenCalledTimes(1);
     expect(horizontalUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('search scroll centering helpers', () => {
+  it('keeps default edge scrolling in continuous mode when center is false', () => {
+    expect(
+      computeContinuousScrollLeft({
+        x0: 300,
+        scrollLeft: 100,
+        viewportWidth: 500,
+      }),
+    ).toBe(100);
+    expect(
+      computeContinuousScrollLeft({
+        x0: 580,
+        scrollLeft: 100,
+        viewportWidth: 500,
+      }),
+    ).toBe(140);
+    expect(
+      computeContinuousScrollLeft({
+        x0: 120,
+        scrollLeft: 100,
+        viewportWidth: 500,
+      }),
+    ).toBe(60);
+  });
+
+  it('centers matches by visual midpoint in continuous mode and clamps to bounds', () => {
+    expect(
+      computeContinuousScrollLeft({
+        x0: 1000,
+        x1: 1120,
+        scrollLeft: 0,
+        viewportWidth: 600,
+        maxScrollLeft: 2000,
+        center: true,
+      }),
+    ).toBe(760);
+    expect(
+      computeContinuousScrollLeft({
+        x0: 100,
+        x1: 160,
+        scrollLeft: 500,
+        viewportWidth: 600,
+        maxScrollLeft: 2000,
+        center: true,
+      }),
+    ).toBe(0);
+    expect(
+      computeContinuousScrollLeft({
+        x0: 2400,
+        x1: 2460,
+        scrollLeft: 0,
+        viewportWidth: 600,
+        maxScrollLeft: 2000,
+        center: true,
+      }),
+    ).toBe(2000);
+  });
+
+  it('left-aligns matches wider than the continuous viewport with margin', () => {
+    expect(
+      computeContinuousScrollLeft({
+        x0: 1000,
+        x1: 1700,
+        scrollLeft: 0,
+        viewportWidth: 600,
+        maxScrollLeft: 3000,
+        center: true,
+      }),
+    ).toBe(940);
+  });
+
+  it('centers rows vertically in wrap mode when center is true and preserves edge scroll otherwise', () => {
+    expect(
+      computeWrapScrollTop({
+        rowTop: 400,
+        rowBottom: 480,
+        scrollTop: 300,
+        viewportHeight: 600,
+        center: false,
+      }),
+    ).toBe(300);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 1000,
+        rowBottom: 1080,
+        scrollTop: 300,
+        viewportHeight: 600,
+        maxScrollTop: 2000,
+        center: false,
+      }),
+    ).toBe(960);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 1000,
+        rowBottom: 1080,
+        scrollTop: 300,
+        viewportHeight: 600,
+        maxScrollTop: 2000,
+        center: true,
+      }),
+    ).toBe(740);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 20,
+        rowBottom: 100,
+        scrollTop: 300,
+        viewportHeight: 600,
+        maxScrollTop: 2000,
+        center: true,
+      }),
+    ).toBe(0);
+    expect(
+      computeWrapScrollTop({
+        rowTop: 1000,
+        rowBottom: 1700,
+        scrollTop: 0,
+        viewportHeight: 600,
+        maxScrollTop: 2000,
+        center: true,
+      }),
+    ).toBe(960);
   });
 });

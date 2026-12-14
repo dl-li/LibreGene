@@ -78,6 +78,7 @@
   --editor-tooltip: #ffffff;
   --editor-selection: #3e2723;
   --editor-search: #fff200;
+  --editor-search-strand: #b45309;
   --enzyme-active: #1e40af;
   --enzyme-hover: #2563eb;
   --enzyme-blunt: #6b3a2a;
@@ -389,6 +390,7 @@ input[type='radio']:not(:disabled) {
   --editor-tooltip: #2c2b27;
   --editor-selection: #d6b98c;
   --editor-search: #a16207;
+  --editor-search-strand: #fde047;
   --enzyme-active: #93c5fd;
   --enzyme-hover: #60a5fa;
   --enzyme-blunt: #d6a48f;

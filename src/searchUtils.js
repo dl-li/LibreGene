@@ -136,9 +136,10 @@ export function findSeqMatches(seq, query) {
   // A minimum length keeps single/double-base scans (thousands of hits) out.
   if (!pattern || !seq || pattern.length < 3) return [];
   const out = [];
-  scanStrand(seq, pattern, '+', out);
   const rc = reverseComplementIupac(pattern);
-  if (rc && rc !== pattern) scanStrand(seq, rc, '-', out);
+  const isPalindrome = rc === pattern;
+  scanStrand(seq, pattern, isPalindrome ? 'both' : '+', out);
+  if (rc && !isPalindrome) scanStrand(seq, rc, '-', out);
   // '*' expands to TRR, which also matches TGG (Trp) — drop those false hits
   // by requiring an actual stop codon at every '*' position of the peptide.
   if (pepPattern && query.includes('*')) {
