@@ -1961,7 +1961,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         }
         if (selectionMode === 'translation' && translationSel) {
           e.preventDefault();
-          copySelection('translation');
+          copySelection();
           return;
         }
         if (hasSelection) {

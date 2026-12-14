@@ -36,7 +36,7 @@ export default function useEditorClipboard({
   }, []);
 
   const copySelection = useCallback(
-    (mode) => {
+    (mode = 'sense') => {
       if (mode === 'translation') {
         if (!translationSel) return;
         const cds = cdsFeatureDataRef.current[translationSel.featureId];
