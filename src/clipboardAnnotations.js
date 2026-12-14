@@ -90,6 +90,14 @@ export function revCompClipboardMeta(meta) {
   return { ...meta, features };
 }
 
+export function filterClipboardMeta(meta, { includeFeatures = true, includePrimers = true } = {}) {
+  if (!meta) return null;
+  const features = includeFeatures ? meta.features || [] : [];
+  const primers = includePrimers ? meta.primers || [] : [];
+  if (features.length === 0 && primers.length === 0) return null;
+  return { ...meta, features, primers };
+}
+
 let clipboardWriteGeneration = 0;
 
 export async function writePlainClipboard(text) {

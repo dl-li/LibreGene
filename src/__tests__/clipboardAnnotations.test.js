@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   collectAnnotations,
+  filterClipboardMeta,
   parseMetaFromPasteEvent,
   writePlainClipboard,
 } from '../clipboardAnnotations';
@@ -87,6 +88,33 @@ describe('collectAnnotations', () => {
     );
 
     expect(meta).toBeNull();
+  });
+});
+
+describe('filterClipboardMeta', () => {
+  it('keeps both annotation types by default', () => {
+    const meta = validMeta();
+    expect(filterClipboardMeta(meta)).toEqual(meta);
+  });
+
+  it('can paste features without primers', () => {
+    const meta = validMeta();
+    const filtered = filterClipboardMeta(meta, { includePrimers: false });
+    expect(filtered.features).toEqual(meta.features);
+    expect(filtered.primers).toEqual([]);
+  });
+
+  it('can paste primers without features', () => {
+    const meta = validMeta();
+    const filtered = filterClipboardMeta(meta, { includeFeatures: false });
+    expect(filtered.features).toEqual([]);
+    expect(filtered.primers).toEqual(meta.primers);
+  });
+
+  it('returns no annotations when both types are excluded', () => {
+    expect(
+      filterClipboardMeta(validMeta(), { includeFeatures: false, includePrimers: false }),
+    ).toBeNull();
   });
 });
 

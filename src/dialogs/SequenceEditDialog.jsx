@@ -11,7 +11,11 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InlineNotice } from '@/components/ui/notice';
 import { Repeat } from 'lucide-react';
-import { metaMatchesText, revCompClipboardMeta } from '../clipboardAnnotations';
+import {
+  filterClipboardMeta,
+  metaMatchesText,
+  revCompClipboardMeta,
+} from '../clipboardAnnotations';
 import { T, useTranslation } from '@/i18n';
 import SequenceShortcutInput, {
   SequenceShortcutHint,
@@ -106,14 +110,16 @@ export default function SequenceEditDialog({
   const unit = moleculeType === 'dna' ? 'bp' : moleculeType === 'protein' ? 'aa' : 'nt';
   // 输入框中的文本
   const [inputText, setInputText] = useState('');
-  const [pasteAnnotations, setPasteAnnotations] = useState(true);
+  const [pasteFeatures, setPasteFeatures] = useState(true);
+  const [pastePrimers, setPastePrimers] = useState(true);
   const inputRef = useRef(null);
 
   // 每次打开弹窗时预填文本（粘贴场景用 initialText，手打时保持清空）
   useEffect(() => {
     if (open) {
       setInputText(initialText);
-      setPasteAnnotations(true);
+      setPasteFeatures(true);
+      setPastePrimers(true);
     }
   }, [open, initialText]);
 
@@ -177,10 +183,13 @@ export default function SequenceEditDialog({
     if (mode !== 'delete') {
       result.sequence = cleaned;
     }
-    if (metaMatch && pasteAnnotations) {
-      result.annotations = clipboardMeta;
-    } else if (metaRcMatch && pasteAnnotations) {
-      result.annotations = revCompClipboardMeta(clipboardMeta);
+    if (metaMatch || metaRcMatch) {
+      const meta = metaRcMatch ? revCompClipboardMeta(clipboardMeta) : clipboardMeta;
+      const annotations = filterClipboardMeta(meta, {
+        includeFeatures: pasteFeatures,
+        includePrimers: pastePrimers,
+      });
+      if (annotations) result.annotations = annotations;
     }
     onConfirm(result);
   };
@@ -355,26 +364,38 @@ export default function SequenceEditDialog({
 
           {/* Clipboard annotation info */}
           {clipboardMeta && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               {metaMatch || metaRcMatch ? (
-                <>
-                  <Checkbox
-                    id="paste-annotations"
-                    checked={pasteAnnotations}
-                    onCheckedChange={(v) => setPasteAnnotations(!!v)}
-                  />
-                  <label htmlFor="paste-annotations" className="cursor-pointer select-none">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span>
                     <T>{'Paste annotations'}</T>
-                    {metaRcMatch ? <T>{' (reverse-complemented)'}</T> : ''}:{' '}
-                    {(clipboardMeta.features?.length ?? 0) > 0 &&
-                      t('{count} feature(s)', { count: clipboardMeta.features.length })}
-                    {(clipboardMeta.features?.length ?? 0) > 0 &&
-                      (clipboardMeta.primers?.length ?? 0) > 0 &&
-                      ', '}
-                    {(clipboardMeta.primers?.length ?? 0) > 0 &&
-                      t('{count} primer(s)', { count: clipboardMeta.primers.length })}
-                  </label>
-                </>
+                    {metaRcMatch ? <T>{' (reverse-complemented)'}</T> : ''}:
+                  </span>
+                  {(clipboardMeta.features?.length ?? 0) > 0 && (
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="paste-features"
+                        checked={pasteFeatures}
+                        onCheckedChange={(v) => setPasteFeatures(!!v)}
+                      />
+                      <label htmlFor="paste-features" className="cursor-pointer select-none">
+                        {t('{count} feature(s)', { count: clipboardMeta.features.length })}
+                      </label>
+                    </div>
+                  )}
+                  {(clipboardMeta.primers?.length ?? 0) > 0 && (
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="paste-primers"
+                        checked={pastePrimers}
+                        onCheckedChange={(v) => setPastePrimers(!!v)}
+                      />
+                      <label htmlFor="paste-primers" className="cursor-pointer select-none">
+                        {t('{count} primer(s)', { count: clipboardMeta.primers.length })}
+                      </label>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <span className="italic">
                   <T>{"Annotations won't be pasted (sequence modified)"}</T>
