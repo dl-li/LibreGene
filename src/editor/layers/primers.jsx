@@ -1,5 +1,6 @@
 import { cw, bgColor, monoFont, springAnim, getX } from '../../editorConstants';
 import { safePrimerColor } from '../seqUtils';
+import { resolveShiftClickPrimer } from '../primerSelection';
 
 export function renderPrimers({
   visiblePrimers,
@@ -45,6 +46,7 @@ export function renderPrimers({
   setPrimerAlignmentPrimer,
   enrichedPrimers,
   isDraggingRef,
+  topology,
 }) {
   if (!visiblePrimers.length) return null;
   return visiblePrimers.map((p) => {
@@ -406,6 +408,30 @@ export function renderPrimers({
                   setTranslationSel(null);
                   translationDragRef.current = null;
                   setIsTranslationDragging(false);
+                  clearCursorTimer();
+                  if (e.shiftKey) {
+                    if (primerDimTimerRef.current) {
+                      clearTimeout(primerDimTimerRef.current);
+                      primerDimTimerRef.current = null;
+                    }
+                    setPrimerDimActive(false);
+                    setIsPrimerDragging(false);
+                    isPrimerDraggingRef.current = false;
+                    primerDragRef.current = null;
+                    const next = resolveShiftClickPrimer({
+                      clickedPrimer: p,
+                      enrichedPrimers,
+                      selectionMode,
+                      selectedPrimerIds,
+                      selectedPrimerSiteKeys,
+                      topology,
+                    });
+                    setSelectionMode(next.selectionMode);
+                    setSelectedPrimerIds(next.selectedPrimerIds);
+                    setSelectedPrimerSiteKeys(next.selectedPrimerSiteKeys);
+                    setHoveredPrimer(p.id);
+                    return;
+                  }
                   // Start primer drag
                   setSelectionMode('primer');
                   setSelectedPrimerIds([p.id]);
@@ -424,7 +450,6 @@ export function renderPrimers({
                   // Delay dimming other primers by 500ms to prevent flash on click
                   if (primerDimTimerRef.current) clearTimeout(primerDimTimerRef.current);
                   primerDimTimerRef.current = setTimeout(() => setPrimerDimActive(true), 500);
-                  clearCursorTimer();
                 }}
                 onMouseEnter={() => {
                   if (isPrimerDraggingRef.current) {
