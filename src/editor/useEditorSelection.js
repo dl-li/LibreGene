@@ -13,13 +13,16 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
   const [selStart, setSelStartValue] = useState(null);
   const [selEnd, setSelEndValue] = useState(null);
   const [selectionSegments, setSelectionSegments] = useState(null);
+  const [selectionStrand, setSelectionStrand] = useState(null);
   const setSelStart = useCallback((value) => {
     setSelStartValue(value);
     setSelectionSegments(null);
+    setSelectionStrand(null);
   }, []);
   const setSelEnd = useCallback((value) => {
     setSelEndValue(value);
     setSelectionSegments(null);
+    setSelectionStrand(null);
   }, []);
   const [isDragging, setIsDragging] = useState(false);
   const [selectionTm, setSelectionTm] = useState(null);
@@ -86,10 +89,11 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
   }, []);
 
   const selectTextRange = useCallback(
-    (start, end, { resetCursor = false, segments = null } = {}) => {
+    (start, end, { resetCursor = false, segments = null, strand = null } = {}) => {
       setSelStartValue(start);
       setSelEndValue(end);
       setSelectionSegments(segments);
+      setSelectionStrand(strand);
       setCursorIndex(end + 1);
       setSelectionMode('text');
       clearPrimerAndTranslationSelection();
@@ -139,6 +143,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelStartValue(restoreState.selStart ?? null);
     setSelEndValue(restoreState.selEnd ?? null);
     setSelectionSegments(restoreState.selectionSegments ?? null);
+    setSelectionStrand(null);
     setSelectionMode(restoreState.selectionMode ?? 'text');
     setSelectedPrimerIds(restoreState.selectedPrimerIds ?? []);
     setSelectedPrimerSiteKeys(restoreState.selectedPrimerSiteKeys ?? []);
@@ -237,6 +242,8 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     selEnd,
     setSelEnd,
     selectionSegments,
+    selectionStrand,
+    setSelectionStrand,
     isDragging,
     setIsDragging,
     selectionTm,

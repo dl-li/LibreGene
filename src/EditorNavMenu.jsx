@@ -395,6 +395,17 @@ export default function EditorNavMenu({
 
   const navTotal = searchNav && searchNav.query === query ? searchNav.total : 0;
   const navIndex = searchNav && searchNav.query === query ? searchNav.index : -1;
+  const navStrand = searchNav && searchNav.query === query ? searchNav.strand : null;
+  const navStrandBadge =
+    navIndex >= 0
+      ? navStrand === '+'
+        ? ' (+)'
+        : navStrand === '-'
+          ? ' (−)'
+          : navStrand === 'both'
+            ? ' (±)'
+            : ''
+      : '';
   // 1-2 base nucleotide queries are rejected by findSeqMatches (min length 3);
   // surface a hint instead of silently showing "0/0".
   const shortNucQuery = /^[ACGTURYSWKMBDHVN]{1,2}$/.test(query?.trim().toUpperCase() || '');
@@ -1162,11 +1173,11 @@ export default function EditorNavMenu({
             tabIndex={searchOpen ? 0 : -1}
           />
           {query && (
-            <span className="mr-0.5 flex items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
+            <span className="mr-0.5 flex items-center gap-0.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
               {shortNucQuery ? (
                 <T>{'Enter at least 3 bases'}</T>
               ) : navTotal > 0 ? (
-                `${navIndex + 1}/${navTotal}`
+                `${navIndex + 1}/${navTotal}${navStrandBadge}`
               ) : (
                 '0/0'
               )}

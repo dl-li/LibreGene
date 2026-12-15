@@ -1,9 +1,14 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { cw, getX } from '../editorConstants';
+import { findSeqMatches } from '../searchUtils';
 import SearchHighlightLayer, {
+  DS_STRAND_BOX_HEIGHT,
   SEARCH_HIGHLIGHT_COLOR,
+  SEARCH_STRAND_BAR_COLOR,
+  SEARCH_STRAND_BAR_HEIGHT,
 } from '../editor/layers/SearchHighlightLayer';
+import { SelectionLayer, SeqSelLayer } from '../editor/layers/selectionLayers';
 
 const wrappedSp = (start, end) => {
   const segments = [];
@@ -37,7 +42,7 @@ function renderLayer(matches, overrides = {}) {
 }
 
 describe('SearchHighlightLayer', () => {
-  it('highlights every visible match across rows and both strands', () => {
+  it('highlights every visible untyped match across rows and both strands', () => {
     const html = renderLayer(
       [
         { start: 0, end: 2 },
@@ -54,6 +59,47 @@ describe('SearchHighlightLayer', () => {
     expect(html).not.toContain('y="121"');
   });
 
+  it('highlights only the matched strand in double-strand mode and avoids the ruler', () => {
+    const plusHtml = renderLayer([{ start: 0, end: 2, strand: '+' }], { dsBottomY: 28 });
+    expect(plusHtml).toContain(`y="26"`);
+    expect(plusHtml).toContain(`height="${DS_STRAND_BOX_HEIGHT}"`);
+    expect(plusHtml).not.toContain('y="55"');
+
+    const minusHtml = renderLayer([{ start: 0, end: 2, strand: '-' }], { dsBottomY: 28 });
+    expect(minusHtml).toContain(`y="55"`);
+    expect(minusHtml).toContain(`height="${DS_STRAND_BOX_HEIGHT}"`);
+    expect(minusHtml).not.toContain('y="26"');
+
+    const bothHtml = renderLayer([{ start: 0, end: 2, strand: 'both' }], { dsBottomY: 28 });
+    expect(bothHtml).toContain('y="26"');
+    expect(bothHtml).toContain('y="55"');
+    expect(bothHtml.match(new RegExp(`height="${DS_STRAND_BOX_HEIGHT}"`, 'g'))).toHaveLength(2);
+    expect(bothHtml).not.toContain('height="56.2"');
+  });
+
+  it('renders top/bottom strand indicator bars in single-strand mode', () => {
+    const barFill = `fill="${SEARCH_STRAND_BAR_COLOR}"`;
+
+    const plusHtml = renderLayer([{ start: 0, end: 2, strand: '+' }]);
+    expect(plusHtml).toContain(
+      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
+    );
+    expect(plusHtml).not.toContain('y="46.5"');
+
+    const minusHtml = renderLayer([{ start: 0, end: 2, strand: '-' }]);
+    expect(minusHtml).toContain(
+      `y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
+    );
+    expect(minusHtml).not.toContain(
+      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`,
+    );
+
+    const bothHtml = renderLayer([{ start: 0, end: 2, strand: 'both' }]);
+    expect(bothHtml.match(new RegExp(barFill.replace(/[()]/g, '\\$&'), 'g'))).toHaveLength(2);
+    expect(bothHtml).toContain(`y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`);
+    expect(bothHtml).toContain(`y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`);
+  });
+
   it('clips matches to the horizontal viewport in continuous mode', () => {
     const html = renderLayer([{ start: 0, end: 5 }], {
       numRows: 1,
@@ -68,5 +114,100 @@ describe('SearchHighlightLayer', () => {
 
   it('renders nothing without matches', () => {
     expect(renderLayer([])).toBe('<svg></svg>');
+  });
+});
+
+describe('strand-aware active search selection', () => {
+  const baseProps = {
+    hasSelection: true,
+    selectionMode: 'text',
+    isEnzymeSelection: false,
+    selStart: 0,
+    selEnd: 2,
+    selectionSegments: null,
+    cleanSeq: 'ATGCCC',
+    getSeqY: () => 40,
+    sp: () => [{ row: 0, colStart: 0, colEnd: 2 }],
+    rowStarts: [0],
+    colVis: (col) => col,
+    colRuns: (start, end) => [[start, end - start + 1]],
+    currentSelColor: '#3e2723',
+  };
+
+  it('restricts SelectionLayer and SeqSelLayer to the matched strand in double-strand mode', () => {
+    const plusBg = renderToString(
+      <svg>
+        <SelectionLayer {...baseProps} dsBottomY={28} selectionStrand="+" />
+      </svg>,
+    );
+    const plusText = renderToString(
+      <svg>
+        <SeqSelLayer {...baseProps} bottomY={28} selectionStrand="+" />
+      </svg>,
+    );
+    expect(plusBg).toContain('y="26"');
+    expect(plusBg).toContain(`height="${DS_STRAND_BOX_HEIGHT}"`);
+    expect(plusBg).not.toContain('y="55"');
+    expect(plusText).toContain('y="40"');
+    expect(plusText).not.toContain('y="68"');
+
+    const minusBg = renderToString(
+      <svg>
+        <SelectionLayer {...baseProps} dsBottomY={28} selectionStrand="-" />
+      </svg>,
+    );
+    const minusText = renderToString(
+      <svg>
+        <SeqSelLayer {...baseProps} bottomY={28} selectionStrand="-" />
+      </svg>,
+    );
+    expect(minusBg).toContain('y="55"');
+    expect(minusBg).not.toContain('y="26"');
+    expect(minusText).toContain('y="68"');
+    expect(minusText).not.toContain('y="40"');
+
+    const bothBg = renderToString(
+      <svg>
+        <SelectionLayer {...baseProps} dsBottomY={28} selectionStrand="both" />
+      </svg>,
+    );
+    const bothText = renderToString(
+      <svg>
+        <SeqSelLayer {...baseProps} bottomY={28} selectionStrand="both" />
+      </svg>,
+    );
+    expect(bothBg).toContain('y="26"');
+    expect(bothBg).toContain('y="55"');
+    expect(bothText).toContain('y="40"');
+    expect(bothText).toContain('y="68"');
+  });
+
+  it('adds a strand indicator bar to active single-strand search selections', () => {
+    const minusBg = renderToString(
+      <svg>
+        <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand="-" />
+      </svg>,
+    );
+    expect(minusBg).toContain(
+      `y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" fill="${SEARCH_HIGHLIGHT_COLOR}"`,
+    );
+  });
+});
+
+describe('findSeqMatches strand classification', () => {
+  it('marks palindromic matches as both without duplicating counts', () => {
+    const hits = findSeqMatches('AAAGAATTCTTT', 'GAATTC');
+    expect(hits).toEqual([{ type: 'seq', start: 3, end: 8, strand: 'both' }]);
+
+    const iupacHits = findSeqMatches('CCACGTTT', 'RYRY');
+    expect(iupacHits).toEqual([{ type: 'seq', start: 2, end: 5, strand: 'both' }]);
+  });
+
+  it('keeps distinct + and - strand tags for non-palindromic queries', () => {
+    const hits = findSeqMatches('ATGCCGCAT', 'ATGC');
+    expect(hits).toEqual([
+      { type: 'seq', start: 0, end: 3, strand: '+' },
+      { type: 'seq', start: 5, end: 8, strand: '-' },
+    ]);
   });
 });
