@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
-import { sliceRange } from '../editorConstants';
+import { featureSelRange } from '../editorConstants';
 import { reverseComplement } from './seqUtils';
-import { buildAmplimer, getSelectedPrimerPair } from './primerSelection';
+import { buildAmplimer, findSelectedPrimer, getSelectedPrimerPair } from './primerSelection';
 import {
   collectAnnotations,
   parseMetaFromPasteEvent,
@@ -9,6 +9,29 @@ import {
   writeAnnotatedClipboard,
   writePlainClipboard,
 } from '../clipboardAnnotations';
+
+function rangeSegments(start, end, totalLen) {
+  return start <= end
+    ? [{ start, end }]
+    : [
+        { start, end: totalLen - 1 },
+        { start: 0, end },
+      ];
+}
+
+function sliceSegments(seq, segments) {
+  return segments.map((segment) => seq.substring(segment.start, segment.end + 1)).join('');
+}
+
+function positionSegments(positions) {
+  const segments = [];
+  for (const position of positions) {
+    const last = segments[segments.length - 1];
+    if (last && position === last.end + 1) last.end = position;
+    else segments.push({ start: position, end: position });
+  }
+  return segments;
+}
 
 export default function useEditorClipboard({
   cleanSeq,
@@ -19,6 +42,7 @@ export default function useEditorClipboard({
   hasSelection,
   selStart,
   selEnd,
+  selectionSegments,
   hasTranslationSelection,
   selectionMode,
   translationBaseRange,
@@ -36,53 +60,87 @@ export default function useEditorClipboard({
   }, []);
 
   const copySelection = useCallback(
-    (mode = 'sense') => {
+    (mode = 'sense', target = null) => {
       if (mode === 'translation') {
-        if (!translationSel) return;
-        const cds = cdsFeatureDataRef.current[translationSel.featureId];
+        const feature = target?.feature;
+        const cds = feature
+          ? cdsFeatureDataRef.current[feature.id]
+          : translationSel
+            ? cdsFeatureDataRef.current[translationSel.featureId]
+            : null;
         if (!cds) return;
-        const s = Math.min(translationSel.startCodon, translationSel.endCodon);
-        const e = Math.max(translationSel.startCodon, translationSel.endCodon);
+        const startCodon = feature ? 0 : translationSel.startCodon;
+        const endCodon = feature ? cds.trans.length - 1 : translationSel.endCodon;
+        const start = Math.min(startCodon, endCodon);
+        const end = Math.max(startCodon, endCodon);
         const aa = cds.trans
-          .slice(s, e + 1)
+          .slice(start, end + 1)
           .map((t) => t.aa)
           .join('');
         writeClipboard(aa);
         return;
       }
 
-      if (translationSel && (mode === 'sense' || mode === 'antisense')) {
+      let start;
+      let end;
+      let segments;
+      if (target?.feature) {
+        [start, end] = featureSelRange(target.feature);
+        segments = target.feature.segments;
+      } else if (target?.primer) {
+        start = target.primer.matchStart;
+        end = target.primer.matchEnd;
+        segments = target.primer.matchSegs;
+      } else if (target && target.selStart !== null && target.selEnd !== null) {
+        start = target.selStart;
+        end = target.selEnd;
+        segments = target.selectionSegments;
+      } else if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
+        const primer = findSelectedPrimer(
+          enrichedPrimers,
+          selectedPrimerIds[0],
+          selectedPrimerSiteKeys[0],
+        );
+        if (!primer) return;
+        start = primer.matchStart;
+        end = primer.matchEnd;
+        segments = primer.matchSegs;
+      } else if (hasTranslationSelection && translationSel) {
         const cds = cdsFeatureDataRef.current[translationSel.featureId];
-        if (cds) {
-          const start = Math.min(translationSel.startCodon, translationSel.endCodon);
-          const end = Math.max(translationSel.startCodon, translationSel.endCodon);
+        if (!cds) return;
+        const first = Math.min(translationSel.startCodon, translationSel.endCodon);
+        const last = Math.max(translationSel.startCodon, translationSel.endCodon);
+        let positions;
+        if (cds.codingBases?.length) {
+          positions = cds.codingBases.slice(first * 3, last * 3 + 3);
+          const feature = features.find((item) => item.id === translationSel.featureId);
+          if (feature?.strand === '-') positions.reverse();
+        } else {
           const posSet = new Set();
-          for (let i = start; i <= end; i++) {
-            const t = cds.trans[i];
-            if (t) for (const b of t.bases) posSet.add(b);
+          for (let i = first; i <= last; i++) {
+            const codon = cds.trans[i];
+            if (codon) for (const base of codon.bases) posSet.add(base);
           }
-          const positions = [...posSet].sort((a, b) => a - b);
-          const dna = positions.map((p) => cleanSeq[p]).join('');
-          const text = mode === 'antisense' ? reverseComplement(dna) : dna;
-          if (mode === 'sense' && positions.length > 0) {
-            const meta = collectAnnotations(
-              { features, primers },
-              positions[0],
-              positions[positions.length - 1],
-            );
-            writeAnnotatedClipboard(text, meta);
-          } else {
-            writeClipboard(text);
-          }
-          return;
+          positions = [...posSet].sort((a, b) => a - b);
         }
+        if (!positions.length) return;
+        start = positions[0];
+        end = positions[positions.length - 1];
+        segments = positionSegments(positions);
+      } else {
+        if (!hasSelection) return;
+        start = selStart;
+        end = selEnd;
+        segments = selectionSegments;
       }
 
-      if (!hasSelection) return;
-      const sense = sliceRange(cleanSeq, selStart, selEnd);
+      if (start === undefined || start === null || end === undefined || end === null) return;
+      const ranges = segments?.length ? segments : rangeSegments(start, end, cleanSeq.length);
+      const sense = sliceSegments(cleanSeq, ranges);
+      if (!sense) return;
       const text = mode === 'antisense' ? reverseComplement(sense) : sense;
       if (mode === 'sense') {
-        const meta = collectAnnotations({ features, primers }, selStart, selEnd, cleanSeq.length);
+        const meta = collectAnnotations({ features, primers }, start, end, cleanSeq.length, ranges);
         writeAnnotatedClipboard(text, meta);
       } else {
         writeClipboard(text);
@@ -93,11 +151,17 @@ export default function useEditorClipboard({
       cleanSeq,
       selStart,
       selEnd,
+      selectionSegments,
+      hasTranslationSelection,
       translationSel,
       cdsFeatureDataRef,
       features,
       primers,
       writeClipboard,
+      selectionMode,
+      selectedPrimerIds,
+      selectedPrimerSiteKeys,
+      enrichedPrimers,
     ],
   );
 

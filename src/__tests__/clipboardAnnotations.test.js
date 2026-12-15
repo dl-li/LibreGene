@@ -89,6 +89,35 @@ describe('collectAnnotations', () => {
 
     expect(meta).toBeNull();
   });
+
+  it('maps annotations onto concatenated copied segments without gap offsets', () => {
+    const meta = collectAnnotations(
+      {
+        features: [
+          {
+            name: 'gene',
+            ftype: 'CDS',
+            strand: '+',
+            segments: [{ start: 0, end: 20 }],
+          },
+        ],
+        primers: [],
+      },
+      2,
+      12,
+      30,
+      [
+        { start: 2, end: 4 },
+        { start: 10, end: 12 },
+      ],
+    );
+
+    expect(meta.length).toBe(6);
+    expect(meta.features[0].segments).toEqual([
+      { start: 0, end: 2 },
+      { start: 3, end: 5 },
+    ]);
+  });
 });
 
 describe('filterClipboardMeta', () => {

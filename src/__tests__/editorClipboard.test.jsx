@@ -14,12 +14,13 @@ function renderClipboard(overrides = {}) {
   renderToString(
     <ClipboardHarness
       cleanSeq="AAACCCGGGTTT"
-      features={[]}
+      features={[{ id: 'cds', ftype: 'CDS', strand: '-' }]}
       primers={[]}
       translationSel={{ featureId: 'cds', startCodon: 0, endCodon: 1 }}
       cdsFeatureDataRef={{
         current: {
           cds: {
+            codingBases: [8, 7, 6, 5, 4, 3],
             trans: [
               { aa: 'M', bases: [8, 7, 6] },
               { aa: 'K', bases: [5, 4, 3] },
@@ -30,6 +31,7 @@ function renderClipboard(overrides = {}) {
       hasSelection={false}
       selStart={null}
       selEnd={null}
+      selectionSegments={null}
       hasTranslationSelection
       selectionMode="translation"
       translationBaseRange={() => [3, 8]}
@@ -71,5 +73,194 @@ describe('useEditorClipboard', () => {
     renderClipboard().copySelection('translation');
 
     expect(writeText).toHaveBeenCalledWith('MK');
+  });
+
+  it('copies a direct text selection in plus-strand order by default', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 0,
+      selEnd: 3,
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('AAAC');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('GTTT');
+  });
+
+  it('copies an origin-wrapping selection in displayed plus-strand order', () => {
+    renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 9,
+      selEnd: 1,
+      selWraps: true,
+      topology: 'circular',
+    }).copySelection();
+
+    expect(writeText).toHaveBeenCalledWith('TTTAA');
+  });
+
+  it('copies only the displayed segments of a segmented feature selection', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 1,
+      selEnd: 7,
+      selectionSegments: [
+        { start: 1, end: 2 },
+        { start: 6, end: 7 },
+      ],
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('AAGG');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('CCTT');
+  });
+
+  it('copies the selected amino acids underlying plus-strand bases across exons', () => {
+    renderClipboard({
+      cdsFeatureDataRef: {
+        current: {
+          cds: {
+            codingBases: [10, 9, 8, 3, 2, 1],
+            trans: [
+              { aa: 'M', bases: [10, 9, 8] },
+              { aa: 'K', bases: [3, 2, 1] },
+            ],
+          },
+        },
+      },
+    }).copySelection();
+
+    expect(writeText).toHaveBeenCalledWith('AACGTT');
+  });
+
+  it.each([
+    ['+', [8, 9, 10, 11, 0, 1]],
+    ['-', [1, 0, 11, 10, 9, 8]],
+  ])('preserves origin-wrapping plus-strand order for a %s CDS', (strand, codingBases) => {
+    const clipboard = renderClipboard({
+      features: [{ id: 'cds', ftype: 'CDS', strand }],
+      cdsFeatureDataRef: {
+        current: {
+          cds: {
+            codingBases,
+            trans: [
+              { aa: 'M', bases: codingBases.slice(0, 3) },
+              { aa: 'K', bases: codingBases.slice(3, 6) },
+            ],
+          },
+        },
+      },
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('GTTTAA');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('TTAAAC');
+  });
+
+  it.each([true, false])(
+    'copies the template plus strand for a selected primer (forward=%s)',
+    (isFwd) => {
+      const primer = {
+        id: 'p1',
+        renderKey: 'p1:0',
+        primerSeq: 'GGTT',
+        matchStart: 1,
+        matchEnd: 4,
+        matchSegs: [{ start: 1, end: 4 }],
+        isFwd,
+      };
+      const clipboard = renderClipboard({
+        translationSel: null,
+        hasTranslationSelection: false,
+        selectionMode: 'primer',
+        selectedPrimerIds: ['p1'],
+        selectedPrimerSiteKeys: ['p1:0'],
+        enrichedPrimers: [primer],
+      });
+
+      clipboard.copySelection();
+      expect(writeText).toHaveBeenLastCalledWith('AACC');
+
+      clipboard.copySelection('antisense');
+      expect(writeText).toHaveBeenLastCalledWith('GGTT');
+    },
+  );
+
+  it('uses the explicitly right-clicked primer instead of an older text selection', () => {
+    const primer = {
+      id: 'p2',
+      primerSeq: 'GGTT',
+      matchStart: 1,
+      matchEnd: 4,
+      isFwd: false,
+    };
+    renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 9,
+      selEnd: 11,
+    }).copySelection('sense', { primer });
+
+    expect(writeText).toHaveBeenCalledWith('AACC');
+  });
+
+  it('uses the explicitly right-clicked enzyme range instead of an older selection', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 0,
+      selEnd: 3,
+    });
+
+    clipboard.copySelection('sense', { selStart: 6, selEnd: 8 });
+    expect(writeText).toHaveBeenLastCalledWith('GGG');
+
+    clipboard.copySelection('antisense', { selStart: 6, selEnd: 8 });
+    expect(writeText).toHaveBeenLastCalledWith('CCC');
+  });
+
+  it('copies the explicitly right-clicked feature sequence and translation', () => {
+    const feature = {
+      id: 'cds',
+      start: 1,
+      end: 7,
+      segments: [
+        { start: 1, end: 2 },
+        { start: 6, end: 7 },
+      ],
+    };
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 0,
+      selEnd: 3,
+    });
+
+    clipboard.copySelection('sense', { feature });
+    expect(writeText).toHaveBeenLastCalledWith('AAGG');
+
+    clipboard.copySelection('translation', { feature });
+    expect(writeText).toHaveBeenLastCalledWith('MK');
   });
 });

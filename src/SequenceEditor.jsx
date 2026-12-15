@@ -14,7 +14,7 @@ import {
 import { alignmentGapSegments, insertionBases } from './editor/alignmentLayout';
 import { continuousTopPadding } from './editor/continuousLayout';
 import { featureLabelLayout } from './editor/featureLabelLayout';
-import { matchedSeqOf, reverseComplement } from './editor/seqUtils';
+import { matchedSeqOf } from './editor/seqUtils';
 import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/textColors';
 import { buildCDSData, isTranslatable } from './editor/translation';
 import useStreamLayout from './editor/useStreamLayout';
@@ -68,11 +68,6 @@ import { useNavStateNotice } from './components/NavStateNotice';
 import useEditorClipboard from './editor/useEditorClipboard';
 import { isEditTriggerKey } from './editor/editKeys';
 import { showContextMenu } from './contextMenu';
-import {
-  collectAnnotations,
-  writeAnnotatedClipboard,
-  writePlainClipboard,
-} from './clipboardAnnotations';
 import {
   Check,
   Copy,
@@ -1225,6 +1220,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     hasSelection,
     selStart,
     selEnd,
+    selectionSegments,
     hasTranslationSelection,
     selectionMode,
     translationBaseRange,
@@ -1276,9 +1272,6 @@ const SequenceEditor = React.memo(function SequenceEditor({
       e.preventDefault();
       e.stopPropagation();
       selectFeature(f);
-      const [fStart, fEnd] = featureSelRange(f);
-      // Feature sequence in join order (origin-wrapping features concatenate
-      // the end segment after the start segment).
       const sense = (f.segments?.length ? f.segments : [{ start: f.start, end: f.end }])
         .map((s) => cleanSeq.substring(s.start, s.end + 1))
         .join('');
@@ -1289,16 +1282,13 @@ const SequenceEditor = React.memo(function SequenceEditor({
           icon: CopyPlus,
           label: 'Copy (+) Strand',
           bold: !isRev,
-          onSelect: () => {
-            const meta = collectAnnotations({ features, primers }, fStart, fEnd, cleanSeq.length);
-            writeAnnotatedClipboard(sense, meta);
-          },
+          onSelect: () => copySelection('sense', { feature: f }),
         },
         {
           icon: CopyMinus,
           label: 'Copy (−) Strand',
           bold: isRev,
-          onSelect: () => writeClipboard(reverseComplement(sense)),
+          onSelect: () => copySelection('antisense', { feature: f }),
         },
       ];
       const cds = cdsFeatureDataRef.current[f.id];
@@ -1306,7 +1296,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         items.push({
           icon: CopyX,
           label: 'Copy Translation',
-          onSelect: () => writeClipboard(cds.trans.map((t) => t.aa).join('')),
+          onSelect: () => copySelection('translation', { feature: f }),
         });
       }
       if (blastEnabled) {
@@ -1335,8 +1325,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       cleanSeq,
       selectFeature,
       writeClipboard,
-      features,
-      primers,
+      copySelection,
       blastEnabled,
       blastBusy,
       submitBlast,
@@ -1386,8 +1375,18 @@ const SequenceEditor = React.memo(function SequenceEditor({
         label: 'Copy Primer Sequence',
         onSelect: () => writeClipboard(p.primerSeq || matchedSeqOf(p, cleanSeq)),
       },
+      {
+        icon: CopyPlus,
+        label: 'Copy (+) Strand',
+        onSelect: () => copySelection('sense', { primer: p }),
+      },
+      {
+        icon: CopyMinus,
+        label: 'Copy (−) Strand',
+        onSelect: () => copySelection('antisense', { primer: p }),
+      },
     ],
-    [cleanSeq, writeClipboard],
+    [cleanSeq, writeClipboard, copySelection],
   );
 
   const openPrimerMenu = useCallback(
@@ -1471,6 +1470,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setIsEnzymeSelection(true);
       setSelectedEnzymeIds([entryId ?? enzyme.id]);
       clearCursorTimer();
+      return { selStart: start, selEnd: end };
     },
     [
       cleanSeq,
@@ -1514,15 +1514,19 @@ const SequenceEditor = React.memo(function SequenceEditor({
       // Right-clicking a label that is already part of the enzyme selection
       // keeps the selection (e.g. both sites of a two-enzyme fragment pick).
       const keepSelection = selectedEnzymeIds.includes(l.id);
-      if (enzyme && !keepSelection) selectEnzymeSite(enzyme, l.id);
+      const target = enzyme && !keepSelection ? selectEnzymeSite(enzyme, l.id) : null;
       const items = [
-        { icon: CopyPlus, label: 'Copy (+) Strand', onSelect: () => copySelection('sense') },
+        {
+          icon: CopyPlus,
+          label: 'Copy (+) Strand',
+          onSelect: () => copySelection('sense', target),
+        },
       ];
       if (isDna) {
         items.push({
           icon: CopyMinus,
           label: 'Copy (−) Strand',
-          onSelect: () => copySelection('antisense'),
+          onSelect: () => copySelection('antisense', target),
         });
       }
       const db = await loadEnzymeDb();
@@ -1942,31 +1946,17 @@ const SequenceEditor = React.memo(function SequenceEditor({
       }
 
       // --- Ctrl/Cmd+C: Copy ---
-      if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+      if ((e.ctrlKey || e.metaKey) && commandKey === 'c') {
         if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
           e.preventDefault();
           copyAmplimer();
           return;
         }
-        if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
-          e.preventDefault();
-          const p = findSelectedPrimer(
-            enrichedPrimers,
-            selectedPrimerIds[0],
-            selectedPrimerSiteKeys[0],
-          );
-          if (p) {
-            const seq = p.primerSeq || matchedSeqOf(p, cleanSeq);
-            writePlainClipboard(seq).catch(() => {});
-          }
-          return;
-        }
-        if (selectionMode === 'translation' && translationSel) {
-          e.preventDefault();
-          copySelection();
-          return;
-        }
-        if (hasSelection) {
+        if (
+          hasSelection ||
+          hasTranslationSelection ||
+          (selectionMode === 'primer' && selectedPrimerIds.length === 1)
+        ) {
           e.preventDefault();
           copySelection('sense');
         }
@@ -2884,7 +2874,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
           canRedo={canRedo}
           onUndo={onUndo}
           onRedo={onRedo}
-          hasSelection={hasSelection}
+          hasSelection={
+            hasSelection || (selectionMode === 'primer' && selectedPrimerIds.length === 1)
+          }
           hasTextSelection={(hasSelection && selectionMode === 'text') || hasTranslationSelection}
           hasTranslationSelection={hasTranslationSelection}
           canPaste={hasSelection || cursorIndex !== null || hasTranslationSelection}

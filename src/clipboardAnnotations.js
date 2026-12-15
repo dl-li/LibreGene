@@ -1,19 +1,33 @@
 const STORAGE_KEY = 'clipboardAnnotations';
 
-export function collectAnnotations({ features, primers }, start, end, totalLen = 0) {
+export function collectAnnotations(
+  { features, primers },
+  start,
+  end,
+  totalLen = 0,
+  segments = null,
+) {
   const collectedFeatures = [];
   const collectedPrimers = [];
 
-  // start > end wraps the origin of a circular sequence: two pieces, with
-  // output offsets into the concatenated copied text.
-  const pieces =
-    start <= end
+  let offset = 0;
+  const pieces = segments?.length
+    ? segments.map((segment) => {
+        const piece = [segment.start, segment.end, offset];
+        offset += segment.end - segment.start + 1;
+        return piece;
+      })
+    : start <= end
       ? [[start, end, 0]]
       : [
           [start, totalLen - 1, 0],
           [0, end, totalLen - start],
         ];
-  const outLen = start <= end ? end - start + 1 : totalLen - start + end + 1;
+  const outLen = segments?.length
+    ? offset
+    : start <= end
+      ? end - start + 1
+      : totalLen - start + end + 1;
 
   if (features) {
     for (const f of features) {
