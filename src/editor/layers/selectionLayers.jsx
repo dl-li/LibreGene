@@ -190,6 +190,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
   getSeqY,
   colRuns,
   colVis,
+  dsBottomY = 0,
 }) {
   if (
     selectionMode !== 'translation' ||
@@ -216,6 +217,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
     (byRow[row] || (byRow[row] = [])).push(col);
   }
 
+  const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
   const rects = [];
   const texts = [];
   for (const [rowStr, cols] of Object.entries(byRow)) {
@@ -232,17 +234,17 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
             x={getX(visStart)}
             y={sy - 19}
             width={len * cw}
-            height={28}
+            height={height}
             fill={currentSelColor}
             rx="1"
           />,
         );
       }
       const chars = cleanSeq.substring(rowStart + cs, rowStart + ce + 1).split('');
-      texts.push(
+      const renderText = (y, comp) => (
         <text
-          key={`trseltxt-${row}-${cs}`}
-          y={sy}
+          key={`trseltxt-${row}-${cs}-${comp ? 'bottom' : 'top'}`}
+          y={y}
           fontFamily={monoFont}
           fontSize="14px"
           fontWeight="bold"
@@ -255,11 +257,13 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
               textAnchor="middle"
               fill={bgColor}
             >
-              {c}
+              {comp ? complement(c) : c}
             </tspan>
           ))}
-        </text>,
+        </text>
       );
+      texts.push(renderText(sy, false));
+      if (dsBottomY > 0) texts.push(renderText(sy + dsBottomY, true));
     };
 
     let segStart = cols[0];

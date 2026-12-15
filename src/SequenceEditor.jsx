@@ -3207,6 +3207,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 getSeqY={getSeqY}
                 colRuns={colRuns}
                 colVis={colVis}
+                dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
               />
             )}
             {isDna && (

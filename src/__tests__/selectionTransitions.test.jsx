@@ -2,7 +2,11 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderFeatures, renderFeatureLabels } from '../editor/layers/features';
 import { renderEnzymeLabels } from '../editor/layers/enzymes';
-import { SelectionLayer, SeqSelLayer } from '../editor/layers/selectionLayers';
+import {
+  SelectionLayer,
+  SeqSelLayer,
+  TranslationSelectionLayer,
+} from '../editor/layers/selectionLayers';
 import { wholeFeatureSelectionId } from '../editor/useEditorSelection';
 import { cw, getX } from '../editorConstants';
 
@@ -264,5 +268,37 @@ describe('segmented feature selection rendering', () => {
     expect(background.match(/<rect/g)).toHaveLength(1);
     expect(background).toContain(`width="${9 * cw}"`);
     expect(text.match(/<tspan/g)).toHaveLength(9);
+  });
+});
+
+describe('translation selection rendering', () => {
+  const layerProps = {
+    selectionMode: 'translation',
+    translationSel: { featureId: 'cds', startCodon: 0, endCodon: 0 },
+    cdsFeatureData: { cds: { trans: [{ bases: [0, 1, 2] }] } },
+    cleanSeq: 'ATG',
+    currentSelColor: '#123456',
+    rowOf: () => 0,
+    rowStarts: [0],
+    getSeqY: () => 40,
+    colRuns: (start, end) => [[start, end - start + 1]],
+    colVis: (col) => col,
+  };
+
+  it('keeps single-strand rendering by default', () => {
+    const html = renderToString(<TranslationSelectionLayer {...layerProps} />);
+    expect(html).toContain('height="28"');
+    expect(html.match(/<text/g)).toHaveLength(1);
+    expect(html.match(/<tspan/g)).toHaveLength(3);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
+  });
+
+  it('highlights both strands and renders complementary bases in double-strand mode', () => {
+    const html = renderToString(<TranslationSelectionLayer {...layerProps} dsBottomY={36} />);
+    expect(html).toContain('height="64.2"');
+    expect(html).toContain('y="76"');
+    expect(html.match(/<text/g)).toHaveLength(2);
+    expect(html.match(/<tspan/g)).toHaveLength(6);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('ATGTAC');
   });
 });
