@@ -2,6 +2,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import SequenceShortcutInput, {
   isShortcutBadgeHighlighted,
+  shortenSequenceForDisplay,
 } from '../components/SequenceShortcutInput';
 import { parseSequenceShortcuts } from '../sequenceShortcuts';
 
@@ -85,6 +86,40 @@ describe('SequenceShortcutInput', () => {
       <SequenceShortcutInput value={value} onChange={() => {}} shortcuts={shortcuts} />,
     );
     expect(html).not.toContain('decoration-foreground');
+  });
+
+  it('condenses long replacements without changing the full replacement label', () => {
+    expect(shortenSequenceForDisplay('AAAACCCCGGGG')).toBe('AAAACCCCGGGG');
+    expect(shortenSequenceForDisplay('AAAACCCCGGGGTTTT')).toBe('AAAACC…GGTTTT');
+
+    const value = '[GSGESGGSGESGGSG]';
+    const shortcuts = {
+      ...parseSequenceShortcuts(value, [], () => 0),
+      enabled: true,
+    };
+    const option = shortcuts.tokens[0].options[0];
+    const replacement = shortenSequenceForDisplay(option.replacement);
+    const html = renderToString(
+      <SequenceShortcutInput
+        value={value}
+        onChange={() => {}}
+        shortcuts={shortcuts}
+        showHint={false}
+      />,
+    );
+    const badgeText = html
+      .match(/<span class="min-w-0 truncate">(.*?)<\/span>/)?.[1]
+      .replaceAll('<!-- -->', '');
+    const buttonClass = html.match(/<button[^>]*class="([^"]+)"/)?.[1];
+
+    expect(option.replacement).toHaveLength(45);
+    expect(replacement).toBe(`${option.replacement.slice(0, 6)}…${option.replacement.slice(-6)}`);
+    expect(badgeText).toBe(`GSGESGGSGESGGSG → ${replacement}`);
+    expect(badgeText).not.toContain(option.replacement);
+    expect(html).toContain(`aria-label="GSGESGGSGESGGSG → ${option.replacement}"`);
+    expect(buttonClass).toContain('min-w-0');
+    expect(buttonClass).toContain('max-w-full');
+    expect(buttonClass).toContain('overflow-hidden');
   });
 
   it('highlights every badge of a shortcut unless a single badge is hovered', () => {

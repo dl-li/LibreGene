@@ -72,6 +72,11 @@ export function isShortcutBadgeHighlighted(active, tokenId, kind) {
   return active.kind === null || active.kind === kind;
 }
 
+export function shortenSequenceForDisplay(sequence, edgeLength = 6) {
+  if (sequence.length <= edgeLength * 2) return sequence;
+  return `${sequence.slice(0, edgeLength)}…${sequence.slice(-edgeLength)}`;
+}
+
 function HighlightedText({ value, tokens, groups, active, setActive, className, scrollRef }) {
   const segments = [];
   let cursor = 0;
@@ -265,7 +270,7 @@ export default function SequenceShortcutInput({
   };
 
   return (
-    <div className={cn('min-w-0', className)}>
+    <div className={cn('min-w-0 max-w-full', className)}>
       <div className="relative">
         <InputTag
           ref={actualRef}
@@ -292,15 +297,16 @@ export default function SequenceShortcutInput({
       </div>
 
       {shortcuts.tokens.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-1.5 flex min-w-0 max-w-full flex-wrap gap-1.5 overflow-hidden">
           {shortcuts.tokens.flatMap((token) =>
             token.options.map((option) => {
               const label = `${option.display ?? token.text} → ${option.replacement}`;
+              const replacement = shortenSequenceForDisplay(option.replacement);
               return (
                 <button
                   key={`${token.id}:${option.kind}`}
                   type="button"
-                  title={optionKind(option.kind)}
+                  title={`${optionKind(option.kind)}: ${label}`}
                   aria-label={label}
                   onMouseEnter={() => setActive({ tokenId: token.id, kind: option.kind })}
                   onMouseLeave={() => setActive(null)}
@@ -309,13 +315,15 @@ export default function SequenceShortcutInput({
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => replaceToken(token, option.replacement)}
                   className={cn(
-                    'inline-flex max-w-full items-center rounded-md border px-2 py-0.5 font-mono text-[11px] leading-4 transition-colors',
+                    'inline-flex min-w-0 max-w-full items-center overflow-hidden rounded-md border px-2 py-0.5 font-mono text-[11px] leading-4 transition-colors',
                     isShortcutBadgeHighlighted(active, token.id, option.kind)
                       ? 'border-[var(--editor-selection)] bg-[var(--editor-selection)] text-[var(--editor-background)]'
                       : 'border-amber-200 bg-amber-50 text-amber-950 hover:border-amber-300 dark:border-amber-900/70 dark:bg-amber-950/45 dark:text-amber-200 dark:hover:border-amber-800',
                   )}
                 >
-                  <span className="truncate">{label}</span>
+                  <span className="min-w-0 truncate">
+                    {option.display ?? token.text} → {replacement}
+                  </span>
                 </button>
               );
             }),
