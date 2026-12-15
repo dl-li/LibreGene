@@ -1,7 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { renderFeatureLabels } from '../editor/layers/features';
-import { featureLabelW, LABEL_LOOP_GAP } from '../editorConstants';
+import { featureLabelW, getX, LABEL_LOOP_GAP } from '../editorConstants';
 
 const longName = "PIF1 5'-to-3' DNA helicase, transcript variant X2";
 
@@ -66,6 +66,40 @@ describe('feature label viewport bounds', () => {
     expect(arrows).toHaveLength(2);
     expect(arrows.every((arrow) => !arrow.includes('featureLabelScroll'))).toBe(true);
     expect(arrows.every((arrow) => !arrow.includes('feature-label-marquee'))).toBe(true);
+  });
+
+  it('keeps collapsed label hit areas within their own text and arrows', () => {
+    const names = ['DSCP', 'SV40 NLS', 'dParTasR'];
+    const features = names.map((name, index) => ({
+      id: name,
+      name,
+      ftype: 'misc_feature',
+      start: 10 + index * 20,
+      end: 15 + index * 20,
+      strand: '+',
+      color: '#60A5FA',
+      segments: [{ start: 10 + index * 20, end: 15 + index * 20 }],
+    }));
+    const html = renderToString(
+      <>
+        {renderFeatureLabels({
+          ...geometry,
+          visibleFeatures: features,
+          hoveredFeature: null,
+          labelBounds: { left: 0, right: 1000, rightFeat: 1000 },
+        })}
+      </>,
+    );
+    const hitAreas = [
+      ...html.matchAll(/<rect x="([\d.-]+)"[^>]*width="([\d.-]+)"[^>]*fill="transparent"/g),
+    ];
+
+    expect(hitAreas).toHaveLength(names.length);
+    hitAreas.forEach((match, index) => {
+      const width = featureLabelW(names[index]) + featureLabelW('>') + 12;
+      expect(Number(match[2])).toBe(width);
+      expect(Number(match[1])).toBe(getX(features[index].start) - 8 - width);
+    });
   });
 
   it('starts scrolling from the collapsed label position', () => {

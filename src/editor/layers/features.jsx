@@ -568,6 +568,8 @@ export function renderFeatureLabels({
         </text>
       </>
     );
+    const hitWidth = scrollW > 0 ? clipWidth : Math.min(labelWidth, clipWidth);
+    const hitStart = lAnchor === 'end' && scrollW === 0 ? clipEnd - hitWidth : clipStart;
     const content = (
       <>
         <g clipPath={nameClipId ? `url(#${nameClipId})` : undefined}>
@@ -591,13 +593,7 @@ export function renderFeatureLabels({
           )}
         </defs>
         <g clipPath={`url(#${clipId})`}>
-          <rect
-            x={clipStart}
-            y={textProps.y - 14}
-            width={clipWidth}
-            height={20}
-            fill="transparent"
-          />
+          <rect x={hitStart} y={textProps.y - 14} width={hitWidth} height={20} fill="transparent" />
           {content}
         </g>
       </>
