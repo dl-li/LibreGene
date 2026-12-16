@@ -1415,7 +1415,6 @@ const SequenceEditor = React.memo(function SequenceEditor({
             onPrimerChange?.({ ...p, hidden: true });
           },
         },
-        { type: 'separator' },
         {
           icon: Trash2,
           label: 'Delete Primer…',
