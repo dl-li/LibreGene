@@ -1076,6 +1076,7 @@ export default function EditorNavMenu({
                   <DropdownMenuCheckboxItem
                     key={a.id}
                     checked={!hiddenAlignIds.includes(a.id)}
+                    onSelect={keepMenuOpen}
                     onCheckedChange={(value) => {
                       onToggleAlignmentVisible?.(a.id);
                       showNotice('Show {name}', value === true, { name: a.name });
