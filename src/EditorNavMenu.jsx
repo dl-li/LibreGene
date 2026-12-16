@@ -71,6 +71,10 @@ const SEARCH_SCOPES = ['all', 'seq', 'feature', 'primer', 'enzyme'];
 const NAV_BUTTON_CLASS =
   'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-foreground/80 outline-none transition-all duration-150 hover:bg-accent hover:text-foreground active:scale-95 data-[state=open]:bg-accent data-[state=open]:text-foreground';
 
+export function keepMenuOpen(event) {
+  event.preventDefault();
+}
+
 // Left click runs onLeftClick (when given) and right click opens the menu;
 // without onLeftClick both left and right click open the menu. Radix opens
 // the menu on left pointerdown by default — preventDefault() there opts out.
@@ -617,10 +621,10 @@ export default function EditorNavMenu({
               showNotice('View', viewModeLabel(v));
             }}
           >
-            <DropdownMenuRadioItem value="wrap">
+            <DropdownMenuRadioItem value="wrap" onSelect={keepMenuOpen}>
               <T>{'Wrap (Vertical)'}</T>
             </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="continuous">
+            <DropdownMenuRadioItem value="continuous" onSelect={keepMenuOpen}>
               <T>{'Continuous (Horizontal)'}</T>
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
@@ -629,6 +633,7 @@ export default function EditorNavMenu({
           {onToggleOrfs && (
             <DropdownMenuCheckboxItem
               checked={showOrfs}
+              onSelect={keepMenuOpen}
               onCheckedChange={viewCheckedChange('orfs', 'Show ORFs', onToggleOrfs)}
             >
               <T>{'Show ORFs'}</T>
@@ -648,7 +653,12 @@ export default function EditorNavMenu({
             // reveals the non-interactive legend rows.
             if (!legend?.length) {
               return (
-                <DropdownMenuCheckboxItem key={p.id} checked={checked} onCheckedChange={toggle}>
+                <DropdownMenuCheckboxItem
+                  key={p.id}
+                  checked={checked}
+                  onSelect={keepMenuOpen}
+                  onCheckedChange={toggle}
+                >
                   <T>{p.featuresMenuItem.label}</T>
                 </DropdownMenuCheckboxItem>
               );
@@ -683,6 +693,7 @@ export default function EditorNavMenu({
           {isDna && onToggleDoubleStrand && (
             <DropdownMenuCheckboxItem
               checked={showDoubleStrand}
+              onSelect={keepMenuOpen}
               onCheckedChange={viewCheckedChange(
                 'dsRuler',
                 'Show Both Strands',
@@ -695,6 +706,7 @@ export default function EditorNavMenu({
           {onToggleTextColor && (
             <DropdownMenuCheckboxItem
               checked={showTextColor}
+              onSelect={keepMenuOpen}
               onCheckedChange={viewCheckedChange('textColor', 'Show Text Color', onToggleTextColor)}
             >
               <T>{'Show Text Color'}</T>
@@ -706,6 +718,7 @@ export default function EditorNavMenu({
               {onToggleAlwaysExpandFeatures && (
                 <DropdownMenuCheckboxItem
                   checked={alwaysExpandFeatures}
+                  onSelect={keepMenuOpen}
                   onCheckedChange={viewCheckedChange(
                     'expandFeatures',
                     'Expand All Features',
@@ -718,6 +731,7 @@ export default function EditorNavMenu({
               {isDna && onToggleAlwaysExpandPrimers && (
                 <DropdownMenuCheckboxItem
                   checked={alwaysExpandPrimers}
+                  onSelect={keepMenuOpen}
                   onCheckedChange={viewCheckedChange(
                     'expandPrimers',
                     'Expand All Primers',
@@ -731,6 +745,7 @@ export default function EditorNavMenu({
                 <DropdownMenuCheckboxItem
                   checked={viewMode === 'continuous' ? true : featureLabelsBelow}
                   disabled={viewMode === 'continuous'}
+                  onSelect={keepMenuOpen}
                   onCheckedChange={viewCheckedChange(
                     'featureLabelsBelow',
                     'Feature Labels Below',
@@ -743,6 +758,7 @@ export default function EditorNavMenu({
               {onToggleThickFeatureLines && (
                 <DropdownMenuCheckboxItem
                   checked={thickFeatureLines}
+                  onSelect={keepMenuOpen}
                   onCheckedChange={viewCheckedChange(
                     'thickFeatureLines',
                     'Thick Feature Lines',
