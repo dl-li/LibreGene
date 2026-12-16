@@ -59,7 +59,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 
 - 状态集中在 `App.jsx`，`SequenceEditor.jsx` 只管理 UI 状态；JSON 字段 camelCase。
 - **分子类型模式**：`moleculeType`（`"dna"|"rna"|"protein"`，缺省 dna）决定编辑器形态；rna/protein 单链、隐藏 DNA 专属插件（`dnaOnly`/`rnaOnly`）；`.rna/.prot/.dna` 只读、必须 Save As。
-- **插件机制**：编译期静态注册表（`src/plugins/index.js`），无运行时动态加载；新插件放 `src/plugins/<id>/`（外部作者以 PR 形式提交，开发规范见 `src/plugins/README.md`），原有内置插件在 `src/plugins/builtin/`，`src/plugins/example-plugin-*` 是两个自包含的可分发示例。新插件须进注册表并可在设置页禁用（localStorage `disabledPlugins`，禁用时 sidebar/dialog/nav 入口全消失）。注册表钩子：`dialog`/`dialogLoader`（谓词 `dialogVisible`，重型对话框优先 `dialogLoader`，首次打开加载并保持挂载）、`track`（`useLane(ctx)` + `render(ctx, lane)`，模板锚定的绘制必须经 ctx 的 `colVis`/`colRuns` 换算，不可假设列与 x 线性对应）、`featuresMenuItem`、`settingsField`。禁用/分子类型/dialogVisible 门控统一走 `pluginAvailable()`（`src/plugins/index.js`），sidebar/dialog/View 菜单/track/nav 菜单入口全部经它过滤；`featuresMenuItem`/`settingsField` 的状态由 `useSettings.js` 按注册表自动生成并持久化。带 `distributable: true` 的插件（目前为 `example-plugin-dotplot`、`example-plugin-gel`）须目录自包含（不 import 注册表外的项目模块，UI 原语走本地 `ui.jsx`，宿主契约见目录内 `manifest.json`/`README.md`），Plugins 窗口中其余插件作为内置插件默认折叠。
+- **插件机制**：编译期静态注册表（`src/plugins/index.js`），无运行时动态加载；新插件放 `src/plugins/<id>/`（外部作者以 PR 形式提交，开发规范见 `src/plugins/README.md`），原有内置插件在 `src/plugins/builtin/`，`src/plugins/example-plugin-*` 是三个自包含的可分发示例。新插件须进注册表并可在设置页禁用（localStorage `disabledPlugins`，禁用时 sidebar/dialog/nav/window 入口全消失）。注册表钩子：`dialog`/`dialogLoader`（谓词 `dialogVisible`，重型对话框优先 `dialogLoader`，首次打开加载并保持挂载）、`window`（独立 Tauri 窗口，sidebar 项用 `windowKey` 打开，路由参数 `pluginWindow`，组件为 `window.component`）、`track`（`useLane(ctx)` + `render(ctx, lane)`，模板锚定的绘制必须经 ctx 的 `colVis`/`colRuns` 换算，不可假设列与 x 线性对应）、`featuresMenuItem`、`settingsField`。禁用/分子类型/dialogVisible 门控统一走 `pluginAvailable()`（`src/plugins/index.js`），sidebar/dialog/View 菜单/track/nav 菜单入口全部经它过滤；`featuresMenuItem`/`settingsField` 的状态由 `useSettings.js` 按注册表自动生成并持久化。带 `distributable: true` 的插件（目前为 `example-plugin-dotplot`、`example-plugin-gel`、`example-plugin-codon-table`）须目录自包含（不 import 注册表外的项目模块，UI 原语走本地 `ui.jsx`，宿主契约见目录内 `manifest.json`/`README.md`），Plugins 窗口中其余插件作为内置插件默认折叠。
 - **序列编辑的乐观更新**：`features`（`adjustAnnotations`）、对比对（`src/alignmentEdit.js`）、酶切位点与引物结合位点（`src/derivedEdit.js`）在确认编辑的同一帧本地平移，落在编辑区间内的条目直接丢弃；`update_sequence` 响应**不含酶列表**（只带 `enzymesStale`），前端随后经 `get_enzymes` 拉取权威列表覆盖——酶载荷占整份工程的 ~99%，不能再阻塞画面更新。
 - **行布局用可视单元流**（`buildStreamLayout`，`src/editor/alignmentLayout.js`）：模板列与比对插入槽位列合成一条流，每行 `baseCpl` 个单元；坐标一律经 `rowOf`/`colOfAbs`/`colVis`/`colFromVis`/`colRuns`/`sp` 换算，**不要再假设「每行固定 `gridCpl` 个模板列」**。
 - **视图模式** `viewMode`（`'wrap'|'continuous'`，localStorage `viewMode`，View 菜单切换）：continuous = `visCpl = seqLen+insTotal+1` 的单行退化流布局 + 编辑器容器 div 横向滚动（`editorScrollRef`），顶部悬浮 ContinuousOverview（`src/components/ContinuousOverview.jsx`：无标签 LinearMap 拉伸至两端 + 黑色矩形视口指示，点击/拖拽导航；wrap 模式用右侧竖向 FeatureScrollbar），横向虚拟化走 `visibleCols`（流单元窗口）；特征标签强制 below 并按 `labelViewport` 钳位到视口边缘，比对 read 名称标签画在 read 起点。
@@ -72,7 +72,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 
 ### 主窗口与多项目
 
-- 项目编辑只有主窗口 label `"main"`，不提供“在另一个窗口中打开项目”；多个项目以侧边栏标签共存。图谱使用辅助窗口 label `"map"`，通过 `active-project-changed` 和 `project-update` 同步当前项目，选区与特征打开操作经独立事件回传主窗口；主窗口关闭时同时关闭图谱窗口。`active_id()` 只用于显示当前项目，**项目读写命令必须显式传 `projectId`，不得用 active 猜测调用目标**。
+- 项目编辑只有主窗口 label `"main"`，不提供“在另一个窗口中打开项目”；多个项目以侧边栏标签共存。图谱使用辅助窗口 label `"map"`，通过 `active-project-changed` 和 `project-update` 同步当前项目，选区与特征打开操作经独立事件回传主窗口；主窗口关闭时同时关闭图谱窗口与 `plugin-*` 插件窗口。`active_id()` 只用于显示当前项目，**项目读写命令必须显式传 `projectId`，不得用 active 猜测调用目标**。
 - 文件型项目 ID 使用 `normalize_project_path` 规范化后的路径，避免相对路径/符号链接等别名重复打开同一文件。`ProjectManager` 为每个项目维护全局 `revision` 和模板 `template_revision`：所有 mutation 递增前者，序列/拓扑变化另递增后者；异步回写必须检查对应 revision。
 - 同项目/同路径保存经 `do_save_file` 串行，保存只在 live revision 仍等于快照 revision 时清除 dirty；Tauri Save As 在同一后端流程中 rekey，MCP 导出到其他路径不清源项目 dirty。GBK/GPT 经同目录临时文件原子替换落盘。
 - MCP `open_project` 不开窗口：加载文件或复用已打开项目，并通过 `AppState.agent_tabs` 记录项目编辑锁（列表条目带 `agentLocked: bool|null`）；该注册表不代表独立的标签类型。
@@ -127,6 +127,7 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 - 自动标注弹窗、新建序列弹窗、复制粘贴标注迁移、rnaFold 插件（WASM）、系统文件关联/拖放打开：纯前端/OS 集成
 - Dotplot 插件（`src/plugins/example-plugin-dotplot/`）：纯前端渲染
 - Digest and Run Gel 插件（`src/plugins/example-plugin-gel/`）：纯前端模拟渲染，酶切位点已由 `find_restriction_sites` 覆盖
+- Codon Table 插件（`src/plugins/example-plugin-codon-table/`）：纯前端静态参考表与独立窗口，无项目数据操作
 - 酶切概况对话框（`src/dialogs/DigestionOverviewDialog.jsx`）：只读汇总与编辑器定位 UI，酶切位点已由 `find_restriction_sites` 覆盖
 - BLAST 插件（右键选区 → `blast_submit`）：交互式外网操作，Agent 场景意义不大
 - 拓扑切换（`set_topology`，仅 DNA）：未暴露 MCP 工具

@@ -671,6 +671,10 @@ export const zh = {
   'Predict MFE secondary structure (Turner 2004)': '预测 MFE 二级结构（Turner 2004）',
   'Dot-plot comparison of two DNA/RNA sequences': '以点阵图比较两条 DNA/RNA 序列',
   'In-silico restriction digest and gel electrophoresis simulation': '模拟限制性酶切与凝胶电泳',
+  'Codon Table': '密码子表',
+  'Open codon usage table': '打开密码子表',
+  'Codon usage frequencies and preferred codons for common organisms':
+    '查看常见生物的密码子使用频率与首选密码子',
   'Design Amplify / OE-PCR / Mutagenesis primers from a selection':
     '根据选区设计扩增、OE-PCR 或定点突变引物',
   'Identify the selected sequence via NCBI BLAST (opens results in your browser)':

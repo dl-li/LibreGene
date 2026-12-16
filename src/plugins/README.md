@@ -12,16 +12,16 @@ src/plugins/
 ├── README.md                 # this file
 ├── <id>/                     # your plugin goes here, one directory per plugin
 ├── builtin/                  # the editor's original built-in plugins
-└── example-plugin-*/         # self-contained reference examples (dotplot, gel)
+└── example-plugin-*/         # self-contained examples (dotplot, gel, codon table)
 ```
 
 - **`<id>/`** — the default location for a new plugin: a single
   camelCase directory at the top level of `src/plugins/`.
 - **`builtin/`** — where the pre-existing built-in plugins live. Don't add new
   plugins here.
-- **`example-plugin-*`** — two fully self-contained example plugins. Treat
+- **`example-plugin-*`** — three fully self-contained example plugins. Treat
   them as documentation you can run: read them to see the plugin object,
-  dialog contract and styling conventions in action.
+  dialog/window contracts and styling conventions in action.
 
 ## The plugin object
 
@@ -46,6 +46,10 @@ const myPlugin = {
   // { projectId, moleculeType, isTauri }.
   dialogVisible: ({ projectId, moleculeType, isTauri }) => true,
   sidebarItems: [{ dialogKey, label, tooltip, icon }],
+  // Independent Tauri window instead of a dialog (optional). A sidebar item
+  // with windowKey opens it; the host loads ?pluginWindow=<id> and renders
+  // window.component. The window is reused by label.
+  window: { label, title, width, height, minWidth, minHeight, component: MyWindow },
 
   // Molecule-type gating (optional):
   dnaOnly: false, // DNA projects only
@@ -96,6 +100,12 @@ export const plugins = [
   template columns must convert coordinates with `ctx`'s
   `colVis`/`colRuns`/`colFromVis` helpers — never assume a linear
   column→x mapping (see `builtin/gcContent/track.jsx`).
+- **Window entries use `windowKey`.** For an independent window, declare the
+  plugin's `window` configuration and use `sidebarItems: [{ windowKey, label,
+tooltip, icon }]`. `openPluginWindow` reuses the `plugin-<label>` window;
+  `src/main.jsx` renders `window.component` when the route has
+  `?pluginWindow=<plugin.id>`. Plugin windows share the host theme and close
+  with the main window.
 - **Dialog props are the host contract.** Every plugin dialog is rendered with
   the same fixed prop set (see `src/workspace/WorkspaceDialogs.jsx`):
   `{ open, onOpenChange, projectId, sequence, fileName, features, enzymes,
@@ -120,7 +130,7 @@ onToggleWatermark }`. Take what you need and ignore the rest. Close the
 ## Host wiring
 
 Everything except nav-menu entries works purely from the registry: `dialog`,
-`sidebarItems`, molecule gating, disable-ability, `featuresMenuItem` (View-menu
+`window`, `sidebarItems`, molecule gating, disable-ability, `featuresMenuItem` (View-menu
 toggle), `settingsField` (Settings field) and `track` lanes all function
 without touching host code — toggle/field state is created and persisted
 automatically per plugin id (`src/hooks/useSettings.js`).
@@ -150,4 +160,4 @@ self-contained like the examples: no imports outside its own directory (React
 excepted), its own minimal UI primitives (`ui.jsx`), and a `manifest.json` +
 `README.md` documenting the host contract. Self-containment is a property of
 the plugin, not a naming requirement — your directory is still
-`src/plugins/<id>/`. The two example plugins are the reference implementation.
+`src/plugins/<id>/`. The three example plugins are the reference implementations.

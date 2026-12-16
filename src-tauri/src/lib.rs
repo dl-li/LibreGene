@@ -68,6 +68,14 @@ pub fn run() {
                     if let Some(map) = window.app_handle().get_webview_window("map") {
                         let _ = map.close();
                     }
+                    for plugin_window in window
+                        .app_handle()
+                        .webview_windows()
+                        .values()
+                        .filter(|candidate| candidate.label().starts_with("plugin-"))
+                    {
+                        let _ = plugin_window.close();
+                    }
                     let workspace = window.app_handle().state::<AppState>().workspace.clone();
                     tauri::async_runtime::spawn(async move {
                         mcp::clear_fragments(&workspace).await;

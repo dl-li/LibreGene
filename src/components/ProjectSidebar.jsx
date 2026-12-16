@@ -28,6 +28,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { getFileIcon } from '../fileIcons';
 import { fileNameOf } from '../recentFiles';
 import { T, useTranslation } from '@/i18n';
+import { openPluginWindow } from '../openPluginWindow';
 
 export default function ProjectSidebar({
   sidebarWheelRef,
@@ -272,11 +273,12 @@ export default function ProjectSidebar({
             <SidebarMenu>
               {visiblePlugins.flatMap((plugin) =>
                 plugin.sidebarItems.map((item) => (
-                  <SidebarMenuItem key={`${plugin.id}-${item.dialogKey}`}>
+                  <SidebarMenuItem key={`${plugin.id}-${item.dialogKey || item.windowKey}`}>
                     <SidebarMenuButton
-                      onClick={() =>
-                        handlesRef.current[sidebarTargetId]?.openPluginDialog(item.dialogKey)
-                      }
+                      onClick={() => {
+                        if (item.windowKey) openPluginWindow(plugin);
+                        else handlesRef.current[sidebarTargetId]?.openPluginDialog(item.dialogKey);
+                      }}
                       tooltip={t(item.tooltip)}
                       className="text-muted-foreground hover:text-foreground"
                     >

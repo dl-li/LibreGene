@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window, map window, project windows and agent windows",
-  "windows": ["main", "map", "project-*", "agent-*"],
+  "description": "Capability for the main window, map window, plugin windows, project windows and agent windows",
+  "windows": ["main", "map", "plugin-*", "project-*", "agent-*"],
   "permissions": [
     "core:default",
     "core:webview:allow-create-webview-window",

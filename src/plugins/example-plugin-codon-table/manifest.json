@@ -1,0 +1,26 @@
+{
+  "id": "codonTable",
+  "name": "Codon Table",
+  "version": "1.0.0",
+  "author": "dl-li",
+  "description": "Codon usage frequencies and preferred codons for common organisms",
+  "entry": "index.js",
+  "hooks": {
+    "sidebar": "sidebarItems",
+    "window": "CodonTableWindow.jsx"
+  },
+  "windowKey": "codon-table",
+  "constraints": {
+    "notForProtein": true,
+    "tauriOnly": true
+  },
+  "dependencies": {
+    "react": ">=18"
+  },
+  "hostContract": {
+    "window": "The host opens index.html?pluginWindow=codonTable in a reusable Tauri WebviewWindow labeled plugin-codon-table and renders the plugin's window.component for that route",
+    "styling": "Tailwind CSS with shadcn-style theme tokens (bg-background, bg-card, text-foreground, text-muted-foreground, border-border, bg-primary, text-primary-foreground, bg-accent, ring-ring)",
+    "language": "The host sets document.documentElement.lang; the plugin observes it for English/Chinese labels",
+    "storage": "Optional localStorage keys codonTableSpecies and codonTableAlphabet persist view preferences"
+  }
+}

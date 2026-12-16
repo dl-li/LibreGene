@@ -4,6 +4,7 @@ import codonOptimizationPlugin from './builtin/codonOptimization';
 import rnaFoldPlugin from './builtin/rnaFold';
 import dotplotPlugin from './example-plugin-dotplot';
 import gelPlugin from './example-plugin-gel';
+import codonTablePlugin from './example-plugin-codon-table';
 import primerDesignPlugin from './builtin/primerDesign';
 import blastPlugin from './builtin/blast';
 import mapPlugin from './builtin/map';
@@ -19,6 +20,7 @@ export const plugins = [
   rnaFoldPlugin,
   dotplotPlugin,
   gelPlugin,
+  codonTablePlugin,
   primerDesignPlugin,
   blastPlugin,
   gcContentPlugin,
