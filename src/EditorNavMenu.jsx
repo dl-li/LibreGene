@@ -862,7 +862,7 @@ export default function EditorNavMenu({
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="min-w-48">
                 <DropdownMenuItem onSelect={onOpenMyPrimers}>
-                  <ListChecks /> <T>{'My Primer Collection…'}</T>
+                  <ListChecks /> <T>{'Manage Primer Collection…'}</T>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem

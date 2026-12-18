@@ -36,7 +36,7 @@ const ZH = {
   'Unique Cutters': '单切酶',
   'Unique 6 bp': '6 bp 单切酶',
   'Twice-cutter': '双切酶',
-  'My Enzymes': '我的酶',
+  'My Enzymes': '我的酶库',
   Blunt: '平末端',
   "5' Overhang": "5' 突出端",
   "3' Overhang": "3' 突出端",

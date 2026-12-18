@@ -1676,6 +1676,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           });
         }
         if (isEnzymeSelection && onOpenGel && selectedEnzymeIds.length > 0) {
+          items.push({ type: 'separator' });
           items.push({
             icon: Rows3,
             label: 'Digest and Run Gel',
