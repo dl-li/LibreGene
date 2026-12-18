@@ -145,10 +145,10 @@ export const zh = {
   'Quit LibreGene?': '退出 LibreGene？',
   'Unsaved changes will be lost:': '以下项目的未保存更改将丢失：',
   'Quit Anyway': '仍然退出',
-  'Reload the app?': '重新加载应用？',
-  'Unsaved changes will be lost. Make sure you have saved your work before reloading.':
-    '未保存的更改将丢失。请先保存工作，再重新加载。',
-  Reload: '重新加载',
+  'Refresh the app?': '刷新应用？',
+  'This will refresh the page. Unsaved changes will be preserved.':
+    '将刷新页面，未保存的更改会保留。',
+  Refresh: '刷新',
   'Something went wrong': '出现问题',
   'The editor hit an unexpected error. Your files on disk are not affected.':
     '编辑器遇到意外错误，磁盘中的文件未受影响。',

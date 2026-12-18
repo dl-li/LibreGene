@@ -42,7 +42,7 @@ export default class ErrorBoundary extends React.Component {
             </Button>
             <Button size="sm" onClick={() => window.location.reload()}>
               <RefreshCw className="size-3.5" />
-              <T>{'Reload'}</T>
+              <T>{'Refresh'}</T>
             </Button>
           </div>
         </div>

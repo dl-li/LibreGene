@@ -1,13 +1,13 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { RotateCw, TriangleAlert, ChevronRight } from 'lucide-react';
+import { RotateCw, ChevronRight } from 'lucide-react';
 import { CONTEXT_MENU_EVENT } from '@/contextMenu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useWheelContainment } from '@/hooks/useWheelContainment';
 import { T } from '@/i18n';
 
-// 开发调试用：每个菜单末尾固定附带 Reload
-const RELOAD_ITEM = { icon: RotateCw, label: 'Reload', danger: true, reload: true };
+// 开发调试用：每个菜单末尾固定附带 Refresh
+const REFRESH_ITEM = { icon: RotateCw, label: 'Refresh', refresh: true };
 
 const itemClass = (item) =>
   cn(
@@ -103,7 +103,7 @@ export function ContextMenuLeaf({ item, onActivate }) {
 export default function ContextMenuHost() {
   const [menu, setMenu] = useState(null); // { x, y, items }
   const [pos, setPos] = useState(null);
-  const [confirmReload, setConfirmReload] = useState(false);
+  const [confirmRefresh, setConfirmRefresh] = useState(false);
   const menuRef = useRef(null);
   const confirmRef = useWheelContainment();
 
@@ -121,7 +121,7 @@ export default function ContextMenuHost() {
       // 具体组件已通过 showContextMenu 处理（preventDefault + stopPropagation）
       if (e.defaultPrevented) return;
       e.preventDefault();
-      // 其余区域只给 Reload（开发用）
+      // 其余区域只给 Refresh（开发用）
       setPos(null);
       setMenu({ x: e.clientX, y: e.clientY, items: [] });
     };
@@ -166,11 +166,11 @@ export default function ContextMenuHost() {
     });
   }, [menu]);
 
-  if (!menu && !confirmReload) return null;
+  if (!menu && !confirmRefresh) return null;
 
   const items = menu ? [...menu.items] : [];
   if (items.length) items.push({ type: 'separator' });
-  if (menu) items.push(RELOAD_ITEM);
+  if (menu) items.push(REFRESH_ITEM);
 
   const renderLeaf = (item, i, keyPrefix = '') => (
     <ContextMenuLeaf
@@ -178,8 +178,8 @@ export default function ContextMenuHost() {
       item={item}
       onActivate={() => {
         close();
-        if (item.reload) {
-          setConfirmReload(true);
+        if (item.refresh) {
+          setConfirmRefresh(true);
           return;
         }
         item.onSelect?.();
@@ -211,29 +211,25 @@ export default function ContextMenuHost() {
           )}
         </div>
       )}
-      {confirmReload && (
+      {confirmRefresh && (
         <div
           ref={confirmRef}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 backdrop-blur-[2px]"
         >
           <div className="mx-4 max-w-sm rounded-xl border bg-card p-5 shadow-2xl">
             <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
-              <TriangleAlert className="size-4 text-amber-500" />
-              <T>{'Reload the app?'}</T>
+              <RotateCw className="size-4 text-muted-foreground" />
+              <T>{'Refresh the app?'}</T>
             </div>
             <div className="mb-4 text-xs text-muted-foreground">
-              <T>
-                {
-                  'Unsaved changes will be lost. Make sure you have saved your work before reloading.'
-                }
-              </T>
+              <T>{'This will refresh the page. Unsaved changes will be preserved.'}</T>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setConfirmReload(false)}>
+              <Button variant="outline" size="sm" onClick={() => setConfirmRefresh(false)}>
                 <T>{'Cancel'}</T>
               </Button>
-              <Button variant="destructive" size="sm" onClick={() => window.location.reload()}>
-                <T>{'Reload'}</T>
+              <Button size="sm" onClick={() => window.location.reload()}>
+                <T>{'Refresh'}</T>
               </Button>
             </div>
           </div>

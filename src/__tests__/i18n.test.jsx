@@ -53,6 +53,14 @@ describe('i18n', () => {
     expect(translate('en', 'Add {count} feature(s)', { count: 3 })).toBe('Add 3 feature(s)');
   });
 
+  it('uses non-destructive refresh wording', () => {
+    expect(translate('zh', 'Refresh')).toBe('刷新');
+    expect(translate('zh', 'Refresh the app?')).toBe('刷新应用？');
+    expect(translate('zh', 'This will refresh the page. Unsaved changes will be preserved.')).toBe(
+      '将刷新页面，未保存的更改会保留。',
+    );
+  });
+
   it('localizes regular context-menu items', () => {
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
