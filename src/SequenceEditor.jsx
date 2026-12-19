@@ -14,7 +14,6 @@ import {
 import { alignmentGapSegments, insertionBases } from './editor/alignmentLayout';
 import { continuousTopPadding } from './editor/continuousLayout';
 import { featureLabelLayout } from './editor/featureLabelLayout';
-import { matchedSeqOf } from './editor/seqUtils';
 import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/textColors';
 import { buildCDSData, isTranslatable } from './editor/translation';
 import useStreamLayout from './editor/useStreamLayout';
@@ -1373,20 +1372,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
       {
         icon: Copy,
         label: 'Copy Primer Sequence',
-        onSelect: () => writeClipboard(p.primerSeq || matchedSeqOf(p, cleanSeq)),
-      },
-      {
-        icon: CopyPlus,
-        label: 'Copy (+) Strand',
         onSelect: () => copySelection('sense', { primer: p }),
       },
-      {
-        icon: CopyMinus,
-        label: 'Copy (−) Strand',
-        onSelect: () => copySelection('antisense', { primer: p }),
-      },
     ],
-    [cleanSeq, writeClipboard, copySelection],
+    [writeClipboard, copySelection],
   );
 
   const openPrimerMenu = useCallback(
@@ -2874,9 +2863,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           canRedo={canRedo}
           onUndo={onUndo}
           onRedo={onRedo}
-          hasSelection={
-            hasSelection || (selectionMode === 'primer' && selectedPrimerIds.length === 1)
-          }
+          hasSelection={hasSelection}
           hasTextSelection={(hasSelection && selectionMode === 'text') || hasTranslationSelection}
           hasTranslationSelection={hasTranslationSelection}
           canPaste={hasSelection || cursorIndex !== null || hasTranslationSelection}

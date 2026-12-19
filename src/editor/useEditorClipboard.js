@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { featureSelRange } from '../editorConstants';
-import { reverseComplement } from './seqUtils';
+import { matchedSeqOf, reverseComplement } from './seqUtils';
 import { buildAmplimer, findSelectedPrimer, getSelectedPrimerPair } from './primerSelection';
 import {
   collectAnnotations,
@@ -81,30 +81,29 @@ export default function useEditorClipboard({
         return;
       }
 
+      const primer =
+        target?.primer ||
+        (selectionMode === 'primer' && selectedPrimerIds.length === 1
+          ? findSelectedPrimer(enrichedPrimers, selectedPrimerIds[0], selectedPrimerSiteKeys[0])
+          : null);
+      if (primer) {
+        const matched = matchedSeqOf(primer, cleanSeq);
+        const sequence =
+          primer.primerSeq || (primer.isFwd === false ? reverseComplement(matched) : matched);
+        writeClipboard(mode === 'antisense' ? reverseComplement(sequence) : sequence);
+        return;
+      }
+
       let start;
       let end;
       let segments;
       if (target?.feature) {
         [start, end] = featureSelRange(target.feature);
         segments = target.feature.segments;
-      } else if (target?.primer) {
-        start = target.primer.matchStart;
-        end = target.primer.matchEnd;
-        segments = target.primer.matchSegs;
       } else if (target && target.selStart !== null && target.selEnd !== null) {
         start = target.selStart;
         end = target.selEnd;
         segments = target.selectionSegments;
-      } else if (selectionMode === 'primer' && selectedPrimerIds.length === 1) {
-        const primer = findSelectedPrimer(
-          enrichedPrimers,
-          selectedPrimerIds[0],
-          selectedPrimerSiteKeys[0],
-        );
-        if (!primer) return;
-        start = primer.matchStart;
-        end = primer.matchEnd;
-        segments = primer.matchSegs;
       } else if (hasTranslationSelection && translationSel) {
         const cds = cdsFeatureDataRef.current[translationSel.featureId];
         if (!cds) return;

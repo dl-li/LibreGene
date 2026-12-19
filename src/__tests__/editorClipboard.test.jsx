@@ -172,36 +172,56 @@ describe('useEditorClipboard', () => {
     expect(writeText).toHaveBeenLastCalledWith('TTAAAC');
   });
 
-  it.each([true, false])(
-    'copies the template plus strand for a selected primer (forward=%s)',
-    (isFwd) => {
-      const primer = {
-        id: 'p1',
-        renderKey: 'p1:0',
-        primerSeq: 'GGTT',
-        matchStart: 1,
-        matchEnd: 4,
-        matchSegs: [{ start: 1, end: 4 }],
-        isFwd,
-      };
-      const clipboard = renderClipboard({
-        translationSel: null,
-        hasTranslationSelection: false,
-        selectionMode: 'primer',
-        selectedPrimerIds: ['p1'],
-        selectedPrimerSiteKeys: ['p1:0'],
-        enrichedPrimers: [primer],
-      });
+  it.each([
+    [true, 'AACC'],
+    [false, 'GGTT'],
+  ])("copies the selected primer's own 5'→3' sequence (forward=%s)", (isFwd, primerSeq) => {
+    const primer = {
+      id: 'p1',
+      renderKey: 'p1:0',
+      primerSeq,
+      matchStart: 1,
+      matchEnd: 4,
+      matchSegs: [{ start: 1, end: 4 }],
+      isFwd,
+    };
+    renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['p1'],
+      selectedPrimerSiteKeys: ['p1:0'],
+      enrichedPrimers: [primer],
+    }).copySelection();
 
-      clipboard.copySelection();
-      expect(writeText).toHaveBeenLastCalledWith('AACC');
+    expect(writeText).toHaveBeenLastCalledWith(primerSeq);
+  });
 
-      clipboard.copySelection('antisense');
-      expect(writeText).toHaveBeenLastCalledWith('GGTT');
-    },
-  );
+  it.each([
+    [true, 'AACC'],
+    [false, 'GGTT'],
+  ])('derives a missing primer sequence in its own orientation (forward=%s)', (isFwd, expected) => {
+    const primer = {
+      id: 'p1',
+      renderKey: 'p1:0',
+      matchStart: 1,
+      matchEnd: 4,
+      matchSegs: [{ start: 1, end: 4 }],
+      isFwd,
+    };
+    renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'primer',
+      selectedPrimerIds: ['p1'],
+      selectedPrimerSiteKeys: ['p1:0'],
+      enrichedPrimers: [primer],
+    }).copySelection();
 
-  it('uses the explicitly right-clicked primer instead of an older text selection', () => {
+    expect(writeText).toHaveBeenLastCalledWith(expected);
+  });
+
+  it('copies the explicitly right-clicked reverse primer instead of an older text selection', () => {
     const primer = {
       id: 'p2',
       primerSeq: 'GGTT',
@@ -218,7 +238,7 @@ describe('useEditorClipboard', () => {
       selEnd: 11,
     }).copySelection('sense', { primer });
 
-    expect(writeText).toHaveBeenCalledWith('AACC');
+    expect(writeText).toHaveBeenCalledWith('GGTT');
   });
 
   it('uses the explicitly right-clicked enzyme range instead of an older selection', () => {
