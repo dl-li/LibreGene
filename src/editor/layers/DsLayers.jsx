@@ -1,5 +1,5 @@
 import React from 'react';
-import { cw, monoFont, getX, complement } from '../../editorConstants';
+import { cw, monoFont, getX, complement, bgColor } from '../../editorConstants';
 import { DEFAULT_TEXT_FILL, resolveTextColor, splitByTextColor } from '../textColors';
 import MonoRun from './MonoRun';
 
@@ -24,7 +24,22 @@ export const RulerLayer = React.memo(function RulerLayer({
   colRuns,
   colFromVis,
   visibleCols,
+  selectionSegments = [],
 }) {
+  const selectionByRow = new Map();
+  for (const seg of selectionSegments) {
+    if (!selectionByRow.has(seg.row)) selectionByRow.set(seg.row, []);
+    selectionByRow.get(seg.row).push(seg);
+  }
+  const tickPath = (c0, c1, row, ry) => {
+    const ticks = [];
+    for (const [visStart, runLen] of colRuns(c0, c1, row)) {
+      for (let i = 0; i < runLen; i++) {
+        ticks.push(`M ${getX(visStart + i) + cw / 2} ${ry - DS_TICK_HALF} v ${DS_TICK_HALF * 2}`);
+      }
+    }
+    return ticks.join(' ');
+  };
   const vs = Math.max(0, visibleRows.start - rowBuf);
   const ve = Math.min(numRows - 1, visibleRows.end + rowBuf);
   const vStart = visibleCols ? Math.max(0, visibleCols.start) : -1;
@@ -42,12 +57,6 @@ export const RulerLayer = React.memo(function RulerLayer({
     if (c1 < c0) continue;
     const sy = getSeqY(r);
     const ry = sy + DS_RULER_Y;
-    const ticks = [];
-    for (const [visStart, runLen] of colRuns(c0, c1, r)) {
-      for (let i = 0; i < runLen; i++) {
-        ticks.push(`M ${getX(visStart + i) + cw / 2} ${ry - DS_TICK_HALF} v ${DS_TICK_HALF * 2}`);
-      }
-    }
     rows.push(
       <g key={r} style={{ userSelect: 'none', pointerEvents: 'none' }}>
         <line
@@ -58,7 +67,30 @@ export const RulerLayer = React.memo(function RulerLayer({
           stroke="var(--editor-line)"
           strokeWidth="1.5"
         />
-        <path d={ticks.join(' ')} stroke="var(--editor-line)" strokeWidth="1.5" />
+        <path d={tickPath(c0, c1, r, ry)} stroke="var(--editor-line)" strokeWidth="1.5" />
+        {(selectionByRow.get(r) || []).flatMap((seg, index) => {
+          const selectedStart = Math.max(c0, seg.colStart);
+          const selectedEnd = Math.min(c1, seg.colEnd);
+          if (selectedEnd < selectedStart) return [];
+          const key = `selected-${seg.colStart}-${seg.colEnd}-${index}`;
+          return [
+            <line
+              key={`${key}-line`}
+              x1={getX(selectedStart)}
+              x2={getX(selectedEnd) + cw}
+              y1={ry}
+              y2={ry}
+              stroke={bgColor}
+              strokeWidth="1.5"
+            />,
+            <path
+              key={`${key}-ticks`}
+              d={tickPath(selectedStart, selectedEnd, r, ry)}
+              stroke={bgColor}
+              strokeWidth="1.5"
+            />,
+          ];
+        })}
       </g>,
     );
   }

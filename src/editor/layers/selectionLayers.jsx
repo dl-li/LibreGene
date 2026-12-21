@@ -10,7 +10,7 @@ import {
   rangeLen,
   rangeLocString1based,
 } from '../../editorConstants';
-import { getSelectedPrimerPair } from '../primerSelection';
+import { amplimerSelectionRanges, translationSelectionBases } from '../rulerSelection';
 import {
   SEARCH_HIGHLIGHT_COLOR,
   SEARCH_STRAND_BAR_HEIGHT,
@@ -284,15 +284,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
   ) {
     return null;
   }
-  const cds = cdsFeatureData[translationSel.featureId];
-  const start = Math.min(translationSel.startCodon, translationSel.endCodon);
-  const end = Math.max(translationSel.startCodon, translationSel.endCodon);
-  const selectedBases = new Set();
-  for (let i = start; i <= end; i++) {
-    const t = cds.trans[i];
-    if (!t) continue;
-    for (const b of t.bases) selectedBases.add(b);
-  }
+  const selectedBases = translationSelectionBases(translationSel, cdsFeatureData);
   if (!selectedBases.size) return null;
 
   const byRow = {};
@@ -389,29 +381,14 @@ export const AmplimerRegionLayer = React.memo(function AmplimerRegionLayer({
   dsBottomY = 0,
 }) {
   if (selectionMode !== 'amplimer' || selectedPrimerIds.length !== 2) return null;
-  const pair = getSelectedPrimerPair(enrichedPrimers, selectedPrimerIds, selectedPrimerSiteKeys);
-  if (!pair) return null;
-  const { fwdPrimer, revPrimer } = pair;
-
-  const segsByRange = (s, e) => {
-    if (s > e || s >= cleanSeq.length || e < 0) return [];
-    return sp(s, e);
-  };
-
-  let ranges;
-  if (topology === 'circular' && fwdPrimer.matchEnd >= revPrimer.matchStart) {
-    // Circular: wrap from fwd end+1 to end of seq, then 0 to rev start-1
-    ranges = [
-      segsByRange(fwdPrimer.matchEnd + 1, cleanSeq.length - 1),
-      revPrimer.matchStart > 0 ? segsByRange(0, revPrimer.matchStart - 1) : [],
-    ];
-  } else {
-    const s = fwdPrimer.matchEnd + 1;
-    const e = revPrimer.matchStart - 1;
-    ranges = [s <= e ? segsByRange(s, e) : []];
-  }
-
-  const allSegs = ranges.flat();
+  const ranges = amplimerSelectionRanges({
+    selectedPrimerIds,
+    selectedPrimerSiteKeys,
+    enrichedPrimers,
+    cleanSeq,
+    topology,
+  });
+  const allSegs = ranges.flatMap(({ start, end }) => sp(start, end));
   if (!allSegs.length) return null;
   const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
 

@@ -26,6 +26,7 @@ import {
 } from './editor/selectionStrand';
 import useEnrichedPrimers from './editor/useEnrichedPrimers';
 import { findSelectedPrimer } from './editor/primerSelection';
+import { rulerSelectionRanges } from './editor/rulerSelection';
 import useTrackPacking from './editor/useTrackPacking';
 import useEnzymeGeometry from './editor/useEnzymeGeometry';
 import useEditorViewport, { useViewportMapping } from './editor/useEditorViewport';
@@ -2345,6 +2346,41 @@ const SequenceEditor = React.memo(function SequenceEditor({
     return map;
   }, [normFeatures, sequence, isDna]);
 
+  const rulerSelectionSegments = useMemo(() => {
+    if (!dsOn) return [];
+    return rulerSelectionRanges({
+      hasSelection,
+      selectionMode,
+      selStart: displayedSelStart,
+      selEnd: displayedSelEnd,
+      selectionSegments,
+      bottomSelectionRange: displayedBottomSelectionRange,
+      translationSel,
+      cdsFeatureData,
+      selectedPrimerIds,
+      selectedPrimerSiteKeys,
+      enrichedPrimers,
+      cleanSeq,
+      topology,
+    }).flatMap(({ start, end }) => sp(start, end));
+  }, [
+    dsOn,
+    hasSelection,
+    selectionMode,
+    displayedSelStart,
+    displayedSelEnd,
+    selectionSegments,
+    displayedBottomSelectionRange,
+    translationSel,
+    cdsFeatureData,
+    selectedPrimerIds,
+    selectedPrimerSiteKeys,
+    enrichedPrimers,
+    cleanSeq,
+    topology,
+    sp,
+  ]);
+
   // Sync to a ref so early callbacks (e.g. copySelection) can read current CDS data
   // without creating a TDZ by referencing this later-defined constant.
   useEffect(() => {
@@ -3306,6 +3342,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 colRuns={colRuns}
                 colFromVis={colFromVis}
                 visibleCols={visibleCols}
+                selectionSegments={rulerSelectionSegments}
               />
             )}
             {renderedTooltips}
