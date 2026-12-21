@@ -1141,6 +1141,10 @@ export default function EditorNavMenu({
             {hasFolding && (
               <DropdownMenuItem onSelect={onOpenRnaFold}>
                 <AudioWaveform /> <T>{'Examine Secondary Structure'}</T>
+                <span className="ml-auto inline-flex" title={t('Open in new window')}>
+                  <ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <span className="sr-only">{t('Open in new window')}</span>
+                </span>
               </DropdownMenuItem>
             )}
             {hasDotplot && (
