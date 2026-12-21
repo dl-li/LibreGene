@@ -92,6 +92,7 @@
   --alignment-highlight: #fecaca;
   --map-backbone: #8a8577;
   --map-feature-stroke: #333333;
+  --map-feature-hover: #6b7280;
   --map-label: #333333;
   --map-leader: #bbbbbb;
   --msa-hover: #f1f5f9;
@@ -404,6 +405,7 @@ input[type='radio']:not(:disabled) {
   --alignment-highlight: #7f1d1d;
   --map-backbone: #8a8577;
   --map-feature-stroke: #a8a29e;
+  --map-feature-hover: #d6d3d1;
   --map-label: #e7e5e4;
   --map-leader: #57534e;
   --msa-hover: #2e3540;

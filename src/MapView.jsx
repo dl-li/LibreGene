@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useCallback } from 'react';
+import { useMemo, useRef, useState, useCallback, useEffect } from 'react';
 import { bgColor, featLabelW, featureSelRange, measureWidth, rangeLen } from './editorConstants';
 import {
   advanceCircularDrag,
@@ -607,14 +607,23 @@ export function layoutLinearFeatures(features, length, includeLabels = true) {
       const cxp = Math.max(LINEAR_X0 + width / 2 + 4, Math.min(LINEAR_X1 - width / 2 - 4, px(mid)));
       const pieces = linearFeaturePieces(f, length);
       const directed = f.strand === '+' || f.strand === '-';
+      const hoverBands = pieces.reduce((bands, piece, index) => {
+        const tip = directed && (f.strand === '-' ? index === 0 : index === pieces.length - 1);
+        const band = linearPieceBounds(px(piece.s), px(piece.e + 1), tip, LINEAR_X0, LINEAR_X1);
+        const last = bands[bands.length - 1];
+        if (index > 0 && piece.s >= pieces[index - 1].s) {
+          last.start = Math.min(last.start, band.start);
+          last.end = Math.max(last.end, band.end);
+        } else {
+          bands.push(band);
+        }
+        return bands;
+      }, []);
       const intervals = [
-        ...pieces.map((piece, index) => {
-          const tip = directed && (f.strand === '-' ? index === 0 : index === pieces.length - 1);
-          return {
-            ...linearPieceBounds(px(piece.s), px(piece.e + 1), tip, LINEAR_X0, LINEAR_X1),
-            gap: 3,
-          };
-        }),
+        ...hoverBands.map((band) => ({
+          ...band,
+          gap: 3,
+        })),
         ...linearConnectorPieces(f, length).map((piece) => ({
           start: px(piece.s),
           end: px(piece.e + 1),
@@ -624,7 +633,16 @@ export function layoutLinearFeatures(features, length, includeLabels = true) {
       if (includeLabels) {
         intervals.push({ start: cxp - width / 2, end: cxp + width / 2, gap: 6 });
       }
-      return { f, index, featureLength: featTotalLen(f, length), label, width, cxp, intervals };
+      return {
+        f,
+        index,
+        featureLength: featTotalLen(f, length),
+        label,
+        width,
+        cxp,
+        intervals,
+        hoverBands,
+      };
     })
     .sort((a, b) => b.featureLength - a.featureLength || a.index - b.index);
 
@@ -664,6 +682,7 @@ export function LinearMap({
   bg = bgColor,
   hideLabels = false,
   name,
+  viewport = null,
 }) {
   const features = useThemedFeatures(rawFeatures);
   const svgRef = useRef(null);
@@ -679,10 +698,15 @@ export function LinearMap({
     [features, length, hideLabels],
   );
   const laneCount = featureLayout.reduce((count, item) => Math.max(count, item.lane + 1), 0);
+  const hoveredLayout = featureLayout.find((item) => item.f.id === hoverId);
   const lanePitch = hideLabels ? 30 : 42;
   const lastFeatureY = laneCount ? LINEAR_AXIS_Y + (laneCount - 1) * lanePitch : LINEAR_AXIS_Y;
   const contentBottom = laneCount ? lastFeatureY + (hideLabels ? 16 : 27) : LINEAR_AXIS_Y;
-  const H = contentBottom + (name ? 42 : 20);
+  const contentH = contentBottom + (name ? 42 : 20);
+  const viewportH =
+    viewport?.width > 0 && viewport?.height > 0 ? (viewport.height * LINEAR_W) / viewport.width : 0;
+  const H = Math.max(contentH, viewportH);
+  const contentY = (H - contentH) / 2;
   const featureY = (lane) => LINEAR_AXIS_Y + lane * lanePitch;
   const toPos = useCallback(
     (e) => {
@@ -746,121 +770,55 @@ export function LinearMap({
         onClear?.();
       }}
     >
-      {selPieces(sel, length).map(([ps, pe]) => (
+      {hoveredLayout?.hoverBands.map((band, index) => (
         <rect
-          key={`sel-${ps}`}
-          x={px(ps)}
-          y={LINEAR_AXIS_Y - 7}
-          width={Math.max(1, px(pe + 1) - px(ps))}
-          height={14}
-          fill={SEL_BROWN}
+          key={`hover-${hoveredLayout.f.id}-${index}`}
+          x={band.start}
+          y={0}
+          width={Math.max(1, band.end - band.start)}
+          height={H}
+          fill="var(--map-feature-hover)"
+          fillOpacity={0.12}
           pointerEvents="none"
         />
       ))}
-      <g stroke="#000" strokeWidth="3" pointerEvents="none">
-        <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y} x2={LINEAR_X1} y2={LINEAR_AXIS_Y} />
-        <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X0} y2={LINEAR_AXIS_Y + 7} />
-        <line x1={LINEAR_X1} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X1} y2={LINEAR_AXIS_Y + 7} />
-      </g>
-      {featureLayout.map(({ f, lane }) => {
-        const hovered = hoverId === f.id;
-        const hasDir = f.strand === '+' || f.strand === '-';
-        const pieces = linearFeaturePieces(f, length);
-        const connectors = linearConnectorPieces(f, length);
-        const lineY = featureY(lane);
-        const featureSelected = selectedFeatureId === f.id;
-        const piecePts = (p, i) => {
-          const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
-          return linearPiecePoints(
-            px(p.s),
-            px(p.e + 1),
-            lineY,
-            isTip,
-            f.strand,
-            8,
-            LINEAR_X0,
-            LINEAR_X1,
-          );
-        };
-        return (
-          <g
-            key={f.id}
-            style={{ cursor: 'pointer' }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              dragRef.current = null;
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              selectFeature(f);
-            }}
-            onDoubleClick={(e) => {
-              e.stopPropagation();
-              onFeatureOpen(f);
-            }}
-            onMouseEnter={() => setHoverId(f.id)}
-            onMouseLeave={() => setHoverId(null)}
-          >
-            <title>{f.name}</title>
-            {connectors.map((piece, i) => (
-              <line
-                key={`connector-${i}`}
-                x1={px(piece.s)}
-                y1={lineY}
-                x2={px(piece.e + 1)}
-                y2={lineY}
-                stroke={featureSelected ? SEL_BROWN : f.color || '#9e9e9e'}
-                strokeOpacity={hovered || featureSelected ? 1 : 0.65}
-                strokeWidth="2"
-                strokeDasharray="4 4"
-              />
-            ))}
-            {pieces.map((p, i) => (
-              <polygon
-                key={i}
-                points={piecePts(p, i)}
-                fill={f.color || '#9e9e9e'}
-                stroke="var(--map-feature-stroke)"
-                strokeWidth={hovered ? 1.8 : 1.2}
-              />
-            ))}
-            {featureSelected &&
-              pieces.map((p, i) =>
-                selPieces(sel, length).map(([ps, pe], pi) => {
-                  const o0 = Math.max(p.s, ps);
-                  const o1 = Math.min(p.e, pe);
-                  if (o0 > o1) return null;
-                  const clipId = `mapovl-${f.id}-${i}-${pi}`;
-                  const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
-                  const clip = linearPieceBounds(px(o0), px(o1 + 1), isTip, LINEAR_X0, LINEAR_X1);
-                  return (
-                    <g key={`ov-${i}-${pi}`} pointerEvents="none">
-                      <clipPath id={clipId}>
-                        <rect
-                          x={clip.start}
-                          y={lineY - 8 - HEAD_FLARE}
-                          width={Math.max(1, clip.end - clip.start)}
-                          height={16 + HEAD_FLARE * 2}
-                        />
-                      </clipPath>
-                      <polygon
-                        points={piecePts(p, i)}
-                        fill={SEL_BROWN}
-                        stroke={bgColor}
-                        strokeWidth="1.2"
-                        clipPath={`url(#${clipId})`}
-                      />
-                    </g>
-                  );
-                }),
-              )}
-          </g>
-        );
-      })}
-      {!hideLabels &&
-        featureLayout.map(({ f, lane, cxp, label }) => {
+      <g transform={`translate(0 ${contentY})`}>
+        {selPieces(sel, length).map(([ps, pe]) => (
+          <rect
+            key={`sel-${ps}`}
+            x={px(ps)}
+            y={LINEAR_AXIS_Y - 7}
+            width={Math.max(1, px(pe + 1) - px(ps))}
+            height={14}
+            fill={SEL_BROWN}
+            pointerEvents="none"
+          />
+        ))}
+        <g stroke="#000" strokeWidth="3" pointerEvents="none">
+          <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y} x2={LINEAR_X1} y2={LINEAR_AXIS_Y} />
+          <line x1={LINEAR_X0} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X0} y2={LINEAR_AXIS_Y + 7} />
+          <line x1={LINEAR_X1} y1={LINEAR_AXIS_Y - 7} x2={LINEAR_X1} y2={LINEAR_AXIS_Y + 7} />
+        </g>
+        {featureLayout.map(({ f, lane }) => {
           const hovered = hoverId === f.id;
-          const fSel = selectedFeatureId === f.id;
+          const hasDir = f.strand === '+' || f.strand === '-';
+          const pieces = linearFeaturePieces(f, length);
+          const connectors = linearConnectorPieces(f, length);
+          const lineY = featureY(lane);
+          const featureSelected = selectedFeatureId === f.id;
+          const piecePts = (p, i) => {
+            const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
+            return linearPiecePoints(
+              px(p.s),
+              px(p.e + 1),
+              lineY,
+              isTip,
+              f.strand,
+              8,
+              LINEAR_X0,
+              LINEAR_X1,
+            );
+          };
           return (
             <g
               key={f.id}
@@ -881,43 +839,123 @@ export function LinearMap({
               onMouseLeave={() => setHoverId(null)}
             >
               <title>{f.name}</title>
-              <text
-                x={cxp}
-                y={featureY(lane) + 21}
-                textAnchor="middle"
-                fontSize="11"
-                fontWeight={hovered || fSel ? '700' : '400'}
-                fontFamily="TeX Gyre Heros"
-                fill={fSel ? SEL_BROWN : 'var(--map-label)'}
-                stroke={bgColor}
-                strokeWidth="3"
-                strokeLinejoin="round"
-                paintOrder="stroke"
-              >
-                {label}
-              </text>
+              {connectors.map((piece, i) => (
+                <line
+                  key={`connector-${i}`}
+                  x1={px(piece.s)}
+                  y1={lineY}
+                  x2={px(piece.e + 1)}
+                  y2={lineY}
+                  stroke={featureSelected ? SEL_BROWN : f.color || '#9e9e9e'}
+                  strokeOpacity={hovered || featureSelected ? 1 : 0.65}
+                  strokeWidth="2"
+                  strokeDasharray="4 4"
+                />
+              ))}
+              {pieces.map((p, i) => (
+                <polygon
+                  key={i}
+                  points={piecePts(p, i)}
+                  fill={f.color || '#9e9e9e'}
+                  stroke="var(--map-feature-stroke)"
+                  strokeWidth={hovered ? 1.8 : 1.2}
+                />
+              ))}
+              {featureSelected &&
+                pieces.map((p, i) =>
+                  selPieces(sel, length).map(([ps, pe], pi) => {
+                    const o0 = Math.max(p.s, ps);
+                    const o1 = Math.min(p.e, pe);
+                    if (o0 > o1) return null;
+                    const clipId = `mapovl-${f.id}-${i}-${pi}`;
+                    const isTip = hasDir && (f.strand === '-' ? i === 0 : i === pieces.length - 1);
+                    const clip = linearPieceBounds(px(o0), px(o1 + 1), isTip, LINEAR_X0, LINEAR_X1);
+                    return (
+                      <g key={`ov-${i}-${pi}`} pointerEvents="none">
+                        <clipPath id={clipId}>
+                          <rect
+                            x={clip.start}
+                            y={lineY - 8 - HEAD_FLARE}
+                            width={Math.max(1, clip.end - clip.start)}
+                            height={16 + HEAD_FLARE * 2}
+                          />
+                        </clipPath>
+                        <polygon
+                          points={piecePts(p, i)}
+                          fill={SEL_BROWN}
+                          stroke={bgColor}
+                          strokeWidth="1.2"
+                          clipPath={`url(#${clipId})`}
+                        />
+                      </g>
+                    );
+                  }),
+                )}
             </g>
           );
         })}
-      {name && (
-        <text
-          x={(LINEAR_X0 + LINEAR_X1) / 2}
-          y={contentBottom + 24}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="13"
-          fontWeight="bold"
-          fontFamily="TeX Gyre Heros"
-          fill="var(--editor-foreground)"
-          pointerEvents="none"
-        >
-          {middleEllipsize(
-            `${name} · ${length} bp`,
-            LINEAR_X1 - LINEAR_X0 - 20,
-            'bold 13px TeX Gyre Heros',
-          )}
-        </text>
-      )}
+        {!hideLabels &&
+          featureLayout.map(({ f, lane, cxp, label }) => {
+            const hovered = hoverId === f.id;
+            const fSel = selectedFeatureId === f.id;
+            return (
+              <g
+                key={f.id}
+                style={{ cursor: 'pointer' }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  dragRef.current = null;
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  selectFeature(f);
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onFeatureOpen(f);
+                }}
+                onMouseEnter={() => setHoverId(f.id)}
+                onMouseLeave={() => setHoverId(null)}
+              >
+                <title>{f.name}</title>
+                <text
+                  x={cxp}
+                  y={featureY(lane) + 21}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight={hovered || fSel ? '700' : '400'}
+                  fontFamily="TeX Gyre Heros"
+                  fill={fSel ? SEL_BROWN : 'var(--map-label)'}
+                  stroke={bgColor}
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                >
+                  {label}
+                </text>
+              </g>
+            );
+          })}
+        {name && (
+          <text
+            x={(LINEAR_X0 + LINEAR_X1) / 2}
+            y={contentBottom + 24}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize="13"
+            fontWeight="bold"
+            fontFamily="TeX Gyre Heros"
+            fill="var(--editor-foreground)"
+            pointerEvents="none"
+          >
+            {middleEllipsize(
+              `${name} · ${length} bp`,
+              LINEAR_X1 - LINEAR_X0 - 20,
+              'bold 13px TeX Gyre Heros',
+            )}
+          </text>
+        )}
+      </g>
     </svg>
   );
 }
@@ -938,6 +976,18 @@ export function MapViewContent({
   const { t } = useTranslation();
   const [forceView, setForceView] = useState(null); // null = follow topology
   const view = forceView ?? topology;
+  const viewportRef = useRef(null);
+  const [linearViewport, setLinearViewport] = useState(null);
+  useEffect(() => {
+    if (view !== 'linear' || !viewportRef.current) return;
+    const element = viewportRef.current;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setLinearViewport({ width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [view]);
   const unit = moleculeType === 'dna' ? 'bp' : moleculeType === 'protein' ? 'aa' : 'nt';
   const sel =
     selection && selection.selStart != null && selection.selEnd != null
@@ -945,27 +995,34 @@ export function MapViewContent({
       : null;
   return (
     <>
-      <div className="flex-1 overflow-y-auto p-3" style={{ background: bgColor }}>
-        {view === 'circular' ? (
-          <CircularMap
-            length={sequenceLength}
-            features={features}
-            name={name}
-            selection={sel}
-            onSelect={onSelect}
-            onClear={onClear}
-            onFeatureOpen={onFeatureOpen}
-          />
-        ) : (
-          <LinearMap
-            length={sequenceLength}
-            features={features}
-            selection={sel}
-            onSelect={onSelect}
-            onClear={onClear}
-            onFeatureOpen={onFeatureOpen}
-          />
-        )}
+      <div
+        ref={viewportRef}
+        className="flex flex-1 overflow-y-auto p-3"
+        style={{ background: bgColor }}
+      >
+        <div className={view === 'linear' ? 'my-auto w-full' : 'w-full'}>
+          {view === 'circular' ? (
+            <CircularMap
+              length={sequenceLength}
+              features={features}
+              name={name}
+              selection={sel}
+              onSelect={onSelect}
+              onClear={onClear}
+              onFeatureOpen={onFeatureOpen}
+            />
+          ) : (
+            <LinearMap
+              length={sequenceLength}
+              features={features}
+              selection={sel}
+              onSelect={onSelect}
+              onClear={onClear}
+              onFeatureOpen={onFeatureOpen}
+              viewport={linearViewport}
+            />
+          )}
+        </div>
       </div>
       <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground">
         <span>
