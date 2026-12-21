@@ -81,14 +81,17 @@ export default function MapWindow() {
     });
   }, [moleculeType]);
 
-  const select = useCallback((start, end) => {
-    const projectId = activeIdRef.current;
-    if (!projectId) return;
-    const next = { selStart: start, selEnd: end };
-    selectionsRef.current[projectId] = next;
-    setSelection(next);
-    emitMapSelection(projectId, next);
-  }, [activeIdRef]);
+  const select = useCallback(
+    (start, end) => {
+      const projectId = activeIdRef.current;
+      if (!projectId) return;
+      const next = { selStart: start, selEnd: end };
+      selectionsRef.current[projectId] = next;
+      setSelection(next);
+      emitMapSelection(projectId, next);
+    },
+    [activeIdRef],
+  );
 
   const clear = useCallback(() => {
     const projectId = activeIdRef.current;
