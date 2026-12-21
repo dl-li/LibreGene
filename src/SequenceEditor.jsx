@@ -3230,18 +3230,6 @@ const SequenceEditor = React.memo(function SequenceEditor({
               highContrastTextColors={highContrastTextColors}
             />
             {dsOn && (
-              <RulerLayer
-                visibleRows={visibleRows}
-                rowBuf={ROW_BUF}
-                numRows={numRows}
-                rowCounts={rowCounts}
-                getSeqY={getSeqY}
-                colRuns={colRuns}
-                colFromVis={colFromVis}
-                visibleCols={visibleCols}
-              />
-            )}
-            {dsOn && (
               <ComplementLayer
                 darkMode={darkMode}
                 visibleRows={visibleRows}
@@ -3306,6 +3294,18 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 colVis={colVis}
                 colRuns={colRuns}
                 dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
+              />
+            )}
+            {dsOn && (
+              <RulerLayer
+                visibleRows={visibleRows}
+                rowBuf={ROW_BUF}
+                numRows={numRows}
+                rowCounts={rowCounts}
+                getSeqY={getSeqY}
+                colRuns={colRuns}
+                colFromVis={colFromVis}
+                visibleCols={visibleCols}
               />
             )}
             {renderedTooltips}
