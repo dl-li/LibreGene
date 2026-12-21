@@ -5,7 +5,8 @@ describe('map window project state', () => {
   it('uses the project name and falls back to the file stem', () => {
     expect(mapProjectName({ name: 'Working copy' }, '/tmp/vector.gbk')).toBe('Working copy');
     expect(mapProjectName({ name: '/tmp/vector.gbk' }, '/tmp/vector.gbk')).toBe('vector');
-    expect(mapProjectName(null, 'C:\\sequences\\vector.libregene.gbk')).toBe('vector.libregene');
+    expect(mapProjectName(null, 'C:\\sequences\\vector.libregene.gbk')).toBe('vector');
+    expect(mapProjectName(null, '/tmp/protein.libregene.gpt')).toBe('protein');
   });
 
   it('reads only the current sequence project from project broadcasts', () => {

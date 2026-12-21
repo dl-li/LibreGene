@@ -14,6 +14,7 @@ import {
   listenProjectUpdates,
   emitEditorBackground,
 } from './tauriApi';
+import { fileStemOf } from './recentFiles';
 
 function readBackgrounds() {
   const fallback = { dna: 'none', rna: 'none', protein: 'none' };
@@ -26,12 +27,7 @@ function readBackgrounds() {
 
 export function mapProjectName(project, projectId) {
   if (project?.name && project.name !== projectId) return project.name;
-  return (projectId || '')
-    .split('/')
-    .pop()
-    .split('\\')
-    .pop()
-    .replace(/\.[^.]+$/, '');
+  return fileStemOf(projectId);
 }
 
 export function mapDataFromUpdate(message, projectId) {

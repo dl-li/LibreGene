@@ -6,6 +6,7 @@ import {
   clearRecentFiles,
   getLastOpenedFile,
   fileNameOf,
+  fileStemOf,
   dirOf,
 } from '../recentFiles';
 
@@ -80,6 +81,20 @@ describe('fileNameOf / dirOf', () => {
     expect(fileNameOf('/home/liu/pCas9.dna')).toBe('pCas9.dna');
     expect(fileNameOf('plain.fa')).toBe('plain.fa');
     expect(fileNameOf('')).toBe('');
+  });
+
+  it('removes complete compound extensions from display stems', () => {
+    expect(fileStemOf('/home/liu/vector.libregene.gbk')).toBe('vector');
+    expect(fileStemOf('C:\\sequences\\protein.LIBREGENE.GPT')).toBe('protein');
+    expect(fileStemOf('/home/liu/alignment.msa.fa')).toBe('alignment');
+    expect(fileStemOf('/home/liu/alignment.MSA.FASTA')).toBe('alignment');
+  });
+
+  it('preserves ordinary names and additional dots outside the extension', () => {
+    expect(fileStemOf('/home/liu/vector.v2.gbk')).toBe('vector.v2');
+    expect(fileStemOf('/home/liu/protein.gpt')).toBe('protein');
+    expect(fileStemOf('Working copy')).toBe('Working copy');
+    expect(fileStemOf('')).toBe('');
   });
 
   it('extracts directories', () => {

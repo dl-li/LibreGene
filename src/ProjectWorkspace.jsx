@@ -45,6 +45,7 @@ import { applyInitialProject, applyProjectMutation } from './workspace/projectMu
 import WorkspaceError from './components/WorkspaceError';
 import { useTranslation } from './i18n';
 import { isNativeSavePath, nativeSaveExtension, nativeSaveFileName } from './saveFormats';
+import { fileStemOf } from './recentFiles';
 
 function ProjectWorkspace({
   projectId,
@@ -532,12 +533,7 @@ function ProjectWorkspace({
     // Unsaved in-memory projects carry the user-entered name in the project
     // list; file-backed projects derive the name from the file stem.
     if (projectName && projectName !== projectId) return projectName;
-    return projectId
-      .split('/')
-      .pop()
-      .split('\\')
-      .pop()
-      .replace(/\.[^.]+$/, '');
+    return fileStemOf(projectId);
   }, [projectId, projectName]);
   const editorPrimers = useMemo(
     () => (isDna && showPrimers ? primers : EMPTY_ARRAY),

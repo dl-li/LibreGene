@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { isTauri } from '@/tauriApi';
 import { T } from '@/i18n';
+import { COMPOUND_FILE_EXTENSIONS } from '@/recentFiles';
 
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
-const compoundExtensions = ['.libregene.gbk', '.libregene.gpt', '.msa.fa', '.msa.fasta'];
 
 export default function TitleBar({ title, dirty = false }) {
   useEffect(() => {
@@ -13,7 +13,7 @@ export default function TitleBar({ title, dirty = false }) {
 
   if (isTauri && !isMac) return null;
 
-  const compoundExtension = compoundExtensions.find((extension) =>
+  const compoundExtension = COMPOUND_FILE_EXTENSIONS.find((extension) =>
     title?.toLowerCase().endsWith(extension),
   );
   const extensionIndex = compoundExtension

@@ -40,6 +40,7 @@ import {
   removeRecentFile,
   getLastOpenedFile,
   fileNameOf,
+  fileStemOf,
   dirOf,
 } from './recentFiles';
 import { getMyPrimers } from './myPrimers';
@@ -479,7 +480,7 @@ export default function App() {
     const handle = activeId ? handlesRef.current[activeId] : null;
     const sequence = handle?.getSequence?.();
     if (!source || !sequence) return { ok: false, error: t('No active sequence') };
-    const base = fileName(source).replace(/\.[^.]+$/, '');
+    const base = fileStemOf(fileName(source));
     return handleCreateMsa({
       name: `${base} MSA`,
       sequence,

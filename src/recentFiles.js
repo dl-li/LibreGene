@@ -7,6 +7,12 @@
 
 const STORAGE_KEY = 'recentFiles';
 const MAX = 10;
+export const COMPOUND_FILE_EXTENSIONS = [
+  '.libregene.gbk',
+  '.libregene.gpt',
+  '.msa.fa',
+  '.msa.fasta',
+];
 
 function readList() {
   try {
@@ -60,6 +66,13 @@ export function fileNameOf(path) {
   if (!path) return '';
   const s = String(path).replace(/\\/g, '/');
   return s.split('/').pop() || s;
+}
+
+export function fileStemOf(path) {
+  const name = fileNameOf(path);
+  const lower = name.toLowerCase();
+  const compound = COMPOUND_FILE_EXTENSIONS.find((extension) => lower.endsWith(extension));
+  return compound ? name.slice(0, -compound.length) : name.replace(/\.[^.]+$/, '');
 }
 
 /** 取路径所在目录（用平台分隔符返回，给原生文件对话框当 defaultPath）。 */
