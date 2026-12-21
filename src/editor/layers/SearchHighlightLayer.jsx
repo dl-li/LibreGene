@@ -72,33 +72,18 @@ const SearchHighlightLayer = React.memo(function SearchHighlightLayer({
             />,
           );
         }
-        if (!dsBottomY && strand) {
-          if (strand === '+' || strand === 'both') {
-            rects.push(
-              <rect
-                key={`search-bar-top-${i}-${seg.row}-${c0}-${visStart}`}
-                x={x}
-                y={sy - 19}
-                width={width}
-                height={SEARCH_STRAND_BAR_HEIGHT}
-                fill={SEARCH_STRAND_BAR_COLOR}
-                rx="1"
-              />,
-            );
-          }
-          if (strand === '-' || strand === 'both') {
-            rects.push(
-              <rect
-                key={`search-bar-bot-${i}-${seg.row}-${c0}-${visStart}`}
-                x={x}
-                y={sy + 9 - SEARCH_STRAND_BAR_HEIGHT}
-                width={width}
-                height={SEARCH_STRAND_BAR_HEIGHT}
-                fill={SEARCH_STRAND_BAR_COLOR}
-                rx="1"
-              />,
-            );
-          }
+        if (!dsBottomY && strand === '-') {
+          rects.push(
+            <rect
+              key={`search-bar-top-${i}-${seg.row}-${c0}-${visStart}`}
+              x={x}
+              y={sy - 19}
+              width={width}
+              height={SEARCH_STRAND_BAR_HEIGHT}
+              fill={SEARCH_STRAND_BAR_COLOR}
+              rx="1"
+            />,
+          );
         }
       }
     }

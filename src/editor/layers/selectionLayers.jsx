@@ -119,33 +119,18 @@ export const SelectionLayer = React.memo(function SelectionLayer({
               rx="1"
             />
           ));
-          if (!dsBottomY && strand) {
-            if (strand === '+' || strand === 'both') {
-              items.push(
-                <rect
-                  key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
-                  x={x}
-                  y={sy - 19}
-                  width={width}
-                  height={SEARCH_STRAND_BAR_HEIGHT}
-                  fill={SEARCH_HIGHLIGHT_COLOR}
-                  rx="1"
-                />,
-              );
-            }
-            if (strand === '-' || strand === 'both') {
-              items.push(
-                <rect
-                  key={`selbar-bot-${seg.row}-${seg.colStart}-${visStart}`}
-                  x={x}
-                  y={sy + 9 - SEARCH_STRAND_BAR_HEIGHT}
-                  width={width}
-                  height={SEARCH_STRAND_BAR_HEIGHT}
-                  fill={SEARCH_HIGHLIGHT_COLOR}
-                  rx="1"
-                />,
-              );
-            }
+          if (!dsBottomY && strand === '-') {
+            items.push(
+              <rect
+                key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
+                x={x}
+                y={sy - 19}
+                width={width}
+                height={SEARCH_STRAND_BAR_HEIGHT}
+                fill={SEARCH_HIGHLIGHT_COLOR}
+                rx="1"
+              />,
+            );
           }
           return items;
         });

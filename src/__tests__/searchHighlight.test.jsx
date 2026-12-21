@@ -77,27 +77,20 @@ describe('SearchHighlightLayer', () => {
     expect(bothHtml).not.toContain('height="56.2"');
   });
 
-  it('renders top/bottom strand indicator bars in single-strand mode', () => {
+  it('renders a top indicator bar only for negative-strand matches in single-strand mode', () => {
     const barFill = `fill="${SEARCH_STRAND_BAR_COLOR}"`;
 
     const plusHtml = renderLayer([{ start: 0, end: 2, strand: '+' }]);
-    expect(plusHtml).toContain(
-      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
-    );
-    expect(plusHtml).not.toContain('y="46.5"');
+    expect(plusHtml).not.toContain(barFill);
 
     const minusHtml = renderLayer([{ start: 0, end: 2, strand: '-' }]);
     expect(minusHtml).toContain(
-      `y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
+      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
     );
-    expect(minusHtml).not.toContain(
-      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`,
-    );
+    expect(minusHtml).not.toContain('y="46.5"');
 
     const bothHtml = renderLayer([{ start: 0, end: 2, strand: 'both' }]);
-    expect(bothHtml.match(new RegExp(barFill.replace(/[()]/g, '\\$&'), 'g'))).toHaveLength(2);
-    expect(bothHtml).toContain(`y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`);
-    expect(bothHtml).toContain(`y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}"`);
+    expect(bothHtml).not.toContain(barFill);
   });
 
   it('clips matches to the horizontal viewport in continuous mode', () => {
@@ -182,15 +175,26 @@ describe('strand-aware active search selection', () => {
     expect(bothText).toContain('y="68"');
   });
 
-  it('adds a strand indicator bar to active single-strand search selections', () => {
+  it('adds a top indicator bar only to active negative-strand selections in single-strand mode', () => {
+    const barFill = `fill="${SEARCH_HIGHLIGHT_COLOR}"`;
     const minusBg = renderToString(
       <svg>
         <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand="-" />
       </svg>,
     );
     expect(minusBg).toContain(
-      `y="46.5" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" fill="${SEARCH_HIGHLIGHT_COLOR}"`,
+      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
     );
+    expect(minusBg).not.toContain('y="46.5"');
+
+    for (const strand of ['+', 'both']) {
+      const html = renderToString(
+        <svg>
+          <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand={strand} />
+        </svg>,
+      );
+      expect(html).not.toContain(barFill);
+    }
   });
 });
 
