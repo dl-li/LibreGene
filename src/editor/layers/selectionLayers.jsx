@@ -16,6 +16,7 @@ import {
   SEARCH_STRAND_BAR_HEIGHT,
   strandHighlightBoxes,
 } from './SearchHighlightLayer';
+import { DS_RULER_Y } from './DsLayers';
 
 // Read-only selection-state render layers. Each is React.memo'd and takes
 // only the state/derived values its body reads.
@@ -95,22 +96,39 @@ export const SelectionLayer = React.memo(function SelectionLayer({
   // bases have no descender) below it, matching the enzyme tooltip's padding.
   dsBottomY = 0,
   selectionStrand = null,
+  negativeStrandLine = false,
+  bottomSelectionRange = null,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
   const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
-  const segs = ranges.flatMap(({ start, end }) => sp(start, end));
-  const strand = !isEnzymeSelection ? selectionStrand : null;
-  return (
-    <g style={{ pointerEvents: 'none' }}>
-      {segs.flatMap((seg) => {
+  const bottomRanges = bottomSelectionRange ? [bottomSelectionRange] : ranges;
+  const splitStrands = dsBottomY > 0 && !!bottomSelectionRange;
+  const strand = selectionStrand;
+  const connectStrands = splitStrands && strand !== '+' && strand !== '-';
+  const renderSegments = (segments, boxStrand) =>
+    segments
+      .flatMap(({ start, end }) => sp(start, end))
+      .flatMap((seg) => {
         const sy = getSeqY(seg.row);
-        const boxes = strandHighlightBoxes(sy, dsBottomY, strand);
+        let boxes;
+        if (connectStrands) {
+          const fullBox = strandHighlightBoxes(sy, dsBottomY, null)[0];
+          const joinY = sy + DS_RULER_Y;
+          const topHeight = joinY - fullBox.y;
+          const bottomHeight = Number((fullBox.height - topHeight).toFixed(3));
+          boxes =
+            boxStrand === '+'
+              ? [{ y: fullBox.y, height: topHeight }]
+              : [{ y: joinY, height: bottomHeight }];
+        } else {
+          boxes = strandHighlightBoxes(sy, dsBottomY, splitStrands ? boxStrand : strand);
+        }
         return colRuns(seg.colStart, seg.colEnd, seg.row).flatMap(([visStart, len]) => {
           const x = getX(visStart);
           const width = len * cw;
           const items = boxes.map((box, bi) => (
             <rect
-              key={`selbg-${seg.row}-${seg.colStart}-${visStart}-${bi}`}
+              key={`selbg-${boxStrand}-${seg.row}-${seg.colStart}-${visStart}-${bi}`}
               x={x}
               y={box.y}
               width={width}
@@ -120,21 +138,50 @@ export const SelectionLayer = React.memo(function SelectionLayer({
             />
           ));
           if (!dsBottomY && strand === '-') {
-            items.push(
-              <rect
-                key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
-                x={x}
-                y={sy - 19}
-                width={width}
-                height={SEARCH_STRAND_BAR_HEIGHT}
-                fill={SEARCH_HIGHLIGHT_COLOR}
-                rx="1"
-              />,
-            );
+            if (negativeStrandLine) {
+              const lineProps = {
+                x1: x,
+                x2: x + width,
+                y1: sy - 19,
+                y2: sy - 19,
+                fill: 'none',
+                strokeLinecap: 'butt',
+              };
+              items.push(
+                <line
+                  key={`selbar-case-${seg.row}-${seg.colStart}-${visStart}`}
+                  {...lineProps}
+                  stroke={bgColor}
+                  strokeWidth="6"
+                />,
+                <line
+                  key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
+                  {...lineProps}
+                  stroke={currentSelColor}
+                  strokeWidth="2.5"
+                />,
+              );
+            } else {
+              items.push(
+                <rect
+                  key={`selbar-top-${seg.row}-${seg.colStart}-${visStart}`}
+                  x={x}
+                  y={sy - 19}
+                  width={width}
+                  height={SEARCH_STRAND_BAR_HEIGHT}
+                  fill={SEARCH_HIGHLIGHT_COLOR}
+                  rx="1"
+                />,
+              );
+            }
           }
           return items;
         });
-      })}
+      });
+  return (
+    <g style={{ pointerEvents: 'none' }}>
+      {renderSegments(splitStrands && strand === '-' ? [] : ranges, '+')}
+      {splitStrands && strand !== '+' && renderSegments(bottomRanges, '-')}
     </g>
   );
 });
@@ -156,20 +203,28 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   // bottom-strand characters get the same white overlay.
   bottomY = 0,
   selectionStrand = null,
+  bottomSelectionRange = null,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
   const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
-  const segs = ranges.flatMap(({ start, end }) => sp(start, end));
-  // Group segments by row
-  const byRow = {};
-  for (const seg of segs) {
-    (byRow[seg.row] || (byRow[seg.row] = [])).push(seg);
-  }
-  return Object.entries(byRow).map(([rowStr, rowSegs]) => {
+  const bottomRanges = bottomSelectionRange ? [bottomSelectionRange] : ranges;
+  const groupByRow = (items) => {
+    const byRow = {};
+    for (const { start, end } of items) {
+      for (const seg of sp(start, end)) {
+        (byRow[seg.row] || (byRow[seg.row] = [])).push(seg);
+      }
+    }
+    return byRow;
+  };
+  const byRow = groupByRow(ranges);
+  const bottomByRow = bottomSelectionRange ? groupByRow(bottomRanges) : byRow;
+  const rows = new Set([...Object.keys(byRow), ...Object.keys(bottomByRow)]);
+  return [...rows].map((rowStr) => {
     const row = parseInt(rowStr, 10);
     const sy = getSeqY(row);
     const rowStart = rowStarts[row];
-    const selText = (y, comp) => (
+    const selText = (y, comp, rowSegs) => (
       <text
         y={y}
         fontFamily={monoFont}
@@ -196,13 +251,13 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
           .flat()}
       </text>
     );
-    const strand = !isEnzymeSelection && bottomY > 0 ? selectionStrand : null;
-    const showTop = strand !== '-';
-    const showBottom = bottomY > 0 && strand !== '+';
+    const strand = bottomY > 0 ? selectionStrand : null;
+    const showTop = strand !== '-' && byRow[rowStr];
+    const showBottom = bottomY > 0 && strand !== '+' && bottomByRow[rowStr];
     return (
       <g key={`sel-${row}`}>
-        {showTop && selText(sy, false)}
-        {showBottom && selText(sy + bottomY, true)}
+        {showTop && selText(sy, false, byRow[rowStr])}
+        {showBottom && selText(sy + bottomY, true, bottomByRow[rowStr])}
       </g>
     );
   });

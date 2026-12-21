@@ -19,6 +19,11 @@ import { buildCDSData, isTranslatable } from './editor/translation';
 import useStreamLayout from './editor/useStreamLayout';
 import useAlignmentNavigation from './editor/useAlignmentNavigation';
 import useEditorSelection, { wholeFeatureSelectionId } from './editor/useEditorSelection';
+import {
+  enzymeFragmentRanges,
+  listenForStandaloneModifier,
+  nextSelectionStrand,
+} from './editor/selectionStrand';
 import useEnrichedPrimers from './editor/useEnrichedPrimers';
 import { findSelectedPrimer } from './editor/primerSelection';
 import useTrackPacking from './editor/useTrackPacking';
@@ -1203,6 +1208,69 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setSelectionMode,
   ]);
 
+  const [selectionStrandPreview, setSelectionStrandPreview] = useState(null);
+  const clearSelectionStrandPreview = useCallback(() => setSelectionStrandPreview(null), []);
+  const strandPreviewProps = useCallback(
+    (strand) => ({
+      onHover: () => setSelectionStrandPreview(strand),
+      onHoverEnd: clearSelectionStrandPreview,
+    }),
+    [clearSelectionStrandPreview],
+  );
+  const displayedSelectionStrand = selectionStrandPreview ?? selectionStrand;
+  const enzymeFragment = isEnzymeSelection
+    ? enzymeFragmentRanges(enzymes, selectedEnzymeIds)
+    : null;
+  const displayedEnzymeRange =
+    displayedSelectionStrand === '-' ? enzymeFragment?.antisense : enzymeFragment?.sense;
+  const displayedSelStart = displayedEnzymeRange?.start ?? selStart;
+  const displayedSelEnd = displayedEnzymeRange?.end ?? selEnd;
+  const displayedBottomSelectionRange = dsOn ? enzymeFragment?.antisense || null : null;
+  const canToggleSelectionStrand = isDna && hasSelection && selectionMode === 'text' && !isDragging;
+  const toggleSelectionStrand = useCallback(() => {
+    if (!canToggleSelectionStrand) return;
+    const next = nextSelectionStrand(selectionStrand, dsOn);
+    if (isEnzymeSelection) {
+      const fragment = enzymeFragmentRanges(enzymes, selectedEnzymeIds);
+      const range = next === '-' ? fragment?.antisense : fragment?.sense;
+      if (range) {
+        setSelStart(range.start);
+        setSelEnd(range.end);
+      }
+    }
+    setSelectionStrand(next);
+    setSelectionStrandPreview(null);
+  }, [
+    canToggleSelectionStrand,
+    selectionStrand,
+    dsOn,
+    isEnzymeSelection,
+    enzymes,
+    selectedEnzymeIds,
+    setSelStart,
+    setSelEnd,
+    setSelectionStrand,
+  ]);
+
+  useEffect(() => {
+    if (hidden) return undefined;
+    const ignoredTarget = (target) => {
+      const tag = target?.tagName?.toLowerCase();
+      return (
+        tag === 'input' ||
+        tag === 'textarea' ||
+        target?.isContentEditable ||
+        target?.closest?.('[role="dialog"], .nav-menu-content')
+      );
+    };
+    return listenForStandaloneModifier({
+      target: window,
+      canToggle: canToggleSelectionStrand,
+      isIgnored: ignoredTarget,
+      onToggle: toggleSelectionStrand,
+    });
+  }, [hidden, canToggleSelectionStrand, toggleSelectionStrand]);
+
   const {
     copySelection,
     copyAmplimer,
@@ -1220,6 +1288,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     selStart,
     selEnd,
     selectionSegments,
+    selectionStrand,
     hasTranslationSelection,
     selectionMode,
     translationBaseRange,
@@ -1231,6 +1300,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
     selectedPrimerSiteKeys,
     enrichedPrimers,
     topology,
+    enzymes,
+    isEnzymeSelection,
+    selectedEnzymeIds,
   });
 
   // Submit a sequence to NCBI BLAST (fixed preset per molecule type:
@@ -1282,12 +1354,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
           label: 'Copy (+) Strand',
           bold: !isRev,
           onSelect: () => copySelection('sense', { feature: f }),
+          ...strandPreviewProps('+'),
         },
         {
           icon: CopyMinus,
           label: 'Copy (−) Strand',
           bold: isRev,
           onSelect: () => copySelection('antisense', { feature: f }),
+          ...strandPreviewProps('-'),
         },
       ];
       const cds = cdsFeatureDataRef.current[f.id];
@@ -1318,7 +1392,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           },
         });
       }
-      showContextMenu(e.clientX, e.clientY, items);
+      showContextMenu(e.clientX, e.clientY, items, clearSelectionStrandPreview);
     },
     [
       cleanSeq,
@@ -1329,6 +1403,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       blastBusy,
       submitBlast,
       cdsFeatureDataRef,
+      strandPreviewProps,
+      clearSelectionStrandPreview,
     ],
   );
 
@@ -1508,6 +1584,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           icon: CopyPlus,
           label: 'Copy (+) Strand',
           onSelect: () => copySelection('sense', target),
+          ...strandPreviewProps('+'),
         },
       ];
       if (isDna) {
@@ -1515,6 +1592,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           icon: CopyMinus,
           label: 'Copy (−) Strand',
           onSelect: () => copySelection('antisense', target),
+          ...strandPreviewProps('-'),
         });
       }
       const db = await loadEnzymeDb();
@@ -1552,7 +1630,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           ],
         });
       }
-      showContextMenu(e.clientX, e.clientY, items);
+      showContextMenu(e.clientX, e.clientY, items, clearSelectionStrandPreview);
     },
     [
       enzymes,
@@ -1563,6 +1641,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       onOpenGel,
       handleOpenGel,
       selectedEnzymeIds,
+      strandPreviewProps,
+      clearSelectionStrandPreview,
     ],
   );
 
@@ -1656,12 +1736,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
           icon: CopyPlus,
           label: 'Copy (+) Strand',
           onSelect: () => copySelection('sense'),
+          ...strandPreviewProps('+'),
         });
         if (isDna) {
           items.push({
             icon: CopyMinus,
             label: 'Copy (−) Strand',
             onSelect: () => copySelection('antisense'),
+            ...strandPreviewProps('-'),
           });
         }
         if (isEnzymeSelection && onOpenGel && selectedEnzymeIds.length > 0) {
@@ -1725,7 +1807,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           })),
         });
       }
-      showContextMenu(e.clientX, e.clientY, items);
+      showContextMenu(e.clientX, e.clientY, items, clearSelectionStrandPreview);
     },
     [
       hasSelection,
@@ -1753,6 +1835,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       selectedEnzymeIds,
       onOpenGel,
       handleOpenGel,
+      strandPreviewProps,
+      clearSelectionStrandPreview,
     ],
   );
 
@@ -1947,7 +2031,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           (selectionMode === 'primer' && selectedPrimerIds.length === 1)
         ) {
           e.preventDefault();
-          copySelection('sense');
+          copySelection();
         }
       }
 
@@ -3051,15 +3135,17 @@ const SequenceEditor = React.memo(function SequenceEditor({
               hasSelection={hasSelection}
               selectionMode={selectionMode}
               isEnzymeSelection={isEnzymeSelection}
-              selStart={selStart}
-              selEnd={selEnd}
+              selStart={displayedSelStart}
+              selEnd={displayedSelEnd}
               selectionSegments={selectionSegments}
               getSeqY={getSeqY}
               sp={sp}
               currentSelColor={currentSelColor}
               colRuns={colRuns}
               dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
-              selectionStrand={selectionStrand}
+              selectionStrand={displayedSelectionStrand}
+              negativeStrandLine={!searchOpen}
+              bottomSelectionRange={displayedBottomSelectionRange}
             />
             {/* rna/protein are single-strand: no alignment/enzyme/primer layers */}
             {isDna && (
@@ -3179,8 +3265,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
               hasSelection={hasSelection}
               selectionMode={selectionMode}
               isEnzymeSelection={isEnzymeSelection}
-              selStart={selStart}
-              selEnd={selEnd}
+              selStart={displayedSelStart}
+              selEnd={displayedSelEnd}
               selectionSegments={selectionSegments}
               cleanSeq={cleanSeq}
               getSeqY={getSeqY}
@@ -3188,7 +3274,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
               rowStarts={rowStarts}
               colVis={colVis}
               bottomY={dsOn ? DS_BOTTOM_Y : 0}
-              selectionStrand={selectionStrand}
+              selectionStrand={displayedSelectionStrand}
+              bottomSelectionRange={displayedBottomSelectionRange}
             />
             {isDna && (
               <TranslationSelectionLayer

@@ -143,7 +143,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     setSelStartValue(restoreState.selStart ?? null);
     setSelEndValue(restoreState.selEnd ?? null);
     setSelectionSegments(restoreState.selectionSegments ?? null);
-    setSelectionStrand(null);
+    setSelectionStrand(restoreState.selectionStrand ?? null);
     setSelectionMode(restoreState.selectionMode ?? 'text');
     setSelectedPrimerIds(restoreState.selectedPrimerIds ?? []);
     setSelectedPrimerSiteKeys(restoreState.selectedPrimerSiteKeys ?? []);
@@ -166,6 +166,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       selStart,
       selEnd,
       selectionSegments,
+      selectionStrand,
       selectionMode,
       selectedPrimerIds,
       selectedPrimerSiteKeys,
@@ -180,6 +181,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
       selStart,
       selEnd,
       selectionSegments,
+      selectionStrand,
       selectionMode,
       selectedPrimerIds,
       selectedPrimerSiteKeys,
@@ -193,6 +195,7 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
     selStart,
     selEnd,
     selectionSegments,
+    selectionStrand,
     selectionMode,
     selectedPrimerIds,
     selectedPrimerSiteKeys,

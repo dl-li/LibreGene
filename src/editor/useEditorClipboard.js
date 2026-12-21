@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { featureSelRange } from '../editorConstants';
 import { matchedSeqOf, reverseComplement } from './seqUtils';
 import { buildAmplimer, findSelectedPrimer, getSelectedPrimerPair } from './primerSelection';
+import { enzymeFragmentRanges } from './selectionStrand';
 import {
   collectAnnotations,
   parseMetaFromPasteEvent,
@@ -43,6 +44,7 @@ export default function useEditorClipboard({
   selStart,
   selEnd,
   selectionSegments,
+  selectionStrand,
   hasTranslationSelection,
   selectionMode,
   translationBaseRange,
@@ -54,13 +56,16 @@ export default function useEditorClipboard({
   selectedPrimerSiteKeys,
   enrichedPrimers,
   topology,
+  enzymes,
+  isEnzymeSelection,
+  selectedEnzymeIds,
 }) {
   const writeClipboard = useCallback((text) => {
     if (text) writePlainClipboard(text).catch(() => {});
   }, []);
 
   const copySelection = useCallback(
-    (mode = 'sense', target = null) => {
+    (mode = null, target = null) => {
       if (mode === 'translation') {
         const feature = target?.feature;
         const cds = feature
@@ -81,6 +86,7 @@ export default function useEditorClipboard({
         return;
       }
 
+      const copyMode = mode || (selectionStrand === '-' ? 'antisense' : 'sense');
       const primer =
         target?.primer ||
         (selectionMode === 'primer' && selectedPrimerIds.length === 1
@@ -90,7 +96,7 @@ export default function useEditorClipboard({
         const matched = matchedSeqOf(primer, cleanSeq);
         const sequence =
           primer.primerSeq || (primer.isFwd === false ? reverseComplement(matched) : matched);
-        writeClipboard(mode === 'antisense' ? reverseComplement(sequence) : sequence);
+        writeClipboard(copyMode === 'antisense' ? reverseComplement(sequence) : sequence);
         return;
       }
 
@@ -133,12 +139,22 @@ export default function useEditorClipboard({
         segments = selectionSegments;
       }
 
+      if (!target && isEnzymeSelection) {
+        const fragment = enzymeFragmentRanges(enzymes, selectedEnzymeIds);
+        const range = copyMode === 'antisense' ? fragment?.antisense : fragment?.sense;
+        if (range) {
+          start = range.start;
+          end = range.end;
+          segments = null;
+        }
+      }
+
       if (start === undefined || start === null || end === undefined || end === null) return;
       const ranges = segments?.length ? segments : rangeSegments(start, end, cleanSeq.length);
       const sense = sliceSegments(cleanSeq, ranges);
       if (!sense) return;
-      const text = mode === 'antisense' ? reverseComplement(sense) : sense;
-      if (mode === 'sense') {
+      const text = copyMode === 'antisense' ? reverseComplement(sense) : sense;
+      if (copyMode === 'sense') {
         const meta = collectAnnotations({ features, primers }, start, end, cleanSeq.length, ranges);
         writeAnnotatedClipboard(text, meta);
       } else {
@@ -151,6 +167,7 @@ export default function useEditorClipboard({
       selStart,
       selEnd,
       selectionSegments,
+      selectionStrand,
       hasTranslationSelection,
       translationSel,
       cdsFeatureDataRef,
@@ -161,6 +178,9 @@ export default function useEditorClipboard({
       selectedPrimerIds,
       selectedPrimerSiteKeys,
       enrichedPrimers,
+      enzymes,
+      isEnzymeSelection,
+      selectedEnzymeIds,
     ],
   );
 

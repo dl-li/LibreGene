@@ -8,7 +8,13 @@ import {
   TranslationSelectionLayer,
 } from '../editor/layers/selectionLayers';
 import { wholeFeatureSelectionId } from '../editor/useEditorSelection';
-import { cw, getX } from '../editorConstants';
+import {
+  enzymeFragmentRanges,
+  listenForStandaloneModifier,
+  nextSelectionStrand,
+} from '../editor/selectionStrand';
+import { ContextMenuLeaf } from '../components/ContextMenuHost';
+import { bgColor, cw, getX } from '../editorConstants';
 
 const feature = {
   id: 'f1',
@@ -300,5 +306,225 @@ describe('translation selection rendering', () => {
     expect(html.match(/<text/g)).toHaveLength(2);
     expect(html.match(/<tspan/g)).toHaveLength(6);
     expect(html.replace(/<[^>]+>/g, '')).toBe('ATGTAC');
+  });
+});
+
+describe('strand selection state', () => {
+  it('alternates between the default and negative strand in single-strand mode', () => {
+    expect(nextSelectionStrand(null, false)).toBe('-');
+    expect(nextSelectionStrand('-', false)).toBeNull();
+    expect(nextSelectionStrand('+', false)).toBe('-');
+  });
+
+  it('alternates between negative and positive strands in double-strand mode', () => {
+    expect(nextSelectionStrand(null, true)).toBe('-');
+    expect(nextSelectionStrand('-', true)).toBe('+');
+    expect(nextSelectionStrand('+', true)).toBe('-');
+  });
+
+  it('uses the actual top and bottom cuts for a two-enzyme fragment', () => {
+    const enzymes = [
+      { id: 'e1', cutIndex: 2, botCutIndex: 4 },
+      { id: 'e2', cutPairs: [{ topCutIndex: 10, botCutIndex: 12 }] },
+    ];
+    expect(enzymeFragmentRanges(enzymes, ['e1_p0', 'e2_p0'])).toEqual({
+      sense: { start: 2, end: 9 },
+      antisense: { start: 4, end: 11 },
+    });
+    expect(enzymeFragmentRanges(enzymes, ['e2_p0', 'e1_p0'])).toEqual({
+      sense: { start: 2, end: 9 },
+      antisense: { start: 4, end: 11 },
+    });
+  });
+});
+
+describe('ordinary strand selection rendering', () => {
+  const layerProps = {
+    hasSelection: true,
+    selectionMode: 'text',
+    selStart: 0,
+    selEnd: 2,
+    selectionSegments: null,
+    cleanSeq: 'ATGCCC',
+    getSeqY: () => 40,
+    sp: () => [{ row: 0, colStart: 0, colEnd: 2 }],
+    rowStarts: [0],
+    colVis: (col) => col,
+    colRuns: (start, end) => [[start, end - start + 1]],
+  };
+
+  it.each([
+    ['#3e2723', false],
+    ['#1e40af', true],
+  ])('draws a cased negative-strand line with selection color %s', (color, isEnzymeSelection) => {
+    const html = renderToString(
+      <SelectionLayer
+        {...layerProps}
+        currentSelColor={color}
+        isEnzymeSelection={isEnzymeSelection}
+        selectionStrand="-"
+        negativeStrandLine
+      />,
+    );
+    expect(html.match(/<line/g)).toHaveLength(2);
+    expect(html).toContain(`stroke="${bgColor}"`);
+    expect(html).toContain(`stroke="${color}"`);
+    expect(html).toContain('stroke-width="6"');
+    expect(html).toContain('stroke-width="2.5"');
+    expect(html.match(/stroke-linecap="butt"/g)).toHaveLength(2);
+    expect(html).toContain(`x1="${getX(0)}"`);
+    expect(html).toContain(`x2="${getX(0) + 3 * cw}"`);
+    expect(html).toContain('y1="21"');
+  });
+
+  it('restricts blue enzyme selections to the negative strand in double-strand mode', () => {
+    const props = {
+      ...layerProps,
+      isEnzymeSelection: true,
+      currentSelColor: '#1e40af',
+      selectionStrand: '-',
+    };
+    const background = renderToString(<SelectionLayer {...props} dsBottomY={28} />);
+    const text = renderToString(<SeqSelLayer {...props} bottomY={28} />);
+    expect(background).toContain('y="55"');
+    expect(background).not.toContain('y="26"');
+    expect(text).toContain('y="68"');
+    expect(text).not.toContain('y="40"');
+  });
+});
+
+describe('context menu strand previews', () => {
+  it('wires hover and hover-end callbacks on leaf items', () => {
+    const onHover = vi.fn();
+    const onHoverEnd = vi.fn();
+    const leaf = ContextMenuLeaf({
+      item: { label: 'Copy (−) Strand', onHover, onHoverEnd },
+      onActivate: vi.fn(),
+    });
+    leaf.props.onMouseEnter();
+    expect(onHover).toHaveBeenCalledOnce();
+    leaf.props.onMouseLeave();
+    expect(onHoverEnd).toHaveBeenCalledOnce();
+  });
+});
+
+describe('standalone modifier handling', () => {
+  function harness(canToggle = true) {
+    const target = new globalThis.EventTarget();
+    const onToggle = vi.fn();
+    const stop = listenForStandaloneModifier({
+      target,
+      canToggle,
+      isIgnored: () => false,
+      onToggle,
+    });
+    const key = (type, value, repeat = false) => {
+      const event = new globalThis.Event(type, { cancelable: true });
+      Object.assign(event, { key: value, repeat });
+      target.dispatchEvent(event);
+      return event;
+    };
+    return { target, onToggle, stop, key };
+  }
+
+  it.each(['Shift', 'Alt'])('toggles after a standalone %s press and release', (modifier) => {
+    const { onToggle, stop, key } = harness();
+    key('keydown', modifier);
+    key('keyup', modifier);
+    expect(onToggle).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('does not toggle for Shift+click or Shift+keyboard shortcuts', () => {
+    const click = harness();
+    click.key('keydown', 'Shift');
+    click.target.dispatchEvent(new globalThis.Event('mousedown'));
+    click.key('keyup', 'Shift');
+    expect(click.onToggle).not.toHaveBeenCalled();
+    click.stop();
+
+    const shortcut = harness();
+    shortcut.key('keydown', 'Shift');
+    shortcut.key('keydown', 'ArrowLeft');
+    shortcut.key('keyup', 'Shift');
+    expect(shortcut.onToggle).not.toHaveBeenCalled();
+    shortcut.stop();
+  });
+
+  it('ignores repeated keydown events and unavailable selections', () => {
+    const repeated = harness();
+    repeated.key('keydown', 'Shift');
+    repeated.key('keydown', 'Shift', true);
+    repeated.key('keyup', 'Shift');
+    expect(repeated.onToggle).toHaveBeenCalledOnce();
+    repeated.stop();
+
+    const unavailable = harness(false);
+    unavailable.key('keydown', 'Alt');
+    unavailable.key('keyup', 'Alt');
+    expect(unavailable.onToggle).not.toHaveBeenCalled();
+    unavailable.stop();
+  });
+});
+
+describe('exact double-strand enzyme fragment rendering', () => {
+  const layerProps = {
+    hasSelection: true,
+    selectionMode: 'text',
+    isEnzymeSelection: true,
+    selStart: 2,
+    selEnd: 9,
+    selectionSegments: null,
+    bottomSelectionRange: { start: 4, end: 12 },
+    cleanSeq: 'AACCGGTTAACCGGTT',
+    getSeqY: () => 40,
+    sp: (start, end) => [{ row: 0, colStart: start, colEnd: end }],
+    rowStarts: [0],
+    colVis: (col) => col,
+    colRuns: (start, end) => [[start, end - start + 1]],
+    currentSelColor: '#1e40af',
+  };
+
+  it('uses separate cut ranges with connected boxes and ordinary outer boundaries', () => {
+    const background = renderToString(<SelectionLayer {...layerProps} dsBottomY={28} />);
+    expect(background.match(/<rect/g)).toHaveLength(2);
+    expect(background).toContain(`x="${getX(2)}" y="21" width="${8 * cw}" height="29"`);
+    expect(background).toContain(`x="${getX(4)}" y="50" width="${9 * cw}" height="27.2"`);
+    expect(background).not.toContain('height="56.2"');
+
+    const text = renderToString(<SeqSelLayer {...layerProps} bottomY={28} />);
+    expect(text.match(/<tspan/g)).toHaveLength(17);
+    const top = text.match(/<text y="40"[^>]*>.*?<\/text>/)?.[0] || '';
+    const bottom = text.match(/<text y="68"[^>]*>.*?<\/text>/)?.[0] || '';
+    expect(top).toContain(`x="${getX(2) + cw / 2}"`);
+    expect(top).not.toContain(`x="${getX(10) + cw / 2}"`);
+    expect(bottom).toContain(`x="${getX(4) + cw / 2}"`);
+    expect(bottom).toContain(`x="${getX(12) + cw / 2}"`);
+    expect(bottom).not.toContain(`x="${getX(2) + cw / 2}"`);
+    expect(bottom).not.toContain(`x="${getX(3) + cw / 2}"`);
+  });
+
+  it('uses narrow strand boxes when only one strand is selected', () => {
+    const plus = renderToString(
+      <SelectionLayer {...layerProps} dsBottomY={28} selectionStrand="+" />,
+    );
+    expect(plus.match(/<rect/g)).toHaveLength(1);
+    expect(plus).toContain(`x="${getX(2)}" y="26" width="${8 * cw}" height="18"`);
+    expect(plus).not.toContain('y="21"');
+
+    const minus = renderToString(
+      <SelectionLayer {...layerProps} dsBottomY={28} selectionStrand="-" />,
+    );
+    expect(minus.match(/<rect/g)).toHaveLength(1);
+    expect(minus).toContain(`x="${getX(4)}" y="55" width="${9 * cw}" height="18"`);
+    expect(minus).not.toContain('y="50"');
+  });
+
+  it('keeps ordinary double-strand selections as a full block without a bottom override', () => {
+    const props = { ...layerProps, bottomSelectionRange: null };
+    const html = renderToString(<SelectionLayer {...props} dsBottomY={28} />);
+    expect(html.match(/<rect/g)).toHaveLength(1);
+    expect(html).toContain('y="21"');
+    expect(html).toContain('height="56.2"');
   });
 });

@@ -91,7 +91,14 @@ function SubMenuItem({ item, renderLeaf }) {
 
 export function ContextMenuLeaf({ item, onActivate }) {
   return (
-    <button type="button" disabled={item.disabled} className={itemClass(item)} onClick={onActivate}>
+    <button
+      type="button"
+      disabled={item.disabled}
+      className={itemClass(item)}
+      onClick={onActivate}
+      onMouseEnter={item.onHover}
+      onMouseLeave={item.onHoverEnd}
+    >
       {item.icon && <item.icon />}
       <span>
         <T>{item.label}</T>
@@ -105,13 +112,20 @@ export default function ContextMenuHost() {
   const [pos, setPos] = useState(null);
   const [confirmRefresh, setConfirmRefresh] = useState(false);
   const menuRef = useRef(null);
+  const menuOnCloseRef = useRef(null);
   const confirmRef = useWheelContainment();
 
-  const close = useCallback(() => setMenu(null), []);
+  const close = useCallback(() => {
+    menuOnCloseRef.current?.();
+    menuOnCloseRef.current = null;
+    setMenu(null);
+  }, []);
 
   useEffect(() => {
     const onCustom = (e) => {
-      const { x, y, items } = e.detail || {};
+      const { x, y, items, onClose } = e.detail || {};
+      menuOnCloseRef.current?.();
+      menuOnCloseRef.current = onClose || null;
       setPos(null);
       setMenu({ x, y, items: items || [] });
     };
@@ -121,6 +135,8 @@ export default function ContextMenuHost() {
       // 具体组件已通过 showContextMenu 处理（preventDefault + stopPropagation）
       if (e.defaultPrevented) return;
       e.preventDefault();
+      menuOnCloseRef.current?.();
+      menuOnCloseRef.current = null;
       // 其余区域只给 Refresh（开发用）
       setPos(null);
       setMenu({ x: e.clientX, y: e.clientY, items: [] });
@@ -128,6 +144,8 @@ export default function ContextMenuHost() {
     window.addEventListener(CONTEXT_MENU_EVENT, onCustom);
     window.addEventListener('contextmenu', onNativeContextMenu);
     return () => {
+      menuOnCloseRef.current?.();
+      menuOnCloseRef.current = null;
       window.removeEventListener(CONTEXT_MENU_EVENT, onCustom);
       window.removeEventListener('contextmenu', onNativeContextMenu);
     };

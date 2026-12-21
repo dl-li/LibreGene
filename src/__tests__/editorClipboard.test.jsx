@@ -32,6 +32,7 @@ function renderClipboard(overrides = {}) {
       selStart={null}
       selEnd={null}
       selectionSegments={null}
+      selectionStrand={null}
       hasTranslationSelection
       selectionMode="translation"
       translationBaseRange={() => [3, 8]}
@@ -42,6 +43,9 @@ function renderClipboard(overrides = {}) {
       selectedPrimerSiteKeys={[]}
       enrichedPrimers={[]}
       topology="linear"
+      enzymes={[]}
+      isEnzymeSelection={false}
+      selectedEnzymeIds={[]}
       {...overrides}
     />,
   );
@@ -282,5 +286,53 @@ describe('useEditorClipboard', () => {
 
     clipboard.copySelection('translation', { feature });
     expect(writeText).toHaveBeenLastCalledWith('MK');
+  });
+
+  it('uses the selected negative strand for default copy and preserves explicit strand choices', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 0,
+      selEnd: 3,
+      selectionStrand: '-',
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('GTTT');
+
+    clipboard.copySelection('sense');
+    expect(writeText).toHaveBeenLastCalledWith('AAAC');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('GTTT');
+  });
+
+  it('copies a two-enzyme fragment between the requested strand cuts', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 4,
+      selEnd: 11,
+      selectionStrand: '-',
+      isEnzymeSelection: true,
+      selectedEnzymeIds: ['e1_p0', 'e2_p0'],
+      enzymes: [
+        { id: 'e1', cutIndex: 2, botCutIndex: 4 },
+        { id: 'e2', cutIndex: 10, botCutIndex: 12 },
+      ],
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('AAACCCGG');
+
+    clipboard.copySelection('sense');
+    expect(writeText).toHaveBeenLastCalledWith('ACCCGGGT');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('AAACCCGG');
   });
 });
