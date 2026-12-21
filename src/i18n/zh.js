@@ -129,6 +129,8 @@ export const zh = {
   'Open in new window': '在新窗口中打开',
   'No map is available for the current project.': '当前项目没有可显示的图谱。',
   'Examine Secondary Structure': '查看二级结构',
+  'No RNA secondary structure is available for the current project.':
+    '当前项目没有可显示的 RNA 二级结构。',
   'Examine Dotplot': '查看点阵图',
   'Show as Background': '显示为背景',
   Circular: '环状',

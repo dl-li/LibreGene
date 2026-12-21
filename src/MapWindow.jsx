@@ -5,16 +5,12 @@ import {
   emitMapFeatureOpen,
   emitMapSelection,
   emitMapWindowReady,
-  getProjectById,
-  getProjects,
   isTauri,
-  listenActiveProjectChanged,
   listenEditorBackground,
   listenEditorMapSelection,
-  listenProjectUpdates,
   emitEditorBackground,
 } from './tauriApi';
-import { fileStemOf } from './recentFiles';
+import useWindowProject, { windowProjectName } from './useWindowProject';
 
 function readBackgrounds() {
   const fallback = { dna: 'none', rna: 'none', protein: 'none' };
@@ -25,87 +21,20 @@ function readBackgrounds() {
   }
 }
 
-export function mapProjectName(project, projectId) {
-  if (project?.name && project.name !== projectId) return project.name;
-  return fileStemOf(projectId);
-}
-
-export function mapDataFromUpdate(message, projectId) {
-  if (!projectId || !message) return null;
-  if (message.activeId === projectId && message.data?.sequence) return message.data;
-  return message.projectData?.[projectId]?.sequence ? message.projectData[projectId] : null;
-}
-
 export default function MapWindow() {
   const { t } = useTranslation();
-  const [project, setProject] = useState(null);
-  const [activeId, setActiveId] = useState(null);
+  const { project, activeId, activeIdRef } = useWindowProject();
   const [selection, setSelection] = useState(null);
   const [backgrounds, setBackgrounds] = useState(readBackgrounds);
-  const activeIdRef = useRef(null);
-  const loadVersionRef = useRef(0);
   const selectionsRef = useRef({});
 
-  const loadProject = useCallback(async (projectId) => {
-    const version = ++loadVersionRef.current;
-    activeIdRef.current = projectId;
-    setActiveId(projectId);
-    setProject(null);
-    setSelection(selectionsRef.current[projectId] || null);
-    if (!projectId) return;
-    try {
-      const data = await getProjectById(projectId, 'all');
-      if (
-        version === loadVersionRef.current &&
-        activeIdRef.current === projectId &&
-        data &&
-        !data.error
-      ) {
-        setProject(data);
-      }
-    } catch {
-      if (version === loadVersionRef.current) setProject(null);
-    }
-  }, []);
+  useEffect(() => {
+    setSelection(selectionsRef.current[activeId] || null);
+  }, [activeId]);
 
   useEffect(() => {
-    let cancelled = false;
-    const listener = listenProjectUpdates((message) => {
-      if (message.activeId !== undefined && message.activeId !== activeIdRef.current) {
-        loadProject(message.activeId || null);
-        return;
-      }
-      const currentId = activeIdRef.current;
-      const data = mapDataFromUpdate(message, currentId);
-      if (data) {
-        loadVersionRef.current += 1;
-        setProject(data);
-      } else if (currentId && message.changedProjectId === currentId) {
-        loadProject(currentId);
-      }
-    });
-    getProjects()
-      .then((data) => {
-        if (!cancelled && loadVersionRef.current === 0 && data && !data.error) {
-          loadProject(data.activeId || null);
-        }
-      })
-      .catch(() => {});
     emitMapWindowReady();
-    return () => {
-      cancelled = true;
-      listener.close();
-    };
-  }, [loadProject]);
-
-  useEffect(() => {
-    const listener = listenActiveProjectChanged((message) => {
-      if (message?.projectId && message.projectId !== activeIdRef.current) {
-        loadProject(message.projectId);
-      }
-    });
-    return () => listener.close();
-  }, [loadProject]);
+  }, []);
 
   useEffect(() => {
     const listener = listenEditorMapSelection((message) => {
@@ -114,7 +43,7 @@ export default function MapWindow() {
       if (message.projectId === activeIdRef.current) setSelection(message.selection || null);
     });
     return () => listener.close();
-  }, []);
+  }, [activeIdRef]);
 
   useEffect(() => {
     const listener = listenEditorBackground((value) => {
@@ -125,7 +54,7 @@ export default function MapWindow() {
     return () => listener.close();
   }, []);
 
-  const name = mapProjectName(project, activeId);
+  const name = windowProjectName(project, activeId);
   useEffect(() => {
     if (!isTauri) return;
     const title = name ? `${name} — ${t('Map')}` : `LibreGene ${t('Map')}`;
@@ -159,7 +88,7 @@ export default function MapWindow() {
     selectionsRef.current[projectId] = next;
     setSelection(next);
     emitMapSelection(projectId, next);
-  }, []);
+  }, [activeIdRef]);
 
   const clear = useCallback(() => {
     const projectId = activeIdRef.current;
@@ -167,7 +96,7 @@ export default function MapWindow() {
     selectionsRef.current[projectId] = null;
     setSelection(null);
     emitMapSelection(projectId, null);
-  }, []);
+  }, [activeIdRef]);
 
   if (!project?.sequence) {
     return (

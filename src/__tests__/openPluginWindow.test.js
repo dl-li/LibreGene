@@ -53,6 +53,27 @@ describe('openPluginWindow', () => {
     );
   });
 
+  it('opens RNA folding in its independent plugin window', async () => {
+    mocks.WebviewWindow.getByLabel.mockResolvedValue(null);
+    const [{ openPluginWindow }, { default: rnaFoldPlugin }] = await Promise.all([
+      import('../openPluginWindow'),
+      import('../plugins/builtin/rnaFold'),
+    ]);
+
+    await openPluginWindow(rnaFoldPlugin);
+
+    expect(rnaFoldPlugin.dialogLoader).toBeUndefined();
+    expect(mocks.WebviewWindow.getByLabel).toHaveBeenCalledWith('plugin-rna-fold');
+    expect(mocks.WebviewWindow).toHaveBeenCalledWith(
+      'plugin-rna-fold',
+      expect.objectContaining({
+        url: 'index.html?pluginWindow=rnaFold',
+        title: 'LibreGene RNA Secondary Structure',
+        center: true,
+      }),
+    );
+  });
+
   it('shows and focuses the existing plugin window', async () => {
     const existing = { show: vi.fn().mockResolvedValue(), setFocus: vi.fn().mockResolvedValue() };
     mocks.WebviewWindow.getByLabel.mockResolvedValue(existing);

@@ -23,6 +23,7 @@ import ContinuousAlignmentNavigator from './workspace/ContinuousAlignmentNavigat
 import { mapTextColorPalette } from './editor/textColors';
 import { allowsNativeVerticalScroll } from './editor/continuousLayout';
 import { openMapWindow } from './openMapWindow';
+import { openPluginWindow } from './openPluginWindow';
 import {
   loadProviderData,
   buildProviderIndex,
@@ -46,6 +47,8 @@ import WorkspaceError from './components/WorkspaceError';
 import { useTranslation } from './i18n';
 import { isNativeSavePath, nativeSaveExtension, nativeSaveFileName } from './saveFormats';
 import { fileStemOf } from './recentFiles';
+
+const openRnaFoldWindow = () => openPluginWindow(plugins.find((plugin) => plugin.id === 'rnaFold'));
 
 function ProjectWorkspace({
   projectId,
@@ -1290,11 +1293,7 @@ function ProjectWorkspace({
               onAddAlignmentFile={handleAddAlignment}
               onAddAlignmentText={() => setAlignTextOpen(true)}
               onManageAlignments={() => setPluginDialogs((prev) => ({ ...prev, alignment: true }))}
-              onOpenRnaFold={
-                pluginGate('rnaFold')
-                  ? () => setPluginDialogs((prev) => ({ ...prev, rnaFold: true }))
-                  : undefined
-              }
+              onOpenRnaFold={pluginGate('rnaFold') ? openRnaFoldWindow : undefined}
               onOpenCodonOptimization={
                 pluginGate('codonOptimization')
                   ? () => setPluginDialogs((prev) => ({ ...prev, codonOptimization: true }))
