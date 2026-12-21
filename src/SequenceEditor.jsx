@@ -3182,7 +3182,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               colRuns={colRuns}
               dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
               selectionStrand={displayedSelectionStrand}
-              negativeStrandLine={!searchOpen}
+              negativeStrandLine
               bottomSelectionRange={displayedBottomSelectionRange}
             />
             {/* rna/protein are single-strand: no alignment/enzyme/primer layers */}

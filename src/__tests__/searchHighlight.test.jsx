@@ -1,6 +1,6 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { cw, getX } from '../editorConstants';
+import { bgColor, cw, getX } from '../editorConstants';
 import { findSeqMatches } from '../searchUtils';
 import SearchHighlightLayer, {
   DS_STRAND_BOX_HEIGHT,
@@ -175,25 +175,35 @@ describe('strand-aware active search selection', () => {
     expect(bothText).toContain('y="68"');
   });
 
-  it('adds a top indicator bar only to active negative-strand selections in single-strand mode', () => {
+  it('adds a cased top line only to active negative-strand selections in single-strand mode', () => {
     const barFill = `fill="${SEARCH_HIGHLIGHT_COLOR}"`;
     const minusBg = renderToString(
       <svg>
-        <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand="-" />
+        <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand="-" negativeStrandLine />
       </svg>,
     );
-    expect(minusBg).toContain(
-      `y="21" width="${3 * cw}" height="${SEARCH_STRAND_BAR_HEIGHT}" ${barFill}`,
-    );
-    expect(minusBg).not.toContain('y="46.5"');
+    expect(minusBg.match(/<line/g)).toHaveLength(2);
+    expect(minusBg).toContain(`stroke="${bgColor}"`);
+    expect(minusBg).toContain(`stroke="${baseProps.currentSelColor}"`);
+    expect(minusBg.match(/stroke-linecap="butt"/g)).toHaveLength(2);
+    expect(minusBg).toContain(`x1="${getX(0)}"`);
+    expect(minusBg).toContain(`x2="${getX(0) + 3 * cw}"`);
+    expect(minusBg).toContain('y1="21"');
+    expect(minusBg).not.toContain(barFill);
 
     for (const strand of ['+', 'both']) {
       const html = renderToString(
         <svg>
-          <SelectionLayer {...baseProps} dsBottomY={0} selectionStrand={strand} />
+          <SelectionLayer
+            {...baseProps}
+            dsBottomY={0}
+            selectionStrand={strand}
+            negativeStrandLine
+          />
         </svg>,
       );
       expect(html).not.toContain(barFill);
+      expect(html).not.toContain('<line');
     }
   });
 });
