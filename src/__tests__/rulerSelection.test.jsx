@@ -50,21 +50,42 @@ describe('selected ruler rendering', () => {
 });
 
 describe('ruler selection ranges', () => {
-  it('includes segmented and separate bottom-strand text selections', () => {
+  it('intersects segmented top and bottom selections', () => {
     expect(
       rulerSelectionRanges({
         hasSelection: true,
         selectionSegments: [
-          { start: 1, end: 2 },
-          { start: 7, end: 8 },
+          { start: 1, end: 4 },
+          { start: 7, end: 9 },
         ],
-        bottomSelectionRange: { start: 3, end: 5 },
+        bottomSelectionRange: { start: 3, end: 8 },
       }),
     ).toEqual([
-      { start: 1, end: 2 },
+      { start: 3, end: 4 },
       { start: 7, end: 8 },
-      { start: 3, end: 5 },
     ]);
+  });
+
+  it('leaves staggered enzyme overhangs in the default ruler color', () => {
+    expect(
+      rulerSelectionRanges({
+        hasSelection: true,
+        selStart: 2,
+        selEnd: 9,
+        bottomSelectionRange: { start: 4, end: 12 },
+      }),
+    ).toEqual([{ start: 4, end: 9 }]);
+  });
+
+  it.each(['+', '-'])('leaves the ruler unchanged for a %s single-strand selection', (strand) => {
+    expect(
+      rulerSelectionRanges({
+        hasSelection: true,
+        selStart: 2,
+        selEnd: 9,
+        selectionStrand: strand,
+      }),
+    ).toEqual([]);
   });
 
   it('uses the actual bases of every selected codon', () => {

@@ -26,6 +26,18 @@ function contiguousRanges(bases) {
   return ranges;
 }
 
+function intersectRanges(ranges, other) {
+  const intersections = [];
+  for (const range of ranges) {
+    for (const bottom of other) {
+      const start = Math.max(range.start, bottom.start);
+      const end = Math.min(range.end, bottom.end);
+      if (start <= end) intersections.push({ start, end });
+    }
+  }
+  return intersections;
+}
+
 export function amplimerSelectionRanges({
   selectedPrimerIds,
   selectedPrimerSiteKeys,
@@ -57,6 +69,7 @@ export function rulerSelectionRanges({
   selEnd,
   selectionSegments,
   bottomSelectionRange,
+  selectionStrand,
   translationSel,
   cdsFeatureData,
   selectedPrimerIds,
@@ -66,8 +79,9 @@ export function rulerSelectionRanges({
   topology,
 }) {
   if (hasSelection) {
+    if (selectionStrand === '+' || selectionStrand === '-') return [];
     const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
-    return bottomSelectionRange ? [...ranges, bottomSelectionRange] : ranges;
+    return bottomSelectionRange ? intersectRanges(ranges, [bottomSelectionRange]) : ranges;
   }
   if (selectionMode === 'translation') {
     return contiguousRanges(translationSelectionBases(translationSel, cdsFeatureData));
