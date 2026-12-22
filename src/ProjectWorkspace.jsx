@@ -1122,6 +1122,7 @@ function ProjectWorkspace({
     alignmentEnabled,
     addAlignmentFiles,
     isDirtyRef,
+    projectIdRef,
     setPluginDialogs,
     setPrimerOverviewOpen,
   ]);
