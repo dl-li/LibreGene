@@ -73,6 +73,28 @@ describe('useEditorClipboard', () => {
     expect(writeText).toHaveBeenCalledWith('CCCGGG');
   });
 
+  it('copies the negative strand by default when a codon selection selects the negative strand', () => {
+    const clipboard = renderClipboard({
+      cleanSeq: 'ACGTTGCATGCA',
+      selectionStrand: '-',
+      translationSel: { featureId: 'cds', startCodon: 0, endCodon: 0 },
+      cdsFeatureDataRef: {
+        current: {
+          cds: {
+            codingBases: [4, 3, 2],
+            trans: [{ aa: 'M', bases: [4, 3, 2] }],
+          },
+        },
+      },
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('AAC');
+
+    clipboard.copySelection('sense');
+    expect(writeText).toHaveBeenLastCalledWith('GTT');
+  });
+
   it('keeps explicit translation copy available', () => {
     renderClipboard().copySelection('translation');
 

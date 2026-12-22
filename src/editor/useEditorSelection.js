@@ -112,13 +112,14 @@ export default function useEditorSelection({ restoreState, onSelectionChange, to
   }, [clearPrimerAndTranslationSelection]);
 
   const startTranslationSelection = useCallback(
-    (featureId, codon) => {
+    (featureId, codon, strand = null) => {
       setSelectionMode('translation');
       setTranslationSel({ featureId, startCodon: codon, endCodon: codon });
       translationDragRef.current = { featureId, startCodon: codon };
       setIsTranslationDragging(true);
       setSelStart(null);
       setSelEnd(null);
+      setSelectionStrand(strand);
       setCursorIndex(null);
       clearCursorTimer();
       setIsEnzymeSelection(false);

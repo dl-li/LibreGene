@@ -78,8 +78,8 @@ export function rulerSelectionRanges({
   cleanSeq,
   topology,
 }) {
+  if (selectionStrand === '+' || selectionStrand === '-') return [];
   if (hasSelection) {
-    if (selectionStrand === '+' || selectionStrand === '-') return [];
     const ranges = selectionSegments || [{ start: selStart, end: selEnd }];
     return bottomSelectionRange ? intersectRanges(ranges, [bottomSelectionRange]) : ranges;
   }

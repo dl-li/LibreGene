@@ -21,6 +21,7 @@ import useAlignmentNavigation from './editor/useAlignmentNavigation';
 import useEditorSelection, { wholeFeatureSelectionId } from './editor/useEditorSelection';
 import {
   enzymeFragmentRanges,
+  featureSelectionStrand,
   listenForStandaloneModifier,
   nextSelectionStrand,
 } from './editor/selectionStrand';
@@ -1227,7 +1228,11 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const displayedSelStart = displayedEnzymeRange?.start ?? selStart;
   const displayedSelEnd = displayedEnzymeRange?.end ?? selEnd;
   const displayedBottomSelectionRange = dsOn ? enzymeFragment?.antisense || null : null;
-  const canToggleSelectionStrand = isDna && hasSelection && selectionMode === 'text' && !isDragging;
+  const canToggleSelectionStrand =
+    isDna &&
+    ((hasSelection && selectionMode === 'text') || hasTranslationSelection) &&
+    !isDragging &&
+    !isTranslationDragging;
   const toggleSelectionStrand = useCallback(() => {
     if (!canToggleSelectionStrand) return;
     const next = nextSelectionStrand(selectionStrand, dsOn);
@@ -1334,7 +1339,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       const [fStart, fEnd] = featureSelRange(f);
       const segments = f.segments?.length ? f.segments : [{ start: f.start, end: f.end }];
       featureSelRef.current = { id: f.id, selStart: fStart, selEnd: fEnd };
-      selectTextRange(fStart, fEnd, { resetCursor, segments });
+      selectTextRange(fStart, fEnd, { resetCursor, segments, strand: featureSelectionStrand(f) });
     },
     [selectTextRange],
   );
@@ -3316,6 +3321,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 colRuns={colRuns}
                 colVis={colVis}
                 dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
+                selectionStrand={displayedSelectionStrand}
               />
             )}
             {isDna && (

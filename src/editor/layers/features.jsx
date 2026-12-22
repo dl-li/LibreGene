@@ -11,6 +11,7 @@ import {
 import { editorCanvasHex, ensureReadableColor } from '../colors';
 import { truncatedLabel } from '../seqUtils';
 import { isTranslatable } from '../translation';
+import { featureSelectionStrand } from '../selectionStrand';
 
 const CONTINUOUS_LABEL_WIDTH = 320;
 
@@ -221,7 +222,7 @@ export function renderFeatures({
                       const idx = rowStarts[v.row] + col;
                       const codon = cds.codonMap.get(idx);
                       if (codon !== undefined && codon !== null) {
-                        startTranslationSelection(f.id, codon);
+                        startTranslationSelection(f.id, codon, featureSelectionStrand(f));
                         return;
                       }
                     }

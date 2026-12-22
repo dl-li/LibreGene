@@ -1,3 +1,7 @@
+export function featureSelectionStrand(feature) {
+  return feature?.strand === '+' || feature?.strand === '-' ? feature.strand : null;
+}
+
 export function nextSelectionStrand(strand, doubleStrand) {
   if (doubleStrand) return strand === '-' ? '+' : '-';
   return strand === '-' ? null : '-';

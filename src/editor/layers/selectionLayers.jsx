@@ -276,6 +276,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
   colRuns,
   colVis,
   dsBottomY = 0,
+  selectionStrand = null,
 }) {
   if (
     selectionMode !== 'translation' ||
@@ -294,6 +295,8 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
     (byRow[row] || (byRow[row] = [])).push(col);
   }
 
+  const narrowStrand =
+    dsBottomY > 0 && (selectionStrand === '+' || selectionStrand === '-') ? selectionStrand : null;
   const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
   const rects = [];
   const texts = [];
@@ -304,18 +307,46 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
     cols.sort((a, b) => a - b);
 
     const flush = (cs, ce) => {
+      const boxes = narrowStrand
+        ? strandHighlightBoxes(sy, dsBottomY, narrowStrand)
+        : [{ y: sy - 19, height }];
       for (const [visStart, len] of colRuns(cs, ce, row)) {
-        rects.push(
-          <rect
-            key={`trselbg-${row}-${cs}-${visStart}`}
-            x={getX(visStart)}
-            y={sy - 19}
-            width={len * cw}
-            height={height}
-            fill={currentSelColor}
-            rx="1"
-          />,
-        );
+        for (const [bi, box] of boxes.entries()) {
+          rects.push(
+            <rect
+              key={`trselbg-${row}-${cs}-${visStart}-${bi}`}
+              x={getX(visStart)}
+              y={box.y}
+              width={len * cw}
+              height={box.height}
+              fill={currentSelColor}
+              rx="1"
+            />,
+          );
+        }
+        if (!dsBottomY && selectionStrand === '-') {
+          const lineProps = {
+            x1: getX(visStart),
+            x2: getX(visStart) + len * cw,
+            y1: sy - 19,
+            y2: sy - 19,
+            strokeLinecap: 'butt',
+          };
+          rects.push(
+            <line
+              key={`trselbar-case-${row}-${cs}-${visStart}`}
+              {...lineProps}
+              stroke={bgColor}
+              strokeWidth="6"
+            />,
+            <line
+              key={`trselbar-top-${row}-${cs}-${visStart}`}
+              {...lineProps}
+              stroke={currentSelColor}
+              strokeWidth="2.5"
+            />,
+          );
+        }
       }
       const chars = cleanSeq.substring(rowStart + cs, rowStart + ce + 1).split('');
       const renderText = (y, comp) => (
@@ -339,8 +370,8 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
           ))}
         </text>
       );
-      texts.push(renderText(sy, false));
-      if (dsBottomY > 0) texts.push(renderText(sy + dsBottomY, true));
+      if (narrowStrand !== '-') texts.push(renderText(sy, false));
+      if (dsBottomY > 0 && narrowStrand !== '+') texts.push(renderText(sy + dsBottomY, true));
     };
 
     let segStart = cols[0];

@@ -10,11 +10,12 @@ import {
 import { wholeFeatureSelectionId } from '../editor/useEditorSelection';
 import {
   enzymeFragmentRanges,
+  featureSelectionStrand,
   listenForStandaloneModifier,
   nextSelectionStrand,
 } from '../editor/selectionStrand';
 import { ContextMenuLeaf } from '../components/ContextMenuHost';
-import { bgColor, cw, getX } from '../editorConstants';
+import { bgColor, cw, getX, startX } from '../editorConstants';
 
 const feature = {
   id: 'f1',
@@ -307,6 +308,40 @@ describe('translation selection rendering', () => {
     expect(html.match(/<tspan/g)).toHaveLength(6);
     expect(html.replace(/<[^>]+>/g, '')).toBe('ATGTAC');
   });
+
+  it('highlights only the positive strand when selectionStrand is +', () => {
+    const html = renderToString(
+      <TranslationSelectionLayer {...layerProps} dsBottomY={36} selectionStrand="+" />,
+    );
+    expect(html).toContain('y="26"');
+    expect(html).toContain('height="18"');
+    expect(html.match(/<rect/g)).toHaveLength(1);
+    expect(html.match(/<text/g)).toHaveLength(1);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
+  });
+
+  it('highlights only the negative strand when selectionStrand is -', () => {
+    const html = renderToString(
+      <TranslationSelectionLayer {...layerProps} dsBottomY={36} selectionStrand="-" />,
+    );
+    expect(html).toContain('y="63"');
+    expect(html).toContain('height="18"');
+    expect(html.match(/<rect/g)).toHaveLength(1);
+    expect(html.match(/<text/g)).toHaveLength(1);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
+  });
+
+  it('marks negative strand codon selections with a cased line in single-strand mode', () => {
+    const html = renderToString(
+      <TranslationSelectionLayer {...layerProps} dsBottomY={0} selectionStrand="-" />,
+    );
+    expect(html).toContain('height="28"');
+    expect(html.match(/<line/g)).toHaveLength(2);
+    expect(html).toContain(`stroke="${bgColor}"`);
+    expect(html).toContain(`stroke="${layerProps.currentSelColor}"`);
+    expect(html.match(/<text/g)).toHaveLength(1);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
+  });
 });
 
 describe('strand selection state', () => {
@@ -320,6 +355,44 @@ describe('strand selection state', () => {
     expect(nextSelectionStrand(null, true)).toBe('-');
     expect(nextSelectionStrand('-', true)).toBe('+');
     expect(nextSelectionStrand('+', true)).toBe('-');
+  });
+
+  it.each([
+    ['+', '+'],
+    ['-', '-'],
+    ['.', null],
+    ['', null],
+    [undefined, null],
+  ])('maps feature strand %s to selection strand %s', (featureStrand, expected) => {
+    expect(featureSelectionStrand({ strand: featureStrand })).toBe(expected);
+  });
+
+  it.each([
+    ['+', '+'],
+    ['-', '-'],
+    ['.', null],
+  ])('passes the feature strand %s when starting a codon selection', (featureStrand, expected) => {
+    const startTranslationSelection = vi.fn();
+    const clickedFeature = { ...feature, ftype: 'CDS', strand: featureStrand };
+    const svg = {
+      createSVGPoint: () => ({ matrixTransform: () => ({ x: startX + 2 * cw, y: 0 }) }),
+      getScreenCTM: () => ({ inverse: () => ({}) }),
+    };
+    const tree = renderFeatures({
+      ...geometry,
+      visibleFeatures: [clickedFeature],
+      translationDragRef: { current: null },
+      cdsFeatureData: { f1: { codonMap: new Map([[2, 1]]) } },
+      svgRef: { current: svg },
+      setHoveredCodon: vi.fn(),
+      selectFeature: vi.fn(),
+      rowOf: () => 0,
+      hoveredCodon: null,
+      startTranslationSelection,
+    });
+    const handlers = mouseDownHandlers(tree);
+    handlers[0](mouseEvent);
+    expect(startTranslationSelection).toHaveBeenCalledWith('f1', 1, expected);
   });
 
   it('uses the actual top and bottom cuts for a two-enzyme fragment', () => {

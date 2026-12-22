@@ -104,6 +104,23 @@ describe('ruler selection ranges', () => {
     ]);
   });
 
+  it.each(['+', '-'])(
+    'leaves the ruler unchanged for a %s single-strand codon selection',
+    (strand) => {
+      expect(
+        rulerSelectionRanges({
+          hasSelection: false,
+          selectionMode: 'translation',
+          selectionStrand: strand,
+          translationSel: { featureId: 'cds', startCodon: 0, endCodon: 1 },
+          cdsFeatureData: {
+            cds: { trans: [{ bases: [0, 1, 2] }, { bases: [6, 7, 8] }] },
+          },
+        }),
+      ).toEqual([]);
+    },
+  );
+
   const primers = [
     { id: 'fwd', renderKey: 'fwd:0', isFwd: true, matchStart: 0, matchEnd: 3 },
     { id: 'rev', renderKey: 'rev:0', isFwd: false, matchStart: 8, matchEnd: 11 },
