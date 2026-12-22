@@ -1373,7 +1373,7 @@ fn anchor_loose_ends(aln: &mut Alignment, tlen: usize, circular: bool) {
     }
     if !trail.is_empty() {
         let end = aln.segments.last().unwrap().end + 1;
-        let pos = if circular && end % tlen != 0 {
+        let pos = if circular && !end.is_multiple_of(tlen) {
             end % tlen
         } else {
             end
@@ -1590,7 +1590,7 @@ fn blast_align_query_raw(
         if !tail.is_empty() {
             if let Some(last_seg) = segments.last() {
                 let end = last_seg.end + 1;
-                let pos = if circular && end % tlen != 0 {
+                let pos = if circular && !end.is_multiple_of(tlen) {
                     end % tlen
                 } else {
                     end

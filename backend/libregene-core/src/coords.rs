@@ -353,7 +353,7 @@ mod tests {
     fn huge_feature_coordinates_are_rejected_before_expansion() {
         let seq = "ATG";
         let feature = cds("huge", "+", vec![(0, i64::MAX)]);
-        assert!(position_to_translations(0, seq, &[feature.clone()]).is_empty());
+        assert!(position_to_translations(0, seq, std::slice::from_ref(&feature)).is_empty());
         assert!(codon_from_aa(&feature, seq, 1)
             .unwrap_err()
             .contains("outside the sequence"));

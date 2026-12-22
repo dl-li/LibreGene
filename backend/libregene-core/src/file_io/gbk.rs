@@ -1312,6 +1312,7 @@ fn parse_snapgene_primer(f: &GbFeature, seq: &str) -> Option<Primer> {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn canonical_trace_paths_use_relative_paths_on_the_same_root() {
         let trace = Path::new("/work/traces/read.ab1");
