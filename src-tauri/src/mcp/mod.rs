@@ -136,6 +136,22 @@ fn next_id(prefix: &str) -> String {
 }
 
 impl<R: Runtime> LibreGeneMcp<R> {
+    fn ensure_single_sequence_project(
+        project_id: &str,
+        project: &ProjectData,
+    ) -> Result<(), ErrorData> {
+        if project.project_kind == "msa" {
+            return Err(ErrorData::invalid_params(
+                format!(
+                    "MSA projects are not supported by MCP sequence tools; project '{}' is an MSA project",
+                    project_id
+                ),
+                None,
+            ));
+        }
+        Ok(())
+    }
+
     pub fn new(
         app_handle: AppHandle<R>,
         pm: Arc<RwLock<ProjectManager>>,
@@ -155,12 +171,10 @@ impl<R: Runtime> LibreGeneMcp<R> {
     async fn resolve_project_id(&self, project_id: String) -> Result<String, ErrorData> {
         {
             let pm = self.pm.read().await;
-            if pm.get_project_by_id(&project_id).is_none() {
-                return Err(ErrorData::invalid_params(
-                    format!("Project not found: {}", project_id),
-                    None,
-                ));
-            }
+            let project = pm.get_project_by_id(&project_id).ok_or_else(|| {
+                ErrorData::invalid_params(format!("Project not found: {}", project_id), None)
+            })?;
+            Self::ensure_single_sequence_project(&project_id, project)?;
         }
         crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, &project_id).await;
         Ok(project_id)
@@ -194,6 +208,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             let p = pm.get_project_by_id(&project_id).cloned().ok_or_else(|| {
                 ErrorData::invalid_params(format!("Project not found: {}", project_id), None)
             })?;
+            Self::ensure_single_sequence_project(&project_id, &p)?;
             if strip_enzymes {
                 ProjectData {
                     derived: Default::default(),
@@ -210,6 +225,13 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// Reuse and lock any already-loaded project, regardless of whether it was
     /// opened by the user or through MCP.
     async fn reuse_open_project(&self, id: &str) -> Result<Json<serde_json::Value>, ErrorData> {
+        {
+            let pm = self.pm.read().await;
+            let project = pm.get_project_by_id(id).ok_or_else(|| {
+                ErrorData::invalid_params(format!("Project not found: {}", id), None)
+            })?;
+            Self::ensure_single_sequence_project(id, project)?;
+        }
         crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, id).await;
         let mut v = serde_json::json!({
             "ok": true,

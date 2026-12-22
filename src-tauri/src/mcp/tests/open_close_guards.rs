@@ -1,5 +1,6 @@
 use super::common::*;
 use crate::mcp::*;
+use libregene_core::models::ProjectData;
 use libregene_core::project::ProjectManager;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -198,6 +199,71 @@ async fn open_project_reuses_and_locks_user_opened_project() {
     assert_eq!(out["reused"], true, "{out}");
     assert_eq!(out["locked"], true, "{out}");
     assert!(server.agent_tabs.read().await["edit_test"].locked);
+}
+
+#[tokio::test]
+async fn msa_projects_are_rejected_before_loading_or_locking() {
+    let dir = std::env::temp_dir().join(format!("libregene-mcp-msa-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("alignment.msa.fa");
+    std::fs::write(&path, ">one\nACGT\n>two\nA-GT\n").unwrap();
+    let server = test_handler();
+
+    let out = server
+        .open_project(Parameters(OpenProjectRequest {
+            path: path.to_string_lossy().into_owned(),
+        }))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(out["ok"], false, "{out}");
+    assert!(out["message"].as_str().unwrap().contains("MSA"), "{out}");
+    let id = crate::normalize_project_path(path.to_str().unwrap()).unwrap();
+    assert!(server.pm.read().await.get_project_by_id(&id).is_none());
+    assert!(server.agent_tabs.read().await.is_empty());
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test]
+async fn project_tools_reject_user_opened_msa_projects() {
+    let server = handler_with_user_project(ProjectData {
+        name: "msa".to_string(),
+        project_kind: "msa".to_string(),
+        ..Default::default()
+    })
+    .await;
+
+    let err = server
+        .update_features(Parameters(UpdateFeaturesRequest {
+            project_id: "msa".to_string(),
+            operations: vec![FeatureOperation {
+                action: FeatureAction::Create,
+                feature_id: None,
+                name: Some("x".to_string()),
+                ftype: Some("misc_feature".to_string()),
+                start: Some(1),
+                end: Some(1),
+                segments: None,
+                strand: None,
+                color: None,
+                notes: None,
+            }],
+            include_text: None,
+        }))
+        .await
+        .err()
+        .expect("MSA feature edits must be rejected");
+    assert!(err.message.contains("MSA"), "{err}");
+    assert!(server.agent_tabs.read().await.is_empty());
+
+    let err = server
+        .open_project(Parameters(OpenProjectRequest {
+            path: "msa".to_string(),
+        }))
+        .await
+        .err()
+        .expect("MSA projects must not be reused");
+    assert!(err.message.contains("MSA"), "{err}");
 }
 
 #[tokio::test]

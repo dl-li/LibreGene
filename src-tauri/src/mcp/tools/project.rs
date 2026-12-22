@@ -429,6 +429,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
             Ok(p) => p,
             Err(e) => return Ok(Json(fail_envelope(&id, e))),
         };
+        if project.project_kind == "msa" {
+            return Ok(Json(fail_envelope(
+                &id,
+                "MSA projects are not supported by MCP sequence tools",
+            )));
+        }
         // Atomic check-and-load under the pm write lock: the frontend's
         // open_file loads under the same write lock, so whoever takes it
         // first wins — if the user opened this file while we were parsing,
