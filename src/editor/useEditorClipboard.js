@@ -35,6 +35,7 @@ function positionSegments(positions) {
 }
 
 export default function useEditorClipboard({
+  moleculeType = 'dna',
   cleanSeq,
   features,
   primers,
@@ -153,7 +154,10 @@ export default function useEditorClipboard({
       const ranges = segments?.length ? segments : rangeSegments(start, end, cleanSeq.length);
       const sense = sliceSegments(cleanSeq, ranges);
       if (!sense) return;
-      const text = copyMode === 'antisense' ? reverseComplement(sense) : sense;
+      let text = copyMode === 'antisense' ? reverseComplement(sense) : sense;
+      if (copyMode === 'antisense' && moleculeType === 'rna') {
+        text = text.replace(/T/g, 'U').replace(/t/g, 'u');
+      }
       if (copyMode === 'sense') {
         const meta = collectAnnotations({ features, primers }, start, end, cleanSeq.length, ranges);
         writeAnnotatedClipboard(text, meta);
@@ -162,6 +166,7 @@ export default function useEditorClipboard({
       }
     },
     [
+      moleculeType,
       hasSelection,
       cleanSeq,
       selStart,

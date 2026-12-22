@@ -267,6 +267,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const darkMode = useDarkMode();
   const { notice: navStateNotice, showNotice: showNavStateNotice } = useNavStateNotice();
   const isDna = moleculeType === 'dna';
+  const isRna = moleculeType === 'rna';
   const continuous = viewMode === 'continuous';
   // The double-strand block (ruler + complement strand) hangs below the top
   // strand's baseline; every below-sequence offset shifts down by this much.
@@ -1285,6 +1286,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     toUppercase,
     toLowercase,
   } = useEditorClipboard({
+    moleculeType,
     cleanSeq,
     features,
     primers,
@@ -1357,14 +1359,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
         { icon: Tag, label: 'Copy Feature Name', onSelect: () => writeClipboard(f.name) },
         {
           icon: CopyPlus,
-          label: 'Copy (+) Strand',
+          label: isRna ? 'Copy Sequence' : 'Copy (+) Strand',
           bold: !isRev,
           onSelect: () => copySelection('sense', { feature: f }),
           ...strandPreviewProps('+'),
         },
         {
           icon: CopyMinus,
-          label: 'Copy (−) Strand',
+          label: isRna ? 'Copy Complement' : 'Copy (−) Strand',
           bold: isRev,
           onSelect: () => copySelection('antisense', { feature: f }),
           ...strandPreviewProps('-'),
@@ -1409,6 +1411,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       blastBusy,
       submitBlast,
       cdsFeatureDataRef,
+      isRna,
       strandPreviewProps,
       clearSelectionStrandPreview,
     ],
@@ -1719,12 +1722,16 @@ const SequenceEditor = React.memo(function SequenceEditor({
       if (hasTranslationSelection) {
         items.push(
           { icon: CopyX, label: 'Copy Translation', onSelect: () => copySelection('translation') },
-          { icon: CopyPlus, label: 'Copy (+) Strand', onSelect: () => copySelection('sense') },
+          {
+            icon: CopyPlus,
+            label: isRna ? 'Copy Sequence' : 'Copy (+) Strand',
+            onSelect: () => copySelection('sense'),
+          },
         );
-        if (isDna) {
+        if (isDna || isRna) {
           items.push({
             icon: CopyMinus,
-            label: 'Copy (−) Strand',
+            label: isRna ? 'Copy Complement' : 'Copy (−) Strand',
             onSelect: () => copySelection('antisense'),
           });
         }
@@ -1740,14 +1747,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
       } else if (hasSelection) {
         items.push({
           icon: CopyPlus,
-          label: 'Copy (+) Strand',
+          label: isRna ? 'Copy Sequence' : 'Copy (+) Strand',
           onSelect: () => copySelection('sense'),
           ...strandPreviewProps('+'),
         });
-        if (isDna) {
+        if (isDna || isRna) {
           items.push({
             icon: CopyMinus,
-            label: 'Copy (−) Strand',
+            label: isRna ? 'Copy Complement' : 'Copy (−) Strand',
             onSelect: () => copySelection('antisense'),
             ...strandPreviewProps('-'),
           });
@@ -1823,6 +1830,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       selectedPrimerSiteKeys,
       enrichedPrimers,
       isDna,
+      isRna,
       dsOn,
       copySelection,
       copyAmplimer,

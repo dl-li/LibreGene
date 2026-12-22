@@ -287,6 +287,7 @@ export default function EditorNavMenu({
   // rna/protein projects are single-strand sequences: keep Edit/Features/Search,
   // hide DNA-only tooling (primers, enzymes, alignment, antisense/translation).
   const isDna = moleculeType === 'dna';
+  const isRna = moleculeType === 'rna';
 
   // Left click toggles the editor background: turning it on picks the
   // per-molecule-type default diagram (RNA → folding, DNA/protein → map),
@@ -510,14 +511,14 @@ export default function EditorNavMenu({
             disabled={!hasSelection && !hasTranslationSelection}
             onSelect={onCopySense}
           >
-            <CopyPlus /> <T>{'Copy (+) Strand'}</T>
+            <CopyPlus /> <T>{isRna ? 'Copy Sequence' : 'Copy (+) Strand'}</T>
           </DropdownMenuItem>
-          {isDna && (
+          {(isDna || isRna) && (
             <DropdownMenuItem
               disabled={!hasSelection && !hasTranslationSelection}
               onSelect={onCopyAntisense}
             >
-              <CopyMinus /> <T>{'Copy (−) Strand'}</T>
+              <CopyMinus /> <T>{isRna ? 'Copy Complement' : 'Copy (−) Strand'}</T>
             </DropdownMenuItem>
           )}
           {isDna && (

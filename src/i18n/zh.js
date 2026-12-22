@@ -56,6 +56,8 @@ export const zh = {
   'Multiple Sequence Alignment': '多序列比对',
   'Copy (+) Strand': '复制（+）链',
   'Copy (−) Strand': '复制（−）链',
+  'Copy Sequence': '复制序列',
+  'Copy Complement': '复制互补序列',
   'Copy Translation': '复制翻译序列',
   'To Uppercase': '转为大写',
   'To Lowercase': '转为小写',

@@ -101,6 +101,25 @@ describe('useEditorClipboard', () => {
     expect(writeText).toHaveBeenCalledWith('MK');
   });
 
+  it('copies RNA sequence verbatim and its complement in the RNA alphabet', () => {
+    const clipboard = renderClipboard({
+      moleculeType: 'rna',
+      cleanSeq: 'AAACGU',
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 0,
+      selEnd: 5,
+    });
+
+    clipboard.copySelection('sense');
+    expect(writeText).toHaveBeenLastCalledWith('AAACGU');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('ACGUUU');
+  });
+
   it('copies a direct text selection in plus-strand order by default', () => {
     const clipboard = renderClipboard({
       translationSel: null,
