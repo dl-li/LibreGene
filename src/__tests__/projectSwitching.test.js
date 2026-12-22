@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createProjectSwitchQueue } from '../hooks/projectSwitching';
-import { discardInitialDataForRekey } from '../hooks/useProjects';
+import { discardInitialDataForRekey, saveAndCloseProject } from '../hooks/useProjects';
 
 describe('Save As rekeying', () => {
   it('does not carry the opening snapshot to the new project ID', () => {
@@ -13,6 +13,29 @@ describe('Save As rekeying', () => {
     discardInitialDataForRekey(initialData, '/tmp/old.gbk', '/tmp/new.gbk');
 
     expect(initialData).toEqual({ '/tmp/unrelated.gbk': unrelated });
+  });
+
+  it('closes the rekeyed project after a successful Save As', async () => {
+    let currentId = 'untitled-1';
+    const closeProject = vi.fn(async () => {});
+    const handle = {
+      save: vi.fn(async () => {
+        currentId = '/tmp/new.libregene.gbk';
+        return true;
+      }),
+      getProjectId: () => currentId,
+    };
+
+    await expect(saveAndCloseProject(handle, currentId, closeProject)).resolves.toBe(true);
+    expect(closeProject).toHaveBeenCalledWith('/tmp/new.libregene.gbk');
+  });
+
+  it('keeps the project open when saving is cancelled or remains dirty', async () => {
+    const closeProject = vi.fn(async () => {});
+    await expect(
+      saveAndCloseProject({ save: async () => false }, 'untitled-1', closeProject),
+    ).resolves.toBe(false);
+    expect(closeProject).not.toHaveBeenCalled();
   });
 });
 

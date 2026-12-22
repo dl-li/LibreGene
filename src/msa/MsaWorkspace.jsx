@@ -327,6 +327,7 @@ function MsaWorkspace({
       save: handleSave,
       saveAs: handleSaveAs,
       isDirty: () => dirtyRef.current,
+      getProjectId: () => projectIdRef.current,
       moleculeType,
       projectKind: 'msa',
       alignmentEnabled: false,

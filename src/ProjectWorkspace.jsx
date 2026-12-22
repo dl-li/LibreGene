@@ -1102,6 +1102,7 @@ function ProjectWorkspace({
       save: handleSave,
       saveAs: handleSaveAs,
       isDirty: () => isDirtyRef.current,
+      getProjectId: () => projectIdRef.current,
       getSequence: () => sequenceRef.current,
       openPluginDialog: (key) => {
         setPluginDialogs((prev) => ({ ...prev, [key]: true }));

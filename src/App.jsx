@@ -24,7 +24,7 @@ import ContextMenuHost from './components/ContextMenuHost';
 import AppDialogs from './components/AppDialogs';
 import AboutDialog from './dialogs/AboutDialog';
 import useSettings from './hooks/useSettings';
-import useProjects from './hooks/useProjects';
+import useProjects, { saveAndCloseProject } from './hooks/useProjects';
 import useTabDrag from './hooks/useTabDrag';
 import useTauriEvents from './hooks/useTauriEvents';
 import useUpdater from './hooks/useUpdater';
@@ -584,10 +584,11 @@ export default function App() {
     setUnsavedDialog({ open: false, pendingAction: null });
     unsavedPendingRef.current = null;
     if (pending?.type === 'close' && pending.targetId) {
-      await handlesRef.current[pending.targetId]?.save();
-      // Save may have been cancelled (Save As dialog) — don't close if still dirty
-      if (handlesRef.current[pending.targetId]?.isDirty()) return;
-      doCloseProject(pending.targetId);
+      await saveAndCloseProject(
+        handlesRef.current[pending.targetId],
+        pending.targetId,
+        doCloseProject,
+      );
     }
   }, [doCloseProject, handlesRef]);
 

@@ -7,6 +7,12 @@ export function discardInitialDataForRekey(initialDataById, oldId, newId) {
   delete initialDataById[newId];
 }
 
+export async function saveAndCloseProject(handle, fallbackId, closeProject) {
+  if (!handle || !(await handle.save())) return false;
+  await closeProject(handle.getProjectId?.() || fallbackId);
+  return true;
+}
+
 export default function useProjects() {
   // Multi-project state
   const [projects, setProjects] = useState([]);
