@@ -374,10 +374,22 @@ fn serialize_feature_gpt(f: &Feature, out: &mut String) {
     } else {
         f.ftype.clone()
     };
-    let loc = if f.strand == "-" {
-        format!("complement({}..{})", f.start + 1, f.end + 1)
+    let inner = if f.segments.len() > 1 {
+        format!(
+            "join({})",
+            f.segments
+                .iter()
+                .map(|segment| format!("{}..{}", segment.start + 1, segment.end + 1))
+                .collect::<Vec<_>>()
+                .join(",")
+        )
     } else {
         format!("{}..{}", f.start + 1, f.end + 1)
+    };
+    let loc = if f.strand == "-" {
+        format!("complement({inner})")
+    } else {
+        inner
     };
     out.push_str(&format!("     {:11} {}\n", kind, loc));
 
@@ -539,6 +551,48 @@ mod tests {
         assert!(
             feat.qualifiers.iter().all(|(k, _)| k != "organism"),
             "no leaked organism after roundtrip"
+        );
+    }
+
+    #[test]
+    fn gpt_segmented_features_round_trip() {
+        let mut original = parse_gpt(&test_data_dir().join("mCherry.gpt")).unwrap();
+        original.features[0].start = 0;
+        original.features[0].end = 11;
+        original.features[0].segments = vec![
+            crate::models::Segment {
+                start: 0,
+                end: 2,
+                color: None,
+            },
+            crate::models::Segment {
+                start: 7,
+                end: 11,
+                color: None,
+            },
+        ];
+        original.features[0].strand = "-".to_string();
+
+        let tmp = std::env::temp_dir().join(format!(
+            "libregene_gpt_segments_rt_{}.gpt",
+            std::process::id()
+        ));
+        write_gpt(&original, &tmp).unwrap();
+        let text = std::fs::read_to_string(&tmp).unwrap();
+        let reloaded = parse_gpt(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert!(text.contains("complement(join(1..3,8..12))"), "{text}");
+        let feature = &reloaded.features[0];
+        assert_eq!(feature.strand, "-");
+        assert_eq!((feature.start, feature.end), (0, 11));
+        assert_eq!(
+            feature
+                .segments
+                .iter()
+                .map(|segment| (segment.start, segment.end))
+                .collect::<Vec<_>>(),
+            vec![(0, 2), (7, 11)]
         );
     }
 
