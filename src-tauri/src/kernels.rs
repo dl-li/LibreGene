@@ -330,10 +330,17 @@ pub(crate) async fn do_save_file(
             normalize_project_path(&project_id).unwrap_or_else(|_| project_id.clone())
         };
     let save_as = normalized_source_id != path;
-    let project_lock = save_lock(&format!("project:{project_id}"));
-    let _project_guard = project_lock.lock().await;
-    let path_lock = save_lock(&format!("path:{path}"));
-    let _path_guard = path_lock.lock().await;
+    let mut lock_keys = vec![normalized_source_id.clone(), path.clone()];
+    lock_keys.sort();
+    lock_keys.dedup();
+    let locks = lock_keys
+        .iter()
+        .map(|key| save_lock(key))
+        .collect::<Vec<_>>();
+    let mut _guards = Vec::with_capacity(locks.len());
+    for lock in &locks {
+        _guards.push(lock.lock().await);
+    }
 
     if rekey && save_as {
         let target_open = pm.read().await.get_project_by_id(&path).is_some();
@@ -3374,6 +3381,46 @@ mod tests {
         assert!(out.get("error").is_some(), "{out}");
         assert_eq!(file_io::parse_file(&b_path).unwrap().sequence, "CCCC");
         assert!(pm.read().await.get_project_by_id(&b_id).is_some());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn crossed_save_as_calls_return_without_deadlock() {
+        let dir =
+            std::env::temp_dir().join(format!("libregene-crossed-save-as-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a_path = dir.join("a.gbk");
+        let b_path = dir.join("b.gbk");
+        let a_id = crate::normalize_project_path(a_path.to_str().unwrap()).unwrap();
+        let b_id = crate::normalize_project_path(b_path.to_str().unwrap()).unwrap();
+        let project = |name: &str, sequence: &str| ProjectData {
+            name: name.to_string(),
+            sequence: sequence.to_string(),
+            length: sequence.len() as i64,
+            topology: "linear".to_string(),
+            ..Default::default()
+        };
+        file_io::gbk::write_gbk(&project("A", "AAAA"), &a_path).unwrap();
+        file_io::gbk::write_gbk(&project("B", "CCCC"), &b_path).unwrap();
+        let pm = Arc::new(RwLock::new(ProjectManager::new()));
+        pm.write().await.load(&a_id, project("A", "AAAA")).unwrap();
+        pm.write().await.load(&b_id, project("B", "CCCC")).unwrap();
+
+        let results = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(
+                do_save_file(&pm, a_id.clone(), b_id.clone(), true),
+                do_save_file(&pm, b_id.clone(), a_id.clone(), true)
+            )
+        })
+        .await
+        .expect("crossed Save As calls must not deadlock");
+
+        for result in [results.0, results.1] {
+            let out = result.unwrap();
+            assert!(out.get("error").is_some(), "{out}");
+        }
+        assert_eq!(file_io::parse_file(&a_path).unwrap().sequence, "AAAA");
+        assert_eq!(file_io::parse_file(&b_path).unwrap().sequence, "CCCC");
         std::fs::remove_dir_all(&dir).ok();
     }
 
