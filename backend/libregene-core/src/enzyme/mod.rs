@@ -60,7 +60,9 @@ pub fn recompute(project: &mut ProjectData) {
         let wrap = max_site_len - 1;
         let mut ext = Vec::with_capacity(seq.len() + wrap);
         ext.extend_from_slice(seq);
-        ext.extend_from_slice(&seq[..wrap.min(seq.len())]);
+        for i in 0..wrap {
+            ext.push(seq[i % seq.len()]);
+        }
         Some(ext)
     } else {
         None
@@ -139,13 +141,10 @@ fn process_enzyme(
         .map(|(enz_idx, hit)| {
             let rec_start = hit.rec_start as i64;
             let rec_end = rec_start + rec_len - 1;
-            let matched_seq: String = if is_circular && hit.rec_start + rec_len as usize > seq.len()
-            {
-                // Recognition site spans the origin: manually concatenate wrapped sequence.
-                let mut s = String::with_capacity(rec_len as usize);
-                s.push_str(&seq_str[hit.rec_start..]);
-                s.push_str(&seq_str[..(hit.rec_start + rec_len as usize) % seq.len()]);
-                s
+            let matched_seq: String = if is_circular {
+                (0..rec_len as usize)
+                    .map(|offset| seq[(hit.rec_start + offset) % seq.len()] as char)
+                    .collect()
             } else {
                 seq_str[hit.rec_start..hit.rec_start + rec_len as usize].to_string()
             };
@@ -338,18 +337,8 @@ fn normalize_rec(
         return (rec_start, rec_end);
     }
 
-    let rec_start_n = ((rec_start % seq_len) + seq_len) % seq_len;
-    // rec_end comes from `rec_start + rec_len - 1` with rec_start >= 0, so it is
-    // always non-negative and `% seq_len` never goes negative — no clamp needed.
-    let norm_rec_end = rec_end % seq_len;
-
-    if rec_start_n <= norm_rec_end {
-        // Recognition doesn't span origin.
-        return (rec_start_n, norm_rec_end);
-    }
-
-    // Recognition spans origin: shift the wrapped end to preserve total length.
-    (rec_start_n, norm_rec_end + seq_len)
+    let rec_start_n = rec_start.rem_euclid(seq_len);
+    (rec_start_n, rec_start_n + (rec_end - rec_start))
 }
 
 /// Build spacer segments: portions of the display window outside the recognition site.
@@ -928,6 +917,28 @@ mod tests {
         assert_eq!(e.rec_end, 103);
         // Recognition sequence is the wrapped concatenation.
         assert_eq!(e.rec_seq, "GAAGAC");
+    }
+
+    #[test]
+    fn test_recognition_site_longer_than_short_circular_template() {
+        let mut project = ProjectData {
+            sequence: "TTAA".to_string(),
+            length: 4,
+            topology: "circular".to_string(),
+            ..Default::default()
+        };
+        recompute(&mut project);
+        let sites = project
+            .derived
+            .enzymes
+            .iter()
+            .filter(|enzyme| enzyme.name == "PacI")
+            .collect::<Vec<_>>();
+        assert_eq!(sites.len(), 1, "{sites:?}");
+        let site = sites[0];
+        assert_eq!(site.rec_seq, "TTAATTAA");
+        assert_eq!(site.rec_end - site.rec_start + 1, 8);
+        assert_eq!(site.rec_seq.len(), site.rec_seq_pattern.len());
     }
 
     // -------------------------------------------------------------------------
