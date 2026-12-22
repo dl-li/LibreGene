@@ -454,7 +454,7 @@ impl SessionEditLogStore {
 
     pub fn mark_saved(&mut self, project_id: &str, current: &ProjectData) {
         if let Some(log) = self.projects.get_mut(project_id) {
-            for entry in &mut log.entries {
+            for entry in &mut log.entries[..log.cursor] {
                 entry.entry.saved = true;
             }
             log.current = current.document();
@@ -878,6 +878,26 @@ mod history_cursor_tests {
             .unwrap();
         assert!(!store.can_redo("p"));
         assert_eq!(store.entries("p").len(), 2);
+    }
+
+    #[test]
+    fn saving_an_undo_state_does_not_save_the_redo_branch() {
+        let mut store = SessionEditLogStore::default();
+        let initial = project("AAAA");
+        let edited = project("AAAT");
+        store.register("p", &initial, false);
+        let entry = store.record("p", &edited, EditOrigin::User).unwrap();
+        store.undo("p").unwrap();
+
+        store.mark_saved("p", &initial);
+        assert!(!store.projects.get("p").unwrap().entries[0].entry.saved);
+
+        let (document, dirty) = store.redo("p").unwrap();
+        assert_eq!(document.sequence, edited.sequence);
+        assert!(dirty);
+        assert!(!store.entries("p")[0].saved);
+        let (restored, _, _) = store.rollback("p", entry.id).unwrap();
+        assert_eq!(restored.sequence, initial.sequence);
     }
 
     #[test]
