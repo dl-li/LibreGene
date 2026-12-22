@@ -20,9 +20,35 @@ fn spans_of(f: &Feature) -> impl Iterator<Item = (i64, i64)> + '_ {
     f.segments.iter().map(|s| (s.start, s.end)).chain(fallback)
 }
 
+fn span_len(start: i64, end: i64) -> i64 {
+    end.saturating_sub(start).saturating_add(1).max(0)
+}
+
 /// Feature length in bases (sum of segment spans).
 fn feature_len(f: &Feature) -> i64 {
-    spans_of(f).map(|(s, e)| (e - s + 1).max(0)).sum()
+    spans_of(f).fold(0i64, |total, (start, end)| {
+        total.saturating_add(span_len(start, end))
+    })
+}
+
+fn spans_within_sequence(f: &Feature, sequence_len: usize) -> bool {
+    spans_of(f)
+        .all(|(start, end)| start >= 0 && end >= start && (end as u128) < sequence_len as u128)
+}
+
+fn feature_offset(f: &Feature, pos: i64) -> Option<i64> {
+    let spans = spans_of(f).collect::<Vec<_>>();
+    let minus = f.strand == "-";
+    let mut offset = 1i64;
+    for k in 0..spans.len() {
+        let (start, end) = spans[if minus { spans.len() - 1 - k } else { k }];
+        if pos >= start && pos <= end {
+            let within = if minus { end - pos } else { pos - start };
+            return Some(offset.saturating_add(within));
+        }
+        offset = offset.saturating_add(span_len(start, end));
+    }
+    None
 }
 
 /// Zero-allocation iterator over the template positions covered by `f` in
@@ -47,7 +73,7 @@ fn positions_iter(f: &Feature) -> impl Iterator<Item = i64> + '_ {
                 (s.start, s.end)
             }
         };
-        let len = (end - start + 1).max(0);
+        let len = span_len(start, end);
         (0..len).map(move |j| if minus { end - j } else { start + j })
     })
 }
@@ -97,7 +123,7 @@ pub fn position_to_features(pos: i64, features: &[Feature]) -> Vec<FeatureHit> {
         .iter()
         .filter(|f| spans_of(f).any(|(s, e)| pos >= s && pos <= e))
         .filter_map(|f| {
-            let offset = positions_iter(f).position(|p| p == pos)? as i64 + 1;
+            let offset = feature_offset(f, pos)?;
             Some(FeatureHit {
                 feature_id: f.id.clone(),
                 name: f.name.clone(),
@@ -120,10 +146,10 @@ pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Ve
             // Feature coordinates come from the file and are not range-checked
             // at parse time; skip features whose coordinates fall outside the
             // sequence instead of indexing out of bounds.
-            let positions = positions_5to3(f);
-            if positions.iter().any(|&p| p < 0 || p >= bytes.len() as i64) {
+            if !spans_within_sequence(f, bytes.len()) {
                 return None;
             }
+            let positions = positions_5to3(f);
             let start = 0;
             let idx = positions.iter().position(|&p| p == pos)?;
             let coding_idx = idx.checked_sub(start)?;
@@ -164,16 +190,32 @@ pub fn position_to_translations(pos: i64, seq: &str, features: &[Feature]) -> Ve
 /// Convert a 1-based feature-relative offset to the corresponding 0-based
 /// template position. Errors if the offset is out of bounds.
 pub fn position_from_feature_offset(f: &Feature, offset1: i64) -> Result<i64, String> {
-    let positions = positions_5to3(f);
-    if offset1 < 1 || offset1 > positions.len() as i64 {
+    let length = feature_len(f);
+    if offset1 < 1 || offset1 > length {
         return Err(format!(
             "offset {} out of bounds for feature '{}' (length {})",
-            offset1,
-            f.name,
-            positions.len()
+            offset1, f.name, length
         ));
     }
-    Ok(positions[offset1 as usize - 1])
+    let spans = spans_of(f).collect::<Vec<_>>();
+    let minus = f.strand == "-";
+    let mut remaining = offset1 - 1;
+    for k in 0..spans.len() {
+        let (start, end) = spans[if minus { spans.len() - 1 - k } else { k }];
+        let len = span_len(start, end);
+        if remaining < len {
+            return Ok(if minus {
+                end - remaining
+            } else {
+                start + remaining
+            });
+        }
+        remaining -= len;
+    }
+    Err(format!(
+        "offset {} out of bounds for feature '{}' (length {})",
+        offset1, f.name, length
+    ))
 }
 
 /// Convert a 1-based amino-acid position within a CDS feature to the three
@@ -187,8 +229,16 @@ pub fn codon_from_aa(f: &Feature, seq: &str, aa1: i64) -> Result<([i64; 3], Stri
             f.name, f.ftype
         ));
     }
-    let positions = positions_5to3(f);
     let bytes = seq.as_bytes();
+    if !spans_within_sequence(f, bytes.len()) {
+        return Err(format!(
+            "feature '{}' coordinates fall outside the sequence (length {}); \
+             the feature location is inconsistent with the loaded file",
+            f.name,
+            bytes.len()
+        ));
+    }
+    let positions = positions_5to3(f);
     let start = 0;
     let total_aa = (positions.len() - start) / 3;
     if aa1 < 1 || aa1 > total_aa as i64 {
@@ -297,6 +347,28 @@ mod tests {
             "error should explain the mismatch: {}",
             msg
         );
+    }
+
+    #[test]
+    fn huge_feature_coordinates_are_rejected_before_expansion() {
+        let seq = "ATG";
+        let feature = cds("huge", "+", vec![(0, i64::MAX)]);
+        assert!(position_to_translations(0, seq, &[feature.clone()]).is_empty());
+        assert!(codon_from_aa(&feature, seq, 1)
+            .unwrap_err()
+            .contains("outside the sequence"));
+    }
+
+    #[test]
+    fn huge_feature_offsets_use_constant_space_and_bounded_time() {
+        let feature = cds("huge", "+", vec![(0, i64::MAX - 1)]);
+        assert_eq!(
+            position_from_feature_offset(&feature, i64::MAX).unwrap(),
+            i64::MAX - 1
+        );
+        let hits = position_to_features(i64::MAX - 1, &[feature]);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].offset, i64::MAX);
     }
 
     #[test]

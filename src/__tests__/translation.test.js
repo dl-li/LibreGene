@@ -34,4 +34,20 @@ describe('feature translation', () => {
     expect(data.codonMap.get(0)).toBe(0);
     expect(data.codonMap.get(2)).toBe(0);
   });
+
+  it('clamps huge feature coordinates before iterating', () => {
+    const sequence = 'AAATGGTGAGC';
+    for (const strand of ['+', '-']) {
+      const data = buildCDSData(
+        {
+          ftype: 'CDS',
+          strand,
+          segments: [{ start: -Number.MAX_SAFE_INTEGER, end: Number.MAX_SAFE_INTEGER }],
+        },
+        sequence,
+      );
+      expect(data.codingBases).toHaveLength(sequence.length);
+      expect(data.codingBases.every((pos) => pos >= 0 && pos < sequence.length)).toBe(true);
+    }
+  });
 });

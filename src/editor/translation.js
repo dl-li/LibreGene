@@ -90,15 +90,15 @@ export function buildCDSData(feature, sequence) {
   if (isRev) {
     for (let i = segs.length - 1; i >= 0; i--) {
       const seg = segs[i];
-      for (let j = seg.end; j >= seg.start; j--) {
-        if (j >= 0 && j < sequence.length) codingBases.push(j);
-      }
+      const start = Math.max(0, seg.start);
+      const end = Math.min(sequence.length - 1, seg.end);
+      for (let j = end; j >= start; j--) codingBases.push(j);
     }
   } else {
     for (const seg of segs) {
-      for (let j = seg.start; j <= seg.end; j++) {
-        if (j >= 0 && j < sequence.length) codingBases.push(j);
-      }
+      const start = Math.max(0, seg.start);
+      const end = Math.min(sequence.length - 1, seg.end);
+      for (let j = start; j <= end; j++) codingBases.push(j);
     }
   }
 
