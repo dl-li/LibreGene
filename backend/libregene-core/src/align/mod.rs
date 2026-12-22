@@ -2314,9 +2314,7 @@ mod tests {
 
         for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
             let raw = match algo {
-                AlignAlgorithm::SnapGene => {
-                    snapgene::align_query_with_quality(&t, &query, None, false)
-                }
+                AlignAlgorithm::SnapGene => unreachable!("test only iterates legacy algorithms"),
                 AlignAlgorithm::BlastN => blast_align_query_raw(&t, &query, false),
                 AlignAlgorithm::SmithWaterman => align_query_checked_raw(&t, &query, false),
             }
