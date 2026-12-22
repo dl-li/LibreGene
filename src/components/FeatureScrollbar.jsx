@@ -7,6 +7,26 @@ const W = 16;
 // Approx offset from document top to first sequence row (baseSeqY ≈ 100 minus rowAbove spacing)
 const CONTENT_OFFSET = 72;
 
+export function featureScrollRange(documentRange) {
+  return Math.max(0, documentRange - CONTENT_OFFSET);
+}
+
+export function scrollTopForFeatureRatio(ratio, documentRange) {
+  return Math.round(CONTENT_OFFSET + ratio * featureScrollRange(documentRange));
+}
+
+export function featureScrollbarGeometry(scrollPos, viewportLen, scrollLen, barLen) {
+  const documentRange = scrollLen - viewportLen;
+  const scrollRange = featureScrollRange(documentRange);
+  const adjustedPos = Math.min(scrollRange, Math.max(0, scrollPos - CONTENT_OFFSET));
+  const canScroll = scrollRange > 0 && documentRange > 0;
+  const thumbLen = canScroll
+    ? Math.min(barLen, Math.max(24, (viewportLen / scrollLen) * barLen))
+    : barLen;
+  const thumbPos = canScroll ? (adjustedPos / scrollRange) * (barLen - thumbLen) : 0;
+  return { documentRange, scrollRange, canScroll, thumbLen, thumbPos };
+}
+
 // Vertical feature strip on the right edge of the main page scroller (wrap
 // view mode). Continuous mode uses ContinuousOverview instead.
 export default function FeatureScrollbar({
@@ -104,12 +124,12 @@ export default function FeatureScrollbar({
   }, [features, sequenceLength, barLen, highlightPositions, darkMode]);
 
   const { pos: scrollPos, vp: viewportLen, sz: scrollLen } = metrics;
-  const adjPos = Math.max(0, scrollPos - CONTENT_OFFSET);
-  const docRange = scrollLen - viewportLen;
-  const adjRange = Math.max(0, docRange - CONTENT_OFFSET * 2);
-  const canScroll = adjRange > 0 && docRange > 0;
-  const thumbLen = canScroll ? Math.max(24, (viewportLen / scrollLen) * barLen) : barLen;
-  const thumbPos = canScroll ? (adjPos / adjRange) * (barLen - thumbLen) : 0;
+  const { documentRange, canScroll, thumbLen, thumbPos } = featureScrollbarGeometry(
+    scrollPos,
+    viewportLen,
+    scrollLen,
+    barLen,
+  );
 
   const onThumbDown = (e) => {
     e.preventDefault();
@@ -130,13 +150,12 @@ export default function FeatureScrollbar({
       const rel = e.clientY - rr.top - dragOffRef.current;
       const { sz, vp } = metricsRef.current;
       const dr = sz - vp;
-      const ar = Math.max(0, dr - CONTENT_OFFSET * 2);
-      if (ar <= 0) return;
+      if (featureScrollRange(dr) <= 0) return;
       const th = Math.max(24, (vp / sz) * barLenRef.current);
       const track = rr.height - th;
       if (track <= 0) return;
       const ratio = Math.max(0, Math.min(1, rel / track));
-      el.scrollTop = Math.round(CONTENT_OFFSET + ratio * ar);
+      el.scrollTop = scrollTopForFeatureRatio(ratio, dr);
     };
     const onUp = () => setIsDragging(false);
     document.body.style.cursor = 'grabbing';
@@ -161,7 +180,7 @@ export default function FeatureScrollbar({
     if (track <= 0) return;
     const rel = e.clientY - rr.top - thumbLen / 2;
     const ratio = Math.max(0, Math.min(1, rel / track));
-    el.scrollTop = Math.round(CONTENT_OFFSET + ratio * adjRange);
+    el.scrollTop = scrollTopForFeatureRatio(ratio, documentRange);
     // Keep the press alive as a drag: the jump just centred the thumb on the
     // pointer, so holding and moving scrubs from there.
     dragOffRef.current = thumbLen / 2;
