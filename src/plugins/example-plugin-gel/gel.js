@@ -192,7 +192,7 @@ export function categorizeEnzymes(groups) {
 }
 
 // Fragments produced by cutting at exactly the given positions.
-// cuts: sorted positions in (0, length]; circular wraps the last gap.
+// cuts: sorted positions in [0, length]; circular wraps the last gap.
 export function fragmentsForCuts(length, circular, cuts) {
   if (!cuts.length) return [{ length, topo: circular ? 'circular' : 'linear' }];
   const frags = [];
@@ -216,7 +216,7 @@ export function digest({ length, circular = true, cuts = [], efficiency = 0.9 })
   const uncutSpecies = (moles) =>
     circular ? [{ length, moles, topo: 'supercoiled' }] : [{ length, moles, topo: 'linear' }];
 
-  const uniqueCuts = [...new Set(cuts)].filter((c) => c > 0 && c <= length).sort((a, b) => a - b);
+  const uniqueCuts = [...new Set(cuts)].filter((c) => c >= 0 && c <= length).sort((a, b) => a - b);
   const n = uniqueCuts.length;
   if (!n) return uncutSpecies(1);
 

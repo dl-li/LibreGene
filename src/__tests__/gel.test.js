@@ -30,6 +30,12 @@ describe('gel cut-pair handling', () => {
     ]);
   });
 
+  it('linearizes a circular molecule when the cut is at the origin', () => {
+    expect(digest({ length: 100, circular: true, cuts: [0], efficiency: 1 })).toEqual([
+      { length: 100, moles: 1, topo: 'linear' },
+    ]);
+  });
+
   it('matches editor unique and twice-cutter semantics by cut-pair count', () => {
     const [group] = groupEnzymeSites([cutTwiceSite]);
 
