@@ -92,9 +92,16 @@ fn relativize_trace_path(trace: &str, gbk_path: &Path) -> String {
     let (Ok(t), Ok(d)) = (Path::new(trace).canonicalize(), dir.canonicalize()) else {
         return trace.to_string();
     };
-    let tc: Vec<_> = t.components().collect();
-    let dc: Vec<_> = d.components().collect();
+    relativize_canonical_trace_path(&t, &d)
+}
+
+fn relativize_canonical_trace_path(trace: &Path, dir: &Path) -> String {
+    let tc: Vec<_> = trace.components().collect();
+    let dc: Vec<_> = dir.components().collect();
     let common = tc.iter().zip(dc.iter()).take_while(|(a, b)| a == b).count();
+    if common == 0 {
+        return trace.to_string_lossy().into_owned();
+    }
     let mut rel = PathBuf::new();
     for _ in common..dc.len() {
         rel.push("..");
@@ -1304,6 +1311,27 @@ fn parse_snapgene_primer(f: &GbFeature, seq: &str) -> Option<Primer> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn canonical_trace_paths_use_relative_paths_on_the_same_root() {
+        let trace = Path::new("/work/traces/read.ab1");
+        let dir = Path::new("/work/project");
+        assert_eq!(
+            relativize_canonical_trace_path(trace, dir),
+            "../traces/read.ab1"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn trace_paths_on_another_windows_drive_stay_absolute() {
+        let trace = Path::new(r"C:\traces\read.ab1");
+        let dir = Path::new(r"D:\project");
+        assert_eq!(
+            relativize_canonical_trace_path(trace, dir),
+            r"C:\traces\read.ab1"
+        );
+    }
 
     #[test]
     fn test_parse_location_string_1based() {
