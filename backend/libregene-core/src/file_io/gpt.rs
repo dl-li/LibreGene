@@ -47,7 +47,12 @@ pub fn parse_gpt(path: &Path) -> io::Result<ProjectData> {
         Features,
         Origin,
     }
+    enum HeaderField {
+        Definition,
+        Keywords,
+    }
     let mut section = Section::Header;
+    let mut header_field = None;
     // (kind, location, qualifiers) of the feature currently being collected.
     let mut cur_kind: Option<String> = None;
     let mut cur_loc = String::new();
@@ -63,6 +68,11 @@ pub fn parse_gpt(path: &Path) -> io::Result<ProjectData> {
 
         match section {
             Section::Header => {
+                let continuation =
+                    !trimmed.is_empty() && line.len() - line.trim_start().len() >= 12;
+                if !continuation {
+                    header_field = None;
+                }
                 if let Some(rest) = line
                     .strip_prefix("LOCUS")
                     .or_else(|| line.strip_prefix("locus"))
@@ -83,10 +93,24 @@ pub fn parse_gpt(path: &Path) -> io::Result<ProjectData> {
                     }
                 } else if let Some(rest) = line.strip_prefix("DEFINITION") {
                     definition = rest.trim().to_string();
+                    header_field = Some(HeaderField::Definition);
                 } else if let Some(rest) = line.strip_prefix("KEYWORDS") {
                     keywords = rest.trim().to_string();
+                    header_field = Some(HeaderField::Keywords);
                 } else if trimmed.starts_with("FEATURES") {
                     section = Section::Features;
+                } else if continuation {
+                    let target = match header_field {
+                        Some(HeaderField::Definition) => Some(&mut definition),
+                        Some(HeaderField::Keywords) => Some(&mut keywords),
+                        None => None,
+                    };
+                    if let Some(target) = target {
+                        if !target.is_empty() {
+                            target.push(' ');
+                        }
+                        target.push_str(trimmed);
+                    }
                 }
             }
             Section::Features => {
@@ -517,6 +541,34 @@ mod tests {
             .expect("Region feature");
         assert_eq!((region.start, region.end), (19, 79));
         assert_eq!(region.notes, "beta barrel domain spanning residues");
+    }
+
+    #[test]
+    fn parse_multiline_header_fields() {
+        let text = concat!(
+            "LOCUS       test             4 aa            linear   UNA 22-DEC-2026\n",
+            "DEFINITION  first line\n",
+            "            second line\n",
+            "            third line\n",
+            "ACCESSION   ABC123\n",
+            "            continuation belonging to accession\n",
+            "KEYWORDS    first keyword;\n",
+            "            second keyword.\n",
+            "FEATURES             Location/Qualifiers\n",
+            "ORIGIN\n",
+            "        1 mvsk\n",
+            "//\n"
+        );
+        let tmp = std::env::temp_dir().join(format!(
+            "libregene_gpt_multiline_header_{}.gpt",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, text).unwrap();
+        let project = parse_gpt(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(project.definition, "first line second line third line");
+        assert_eq!(project.keywords, "first keyword; second keyword.");
     }
 
     #[test]
