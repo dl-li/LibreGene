@@ -1373,9 +1373,12 @@ fn anchor_loose_ends(aln: &mut Alignment, tlen: usize, circular: bool) {
     }
     if !trail.is_empty() {
         let end = aln.segments.last().unwrap().end + 1;
-        let pos = if circular { end % tlen } else { end };
-        let collides =
-            (circular && pos == 0) || aln.segments.iter().any(|s| pos >= s.start && pos <= s.end);
+        let pos = if circular && end % tlen != 0 {
+            end % tlen
+        } else {
+            end
+        };
+        let collides = aln.segments.iter().any(|s| pos >= s.start && pos <= s.end);
         if !collides {
             push_insertion(&mut aln.insertions, pos, trail);
         }
@@ -1580,16 +1583,19 @@ fn blast_align_query_raw(
             .max()
             .or(prev_q_last);
     }
-    // A linear template has a terminal anchor at tlen; a circular template
-    // cannot anchor a tail across the origin onto an already covered column.
+    // Keep the terminal anchor after a full circular walk; other circular
+    // positions map back into the template.
     if let Some(last_q) = prev_q_last {
         let tail = &oriented[(last_q as usize).min(oriented.len())..];
         if !tail.is_empty() {
             if let Some(last_seg) = segments.last() {
                 let end = last_seg.end + 1;
-                let pos = if circular { end % tlen } else { end };
-                let collides = (circular && pos == 0)
-                    || segments.iter().any(|s| pos >= s.start && pos <= s.end);
+                let pos = if circular && end % tlen != 0 {
+                    end % tlen
+                } else {
+                    end
+                };
+                let collides = segments.iter().any(|s| pos >= s.start && pos <= s.end);
                 if !collides {
                     push_insertion(&mut insertions, pos, tail.to_string());
                 }
@@ -2230,19 +2236,21 @@ mod tests {
     }
 
     #[test]
-    fn test_circular_tail_does_not_collide_with_origin() {
-        let t = make_template_smx(200, 71);
-        let mut aln = Alignment {
-            segments: vec![AlignSegment {
-                start: 0,
-                end: t.len() - 1,
-                chars: t.clone(),
-            }],
-            seq: format!("{}{}", t, "N".repeat(20)),
-            ..Default::default()
-        };
-        anchor_loose_ends(&mut aln, t.len(), true);
-        assert!(aln.insertions.is_empty());
+    fn test_circular_full_length_tail_is_reconstructable() {
+        let t = make_template_smx(100, 71);
+        let tail = "N".repeat(5);
+        let query = format!("{}{}", t, tail);
+        for algo in [AlignAlgorithm::BlastN, AlignAlgorithm::SmithWaterman] {
+            let aln = align_query_checked_with(&t, &query, true, algo).unwrap();
+            assert_eq!(walked_query(&aln), aln.seq, "[{}]", algo.as_str());
+            let terminal = aln.insertions.iter().find(|ins| ins.pos == t.len());
+            assert!(
+                terminal.is_some_and(|ins| ins.bases == tail),
+                "[{}] {:?}",
+                algo.as_str(),
+                aln.insertions
+            );
+        }
     }
 
     #[test]

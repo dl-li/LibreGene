@@ -52,6 +52,22 @@ fn hybrid(template: &str, read: &str, circular: bool) -> Alignment {
 }
 
 #[test]
+fn circular_full_length_read_preserves_unaligned_tail() {
+    let template = make_template(100, 5);
+    let tail = "N".repeat(5);
+    let read = format!("{template}{tail}");
+    let aln = hybrid(&template, &read, true);
+    let terminal = aln
+        .insertions
+        .iter()
+        .find(|insertion| insertion.pos == template.len());
+    assert_eq!(
+        terminal.map(|insertion| insertion.bases.as_str()),
+        Some(tail.as_str())
+    );
+}
+
+#[test]
 fn exact_and_reverse_complement_reads() {
     let t = make_template(20_000, 7);
     let aln = hybrid(&t, &t[12_345..17_891], false);
