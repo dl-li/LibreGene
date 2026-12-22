@@ -932,6 +932,62 @@ async fn save_file_whole_project_marks_clean() {
 }
 
 #[tokio::test]
+async fn save_file_response_uses_live_metadata_after_a_concurrent_edit() {
+    let dir = std::env::temp_dir().join(format!(
+        "libregene-mcp-save-live-metadata-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("large.libregene.gbk");
+    let id = path.to_string_lossy().into_owned();
+    let sequence = "ACGT".repeat(1_250_000);
+    let server = handler_with_project(ProjectData {
+        name: id.clone(),
+        sequence: sequence.clone(),
+        length: sequence.len() as i64,
+        topology: "linear".to_string(),
+        molecule_type: "dna".to_string(),
+        ..Default::default()
+    })
+    .await;
+
+    let save = server.save_file(Parameters(SaveFileRequest {
+        project_id: id.clone(),
+        path: id.clone(),
+        ..Default::default()
+    }));
+    let edit_while_writing = async {
+        let mut saw_temporary_file = false;
+        for _ in 0..5_000 {
+            let temporary_exists = std::fs::read_dir(&dir)
+                .unwrap()
+                .any(|entry| entry.unwrap().file_name() != path.file_name().unwrap());
+            if temporary_exists {
+                let mut pm = server.pm.write().await;
+                let live = pm.get_project_mut_by_id(&id).unwrap();
+                live.sequence = "TTTT".to_string();
+                live.length = 4;
+                pm.bump_template_revision(&id);
+                pm.mark_dirty(&id);
+                saw_temporary_file = true;
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        assert!(saw_temporary_file, "save never created its temporary file");
+    };
+    let (saved, ()) = tokio::join!(save, edit_while_writing);
+    let out = saved.unwrap().0;
+
+    assert_eq!(out["ok"], true, "{out}");
+    assert_eq!(out["length"], 4, "{out}");
+    let expected = libregene_core::utils::orientation_hashes("TTTT", "dna");
+    assert_eq!(out["sequenceHash"], expected.0, "{out}");
+    assert!(server.pm.read().await.is_dirty(&id));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[tokio::test]
 async fn save_file_export_to_new_path_preserves_source_dirty_state() {
     let (dir, path) = write_temp_gbk("save-export-dirty", "source.gbk");
     let server = test_handler();

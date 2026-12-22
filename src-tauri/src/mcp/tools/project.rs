@@ -541,8 +541,6 @@ impl<R: Runtime> LibreGeneMcp<R> {
             ));
         }
 
-        let unit = unit_for(&project.molecule_type);
-
         let Some(spec) = request.region else {
             // Whole-project save.
             let payload = crate::do_save_file(&self.pm, id.clone(), path.clone(), false)
@@ -552,6 +550,20 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 return Ok(fail(err));
             }
             let bytes_written = payload.get("bytesWritten").and_then(|v| v.as_u64());
+            let (current_hashes, current_unit, current_length) = {
+                let pm = self.pm.read().await;
+                let current = pm.get_project_by_id(&id).ok_or_else(|| {
+                    ErrorData::internal_error("Project disappeared after saving", None)
+                })?;
+                (
+                    libregene_core::utils::orientation_hashes(
+                        &current.sequence,
+                        &current.molecule_type,
+                    ),
+                    unit_for(&current.molecule_type),
+                    current.length,
+                )
+            };
             crate::session_log::mark_project_saved(&self.app_handle, &self.pm, &id).await;
             crate::payload::broadcast_project_change_arcs(
                 &self.app_handle,
@@ -563,10 +575,10 @@ impl<R: Runtime> LibreGeneMcp<R> {
             .await;
             let region = self.digest_region(&id, None, true, false).await;
             let mut env = ok_envelope(&id, format!("Saved {}", path), region);
-            insert_seq_hashes(&mut env, &seq_hashes);
-            env["unit"] = serde_json::json!(unit);
+            insert_seq_hashes(&mut env, &current_hashes);
+            env["unit"] = serde_json::json!(current_unit);
             env["path"] = serde_json::json!(path);
-            env["length"] = serde_json::json!(project.length);
+            env["length"] = serde_json::json!(current_length);
             if let Some(b) = bytes_written {
                 env["bytesWritten"] = serde_json::json!(b);
             }
