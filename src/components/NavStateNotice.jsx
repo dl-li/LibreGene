@@ -56,7 +56,7 @@ export function NavStateCapsule({
       {...props}
       data-leaving={leaving}
       className={`${motionClassName} flex h-7 w-max min-w-32 max-w-[min(80vw,28rem)] items-center justify-center whitespace-nowrap rounded-full bg-gradient-to-b from-teal-700/95 to-teal-800/95 px-4 text-white backdrop-blur-md`}
-      style={{ boxShadow: `0 0 3px 3px ${bgColor}`, ...style }}
+      style={{ outline: `1px solid ${bgColor}`, ...style }}
     >
       <span className="w-full overflow-hidden text-ellipsis text-center text-[13px] font-bold leading-none">
         {children}

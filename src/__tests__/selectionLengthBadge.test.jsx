@@ -24,8 +24,8 @@ describe('SelectionLengthBadge', () => {
     expect(html).toContain('background-color:var(--editor-selection)');
     expect(html).toContain('background-image:none');
     expect(html).toContain('color:var(--editor-background)');
-    expect(html).toContain('box-shadow:0 0 3px 3px var(--editor-background)');
-    expect(html).not.toContain('outline:');
+    expect(html).toContain('outline:1px solid var(--editor-background)');
+    expect(html).not.toContain('box-shadow:');
     expect(html).toContain('data-leaving="false"');
     expect(html).toContain('fixed bottom-[4.375rem] left-1/2');
     expect(html).toContain('-translate-x-1/2');
