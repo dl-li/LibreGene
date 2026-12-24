@@ -315,6 +315,14 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         if strand == "." {
             strand = "+".to_string();
         }
+        if let Some(lib_strand) = f.qualifier_values("libregene_strand").next() {
+            match lib_strand {
+                "both" | "." => strand = ".".to_string(),
+                "+" => strand = "+".to_string(),
+                "-" => strand = "-".to_string(),
+                _ => {}
+            }
+        }
 
         // Extract coordinates; a SnapGene "This feature has N segments" note
         // takes precedence over the location for segment info.
@@ -358,6 +366,7 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
             "libregene_color",
             "libregene_automatic_color",
             "libregene_feature_id",
+            "libregene_strand",
             "direction",
             "libregene_primer_id",
             "libregene_primer_seq",
@@ -575,6 +584,9 @@ pub fn write_gbk(project: &ProjectData, path: &Path) -> io::Result<()> {
 
         qualifiers.push((Cow::Borrowed("label"), Some(f.name.clone())));
         qualifiers.push((Cow::Borrowed("libregene_feature_id"), Some(f.id.clone())));
+        if f.strand == "." {
+            qualifiers.push((Cow::Borrowed("libregene_strand"), Some("both".to_string())));
+        }
         if let Some((_, note)) = f
             .qualifiers
             .iter()
@@ -1852,6 +1864,38 @@ ORIGIN
             .qualifiers
             .iter()
             .any(|(k, _)| k == "libregene_feature_id"));
+    }
+
+    #[test]
+    fn both_strand_feature_round_trips_as_both() {
+        let mut project = tiny_project("circular");
+        project.features = vec![Feature {
+            id: "term_both".to_string(),
+            name: "tonB terminator".to_string(),
+            start: 2,
+            end: 8,
+            color: "#ff2600".to_string(),
+            ftype: "terminator".to_string(),
+            segments: Vec::new(),
+            strand: ".".to_string(),
+            notes: String::new(),
+            translation: String::new(),
+            qualifiers: Vec::new(),
+        }];
+        let path = std::env::temp_dir().join(format!(
+            "libregene_both_strand_roundtrip_{}.gbk",
+            std::process::id()
+        ));
+        write_gbk(&project, &path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(text.contains("/libregene_strand=\"both\""), "{text}");
+        assert_eq!(parsed.features[0].strand, ".");
+        assert!(!parsed.features[0]
+            .qualifiers
+            .iter()
+            .any(|(k, _)| k == "libregene_strand"));
     }
 
     #[test]

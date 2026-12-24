@@ -218,7 +218,15 @@ fn is_qualifier_continuation(line: &str) -> bool {
 /// Build a [`Feature`] from a `.gpt` feature line using the same qualifier
 /// conventions as the `.gbk` parser (label → name, color note → color, …).
 fn build_feature(kind: &str, location: &str, qualifiers: &[(String, String)]) -> Option<Feature> {
-    let (segments, start, end, strand) = crate::file_io::gbk::parse_location_string(location)?;
+    let (segments, start, end, mut strand) = crate::file_io::gbk::parse_location_string(location)?;
+    if let Some((_, lib_strand)) = qualifiers.iter().find(|(k, _)| k == "libregene_strand") {
+        match lib_strand.as_str() {
+            "both" | "." => strand = ".".to_string(),
+            "+" => strand = "+".to_string(),
+            "-" => strand = "-".to_string(),
+            _ => {}
+        }
+    }
 
     let label = qualifiers
         .iter()
@@ -255,6 +263,7 @@ fn build_feature(kind: &str, location: &str, qualifiers: &[(String, String)]) ->
         "translation",
         "libregene_automatic_color",
         "libregene_feature_id",
+        "libregene_strand",
     ]
     .into_iter()
     .collect();
@@ -422,6 +431,9 @@ fn serialize_feature_gpt(f: &Feature, out: &mut String) {
         "                     /libregene_feature_id={}\n",
         f.id
     ));
+    if f.strand == "." {
+        out.push_str("                     /libregene_strand=\"both\"\n");
+    }
     if let Some((_, note)) = f
         .qualifiers
         .iter()
@@ -646,6 +658,28 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![(0, 2), (7, 11)]
         );
+    }
+
+    #[test]
+    fn gpt_both_strand_feature_round_trips_as_both() {
+        let mut original = parse_gpt(&test_data_dir().join("mCherry.gpt")).unwrap();
+        original.features[0].strand = ".".to_string();
+
+        let tmp = std::env::temp_dir().join(format!(
+            "libregene_gpt_both_strand_rt_{}.gpt",
+            std::process::id()
+        ));
+        write_gpt(&original, &tmp).unwrap();
+        let text = std::fs::read_to_string(&tmp).unwrap();
+        let reloaded = parse_gpt(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert!(text.contains("/libregene_strand=\"both\""), "{text}");
+        assert_eq!(reloaded.features[0].strand, ".");
+        assert!(!reloaded.features[0]
+            .qualifiers
+            .iter()
+            .any(|(k, _)| k == "libregene_strand"));
     }
 
     #[test]
