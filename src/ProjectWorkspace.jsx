@@ -90,6 +90,8 @@ function ProjectWorkspace({
   maxEnzymeSites = 50,
   viewMode = 'wrap',
   onViewModeChange,
+  editorFontScale = 1,
+  onEditorFontScaleChange,
   showDoubleStrand = false,
   onToggleDoubleStrand,
   showTextColor = true,
@@ -1345,6 +1347,8 @@ function ProjectWorkspace({
               moleculeType={moleculeType}
               viewMode={viewMode}
               onViewModeChange={onViewModeChange}
+              editorFontScale={editorFontScale}
+              onEditorFontScaleChange={onEditorFontScaleChange}
               showDoubleStrand={showDoubleStrand}
               onToggleDoubleStrand={onToggleDoubleStrand}
               showTextColor={showTextColor}
@@ -1363,6 +1367,7 @@ function ProjectWorkspace({
               features={displayFeatures}
               sequenceLength={sequence.length}
               highlightPositions={enzymeHoverCuts}
+              editorFontScale={editorFontScale}
             />
           )}
           {!hidden && viewMode === 'continuous' && (

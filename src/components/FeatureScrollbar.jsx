@@ -7,18 +7,24 @@ const W = 16;
 // Approx offset from document top to first sequence row (baseSeqY ≈ 100 minus rowAbove spacing)
 const CONTENT_OFFSET = 72;
 
-export function featureScrollRange(documentRange) {
-  return Math.max(0, documentRange - CONTENT_OFFSET);
+export function featureScrollRange(documentRange, contentOffset = CONTENT_OFFSET) {
+  return Math.max(0, documentRange - contentOffset);
 }
 
-export function scrollTopForFeatureRatio(ratio, documentRange) {
-  return Math.round(CONTENT_OFFSET + ratio * featureScrollRange(documentRange));
+export function scrollTopForFeatureRatio(ratio, documentRange, contentOffset = CONTENT_OFFSET) {
+  return Math.round(contentOffset + ratio * featureScrollRange(documentRange, contentOffset));
 }
 
-export function featureScrollbarGeometry(scrollPos, viewportLen, scrollLen, barLen) {
+export function featureScrollbarGeometry(
+  scrollPos,
+  viewportLen,
+  scrollLen,
+  barLen,
+  contentOffset = CONTENT_OFFSET,
+) {
   const documentRange = scrollLen - viewportLen;
-  const scrollRange = featureScrollRange(documentRange);
-  const adjustedPos = Math.min(scrollRange, Math.max(0, scrollPos - CONTENT_OFFSET));
+  const scrollRange = featureScrollRange(documentRange, contentOffset);
+  const adjustedPos = Math.min(scrollRange, Math.max(0, scrollPos - contentOffset));
   const canScroll = scrollRange > 0 && documentRange > 0;
   const thumbLen = canScroll
     ? Math.min(barLen, Math.max(24, (viewportLen / scrollLen) * barLen))
@@ -34,6 +40,7 @@ export default function FeatureScrollbar({
   features,
   sequenceLength,
   highlightPositions,
+  editorFontScale = 1,
 }) {
   const darkMode = useDarkMode();
   const rootRef = useRef(null);
@@ -46,6 +53,7 @@ export default function FeatureScrollbar({
   const tickRef = useRef(false);
   const metricsRef = useRef(metrics);
   const barLenRef = useRef(barLen);
+  const contentOffset = CONTENT_OFFSET * editorFontScale;
   metricsRef.current = metrics;
   barLenRef.current = barLen;
   useNavigationWheel(rootRef, scrollContainerRef, 'vertical');
@@ -129,6 +137,7 @@ export default function FeatureScrollbar({
     viewportLen,
     scrollLen,
     barLen,
+    contentOffset,
   );
 
   const onThumbDown = (e) => {
@@ -150,12 +159,12 @@ export default function FeatureScrollbar({
       const rel = e.clientY - rr.top - dragOffRef.current;
       const { sz, vp } = metricsRef.current;
       const dr = sz - vp;
-      if (featureScrollRange(dr) <= 0) return;
+      if (featureScrollRange(dr, contentOffset) <= 0) return;
       const th = Math.max(24, (vp / sz) * barLenRef.current);
       const track = rr.height - th;
       if (track <= 0) return;
       const ratio = Math.max(0, Math.min(1, rel / track));
-      el.scrollTop = scrollTopForFeatureRatio(ratio, dr);
+      el.scrollTop = scrollTopForFeatureRatio(ratio, dr, contentOffset);
     };
     const onUp = () => setIsDragging(false);
     document.body.style.cursor = 'grabbing';
@@ -166,7 +175,7 @@ export default function FeatureScrollbar({
       window.removeEventListener('mouseup', onUp);
       document.body.style.cursor = '';
     };
-  }, [isDragging, scrollContainerRef]);
+  }, [isDragging, scrollContainerRef, contentOffset]);
 
   const onTrackDown = (e) => {
     if (!canScroll) return;
@@ -180,7 +189,7 @@ export default function FeatureScrollbar({
     if (track <= 0) return;
     const rel = e.clientY - rr.top - thumbLen / 2;
     const ratio = Math.max(0, Math.min(1, rel / track));
-    el.scrollTop = scrollTopForFeatureRatio(ratio, documentRange);
+    el.scrollTop = scrollTopForFeatureRatio(ratio, documentRange, contentOffset);
     // Keep the press alive as a drag: the jump just centred the thumb on the
     // pointer, so holding and moving scrubs from there.
     dragOffRef.current = thumbLen / 2;

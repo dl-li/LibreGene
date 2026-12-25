@@ -3,7 +3,11 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import EditorNavMenu, { keepMenuOpen } from '../EditorNavMenu';
 
-const { checkboxItems } = vi.hoisted(() => ({ checkboxItems: [] }));
+const { checkboxItems, radioGroups, radioItems } = vi.hoisted(() => ({
+  checkboxItems: [],
+  radioGroups: [],
+  radioItems: [],
+}));
 
 vi.mock('@/components/ui/dropdown-menu', async () => {
   const { createElement } = await import('react');
@@ -21,8 +25,14 @@ vi.mock('@/components/ui/dropdown-menu', async () => {
       checkboxItems.push(props);
       return createElement('div', null, props.children);
     },
-    DropdownMenuRadioGroup: passthrough,
-    DropdownMenuRadioItem: element('div'),
+    DropdownMenuRadioGroup: (props) => {
+      radioGroups.push(props);
+      return createElement('div', null, props.children);
+    },
+    DropdownMenuRadioItem: (props) => {
+      radioItems.push(props);
+      return createElement('div', null, props.children);
+    },
     DropdownMenuSeparator: element('hr'),
     DropdownMenuSub: passthrough,
     DropdownMenuSubTrigger: element('div'),
@@ -34,6 +44,8 @@ vi.mock('@/components/ui/dropdown-menu', async () => {
 describe('navigation menu behavior', () => {
   beforeEach(() => {
     checkboxItems.length = 0;
+    radioGroups.length = 0;
+    radioItems.length = 0;
   });
 
   it('prevents the default select action so view toggles stay open', () => {
@@ -61,5 +73,30 @@ describe('navigation menu behavior', () => {
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(onToggleAlignmentVisible).toHaveBeenCalledWith('alignment-1');
+  });
+
+  it('offers five editor font size presets in the View menu', () => {
+    const onEditorFontScaleChange = vi.fn();
+    renderToString(
+      React.createElement(EditorNavMenu, {
+        editorFontScale: 1,
+        onEditorFontScaleChange,
+        showNavStateNotice: vi.fn(),
+      }),
+    );
+
+    const fontGroup = radioGroups.find((group) =>
+      ['0.8', '0.9', '1', '1.1', '1.2'].includes(group.value),
+    );
+    expect(fontGroup).toBeTruthy();
+    expect(
+      radioItems
+        .map((item) => item.value)
+        .filter((value) => ['0.8', '0.9', '1', '1.1', '1.2'].includes(value)),
+    ).toEqual(['0.8', '0.9', '1', '1.1', '1.2']);
+
+    fontGroup.onValueChange('1.2');
+
+    expect(onEditorFontScaleChange).toHaveBeenCalledWith(1.2);
   });
 });

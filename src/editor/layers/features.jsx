@@ -13,6 +13,8 @@ import { truncatedLabel } from '../seqUtils';
 import { isTranslatable } from '../translation';
 import { featureSelectionStrand } from '../selectionStrand';
 
+// Canvas base units: label widths are measured in the same unscaled text
+// space, so truncation and marquee triggers stay stable at every font size.
 const CONTINUOUS_LABEL_WIDTH = 320;
 
 function truncateFeatureLabel(name, maxWidth) {

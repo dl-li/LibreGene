@@ -19,6 +19,7 @@ export default function useAlignmentNavigation({
   rowY,
   rowAbove,
   rowAtSvgY,
+  scale = 1,
 }) {
   const sites = useMemo(() => {
     if (!isDna || !alignmentTracks.length) return [];
@@ -53,13 +54,16 @@ export default function useAlignmentNavigation({
         if (!sites.length) return;
         const el = containerRef?.current;
         if (!el) return;
-        const leftNow = el.scrollLeft;
+        const sequenceStart = startX / scale;
+        const leftNow = el.scrollLeft / scale;
         let baseSite;
         const last = lastRef.current;
         if (last && (animRef.current != null || Math.abs(leftNow - last.left) < 2)) {
           baseSite = last.site;
         } else {
-          baseSite = absFromStream(Math.max(0, (leftNow + el.clientWidth / 2 - startX) / cw));
+          baseSite = absFromStream(
+            Math.max(0, (leftNow + el.clientWidth / scale / 2 - sequenceStart) / cw),
+          );
         }
         let target;
         if (dir > 0) {
@@ -80,9 +84,9 @@ export default function useAlignmentNavigation({
         if (target == null) return;
         const newLeft = Math.max(
           0,
-          startX + colVis(target - rowStarts[0], 0) * cw - el.clientWidth / 2,
+          sequenceStart + colVis(target - rowStarts[0], 0) * cw - el.clientWidth / scale / 2,
         );
-        el.scrollTo({ left: newLeft, behavior: 'smooth' });
+        el.scrollTo({ left: newLeft * scale, behavior: 'smooth' });
         lastRef.current = { site: target, left: newLeft };
         clearTimeout(animRef.current);
         animRef.current = setTimeout(() => {
@@ -92,7 +96,7 @@ export default function useAlignmentNavigation({
       }
       if (!rows.length) return;
       const scroller = scrollContainerRef?.current;
-      const topNow = scroller ? scroller.scrollTop : window.scrollY;
+      const topNow = (scroller ? scroller.scrollTop : window.scrollY) / scale;
       let baseRow;
       const last = lastRef.current;
       if (last && (animRef.current != null || Math.abs(topNow - last.top) < 2)) {
@@ -119,8 +123,8 @@ export default function useAlignmentNavigation({
       }
       if (target == null) return;
       const newTop = Math.max(0, rowY[target] - (rowAbove[target] || 0) - 40);
-      if (scroller) scroller.scrollTo({ top: newTop, behavior: 'smooth' });
-      else window.scrollTo({ top: newTop, behavior: 'smooth' });
+      if (scroller) scroller.scrollTo({ top: newTop * scale, behavior: 'smooth' });
+      else window.scrollTo({ top: newTop * scale, behavior: 'smooth' });
       lastRef.current = { row: target, top: newTop };
       clearTimeout(animRef.current);
       animRef.current = setTimeout(() => {
@@ -139,6 +143,7 @@ export default function useAlignmentNavigation({
       absFromStream,
       colVis,
       rowStarts,
+      scale,
     ],
   );
 

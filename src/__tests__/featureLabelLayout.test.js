@@ -34,4 +34,29 @@ describe('feature label layout', () => {
     expect(result.labelBounds.left).toBe(-16);
     expect(result.labelBounds.right).toBe(968);
   });
+
+  it('keeps screen-pixel margins fixed when the canvas font scale changes', () => {
+    const scale = 1.2;
+    const base = featureLabelLayout({
+      ...geometry,
+      continuous: true,
+      leftViewportInset: 48,
+      padL: 16,
+      padR: 16,
+    });
+    const scaled = featureLabelLayout({
+      ...geometry,
+      continuous: true,
+      viewportW: geometry.viewportW / scale,
+      svgWidth: geometry.svgWidth / scale,
+      leftViewportInset: 48,
+      padL: 16,
+      padR: 16,
+      scale,
+    });
+
+    expect(scaled.labelBounds.left).toBeCloseTo(base.labelBounds.left / scale);
+    expect(scaled.labelBounds.right).toBeCloseTo(base.labelBounds.right / scale);
+    expect(scaled.labelBounds.rightFeat).toBeCloseTo(base.labelBounds.rightFeat / scale);
+  });
 });

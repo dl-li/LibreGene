@@ -9,6 +9,7 @@ import {
   writeStoredPrimerTmMode,
   writeStoredTmParams,
 } from '../tmParams';
+import { isEditorFontScale, normalizeEditorFontScale } from '../editor/fontScale';
 
 // Generic per-plugin UI state derived from the registry: featuresMenuItem
 // declares a persisted boolean toggle, settingsField a persisted number.
@@ -231,6 +232,13 @@ export default function useSettings() {
       return v === 'continuous' ? 'continuous' : 'wrap';
     } catch {
       return 'wrap';
+    }
+  });
+  const [editorFontScale, setEditorFontScale] = useState(() => {
+    try {
+      return normalizeEditorFontScale(JSON.parse(localStorage.getItem('editorFontScale')));
+    } catch {
+      return normalizeEditorFontScale(undefined);
     }
   });
   const [showDoubleStrand, setShowDoubleStrand] = useState(() => {
@@ -488,6 +496,16 @@ export default function useSettings() {
     }
   }, []);
 
+  const onEditorFontScaleChange = useCallback((next) => {
+    if (!isEditorFontScale(next)) return;
+    setEditorFontScale(next);
+    try {
+      localStorage.setItem('editorFontScale', JSON.stringify(next));
+    } catch {
+      // storage may be unavailable; selection still applies in-memory
+    }
+  }, []);
+
   const onToggleDoubleStrand = useCallback(
     () =>
       setShowDoubleStrand((v) => {
@@ -561,6 +579,8 @@ export default function useSettings() {
     onEnzymeProviderChange,
     viewMode,
     onViewModeChange,
+    editorFontScale,
+    onEditorFontScaleChange,
     showDoubleStrand,
     onToggleDoubleStrand,
     showTextColor,

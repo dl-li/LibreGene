@@ -65,6 +65,7 @@ import NavStateNotice from './components/NavStateNotice';
 import { useDarkMode } from './theme';
 import { trackColor } from './plugins/builtin/proteinProperties/scales';
 import ResetOriginDialog from './dialogs/ResetOriginDialog';
+import { EDITOR_FONT_SCALE_LEVELS } from './editor/fontScale';
 
 const SEARCH_SCOPES = ['all', 'seq', 'feature', 'primer', 'enzyme'];
 
@@ -247,6 +248,8 @@ export default function EditorNavMenu({
   onOpenSessionEditLog,
   viewMode = 'wrap',
   onViewModeChange,
+  editorFontScale = 1,
+  onEditorFontScaleChange,
   showDoubleStrand = false,
   onToggleDoubleStrand,
   showTextColor = true,
@@ -769,6 +772,39 @@ export default function EditorNavMenu({
                   <T>{'Thick Feature Lines'}</T>
                 </DropdownMenuCheckboxItem>
               )}
+            </>
+          )}
+          {onEditorFontScaleChange && (
+            <>
+              {(hasTrackItems || hasStrandItems || hasExpandItems) && <DropdownMenuSeparator />}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger inset>
+                  <Type /> <T>{'Font Size'}</T>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  <DropdownMenuRadioGroup
+                    value={String(editorFontScale)}
+                    onValueChange={(value) => {
+                      const next = Number(value);
+                      onEditorFontScaleChange(next);
+                      showNotice(
+                        'Font Size',
+                        `${EDITOR_FONT_SCALE_LEVELS.find((level) => level.value === next)?.percent ?? Math.round(next * 100)}%`,
+                      );
+                    }}
+                  >
+                    {EDITOR_FONT_SCALE_LEVELS.map((level) => (
+                      <DropdownMenuRadioItem
+                        key={level.value}
+                        value={String(level.value)}
+                        onSelect={keepMenuOpen}
+                      >
+                        {level.percent}%
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
             </>
           )}
         </NavMenu>

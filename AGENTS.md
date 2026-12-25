@@ -110,3 +110,5 @@ push 到 master 时 CI（`.github/workflows/build.yml`）检查 `package.json` v
 ### 功能 MCP 适配清单
 
 **新增/修改功能时**：已适配 MCP 的功能无需登记（以 `mcp/mod.rs` 工具清单为准）；**仍需记录未适配的功能及原因，后续不考虑补做适配。**
+
+- 编辑器字体大小档位：纯前端显示偏好（`localStorage` 的 `editorFontScale`），不属于项目内容，MCP 不暴露。

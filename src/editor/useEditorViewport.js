@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { cw, endX, startX } from '../editorConstants';
+import { cw, startX } from '../editorConstants';
 import {
   continuousVisibleColumnWindow,
   continuousWheelDelta,
   createScrollAxisScheduler,
 } from './continuousScrolling';
 import { enzymeLabelIntersectsWindow } from './enzymeGeometry';
+import { editorCanvasColumns } from './fontScale';
 
 // Horizontal virtualization buffer in stream cells (each side).
 const COL_BUF = 16;
@@ -70,6 +71,7 @@ export default function useEditorViewport({
   setBaseCpl,
   layoutKey,
   viewMode,
+  scale = 1,
 }) {
   const continuous = viewMode === 'continuous';
   const [scrollY, setScrollY] = useState(0);
@@ -91,32 +93,32 @@ export default function useEditorViewport({
   const avgRowPitchRef = useRef(60); // average row pitch, kept in sync at svgHeight
 
   // clientWidth includes the container's horizontal padding; baseCpl must fit
-  // the inner content box or the svg (width = startX + endX + baseCpl*cw)
-  // overflows it by up to the padding width and a stray scrollbar appears.
+  // the inner content box. The label gutters (startX/endX) stay fixed in
+  // screen pixels at every font scale, so only the cell grid scales.
   const measureCpl = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
     const cs = window.getComputedStyle(el);
     const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    setBaseCpl(Math.max(20, Math.floor((el.clientWidth - padX - startX - endX) / cw)));
-    setViewportW(el.clientWidth || 1200);
-  }, [containerRef, setBaseCpl]);
+    setBaseCpl(editorCanvasColumns({ clientWidth: el.clientWidth, padX, scale }));
+    setViewportW(el.clientWidth ? el.clientWidth / scale : 1200);
+  }, [containerRef, setBaseCpl, scale]);
 
   useEffect(() => {
     const scroller = scrollContainerRef?.current;
     const handleResize = () => {
       measureCpl();
-      if (scroller) setViewportH(scroller.clientHeight || 900);
+      if (scroller) setViewportH(scroller.clientHeight / scale || 900);
     };
     const handleScroll = () => {
-      liveScrollTopRef.current = scroller ? scroller.scrollTop : window.scrollY;
+      liveScrollTopRef.current = (scroller ? scroller.scrollTop : window.scrollY) / scale;
       verticalScheduleRef.current(() => {
-        const sy = scroller ? scroller.scrollTop : window.scrollY;
-        if (scroller) setViewportH(scroller.clientHeight || 900);
+        const sy = (scroller ? scroller.scrollTop : window.scrollY) / scale;
+        if (scroller) setViewportH(scroller.clientHeight / scale || 900);
         const nr = numRowsRef.current;
         const estRowH = avgRowPitchRef.current || 60;
         const buf = 8;
-        const vh = scroller ? scroller.clientHeight || 900 : window.innerHeight || 900;
+        const vh = (scroller ? scroller.clientHeight || 900 : window.innerHeight || 900) / scale;
         const estStart = Math.max(0, Math.floor(sy / estRowH) - buf - 1);
         const estEnd = Math.min(nr - 1, Math.floor((sy + vh) / estRowH) + buf + 1);
         const rangeChanged =
@@ -140,21 +142,21 @@ export default function useEditorViewport({
       window.removeEventListener('resize', handleResize);
       scrollTarget.removeEventListener('scroll', handleScroll);
     };
-  }, [scrollContainerRef, measureCpl]);
+  }, [scrollContainerRef, measureCpl, scale]);
 
   // Horizontal tracking on the editor container (continuous mode only).
   useEffect(() => {
     const el = containerRef.current;
     if (!continuous || !el) return undefined;
     const handleScroll = () => {
-      liveScrollLeftRef.current = el.scrollLeft;
+      liveScrollLeftRef.current = el.scrollLeft / scale;
       horizontalScheduleRef.current(() => {
         // flushSync: the clamped feature labels derive their x from scrollX,
         // so the state must reach the DOM before this frame paints —
         // otherwise edge-pinned labels wobble by up to one column.
         flushSync(() => {
-          setViewportW(el.clientWidth || 1200);
-          setScrollX(el.scrollLeft);
+          setViewportW(el.clientWidth ? el.clientWidth / scale : 1200);
+          setScrollX(el.scrollLeft / scale);
         });
       });
     };
@@ -166,7 +168,7 @@ export default function useEditorViewport({
       el.removeEventListener('scroll', handleScroll);
       ro.disconnect();
     };
-  }, [continuous, containerRef]);
+  }, [continuous, containerRef, scale]);
 
   // Wheel → horizontal first: vertical-dominant wheel deltas scroll the row
   // sideways; the event is released (to native vertical scrolling) only at
@@ -196,8 +198,39 @@ export default function useEditorViewport({
     if (layoutKey === undefined) return;
     measureCpl();
     const scroller = scrollContainerRef?.current;
-    if (scroller) setViewportH(scroller.clientHeight || 900);
-  }, [layoutKey, measureCpl, scrollContainerRef]);
+    if (scroller) setViewportH(scroller.clientHeight / scale || 900);
+  }, [layoutKey, measureCpl, scrollContainerRef, scale]);
+
+  // Changing the font scale resizes the SVG without changing its base-unit
+  // geometry. Preserve the same sequence position by keeping the base-unit
+  // scroll offset and converting it to the new pixel scale.
+  const prevScaleRef = useRef(scale);
+  useLayoutEffect(() => {
+    const prevScale = prevScaleRef.current;
+    if (prevScale === scale) return;
+    prevScaleRef.current = scale;
+    const scroller = scrollContainerRef?.current;
+    const nextTop = liveScrollTopRef.current * scale;
+    if (scroller) scroller.scrollTop = nextTop;
+    else window.scrollTo(0, nextTop);
+    setScrollY(liveScrollTopRef.current);
+    if (continuous) {
+      const el = containerRef?.current;
+      if (el) {
+        // scrollX is physical-px/scale; the sequence grid starts at
+        // startX/scale in those coordinates, so keep the same grid position.
+        const nextLeft = Math.max(
+          0,
+          liveScrollLeftRef.current + startX / scale - startX / prevScale,
+        );
+        el.scrollLeft = nextLeft * scale;
+        liveScrollLeftRef.current = nextLeft;
+        setScrollX(nextLeft);
+      }
+    }
+    measureCpl();
+    if (scroller) setViewportH(scroller.clientHeight / scale || 900);
+  }, [scale, continuous, containerRef, scrollContainerRef, measureCpl, setScrollX, setScrollY]);
 
   // Visible stream-cell window (continuous mode; null in wrap mode).
   // Hold a stable object identity while start/end are unchanged: downstream
@@ -213,7 +246,7 @@ export default function useEditorViewport({
     const { start, end } = continuousVisibleColumnWindow({
       scrollX,
       viewportWidth: viewportW,
-      startX,
+      startX: startX / scale,
       cellWidth: cw,
       buffer: COL_BUF,
     });
@@ -222,7 +255,7 @@ export default function useEditorViewport({
     const next = { start, end };
     visibleColsRef.current = next;
     return next;
-  }, [continuous, scrollX, viewportW]);
+  }, [continuous, scrollX, viewportW, scale]);
 
   return {
     scrollY,
@@ -255,6 +288,7 @@ export function useViewportMapping({
   setScrollX,
   viewportH,
   viewportW,
+  scale = 1,
   rowY,
   rowAbove,
   rowBelow,
@@ -286,10 +320,10 @@ export function useViewportMapping({
       const rowBottom = rowY[row] + (rowBelow[row] || 0);
       if (!continuous) {
         const st = liveScrollTopRef.current;
-        const vh = scroller ? scroller.clientHeight || viewportH : viewportH;
+        const vh = scroller ? scroller.clientHeight / scale || viewportH : viewportH;
         const maxTop =
           scroller && scroller.scrollHeight > 0
-            ? Math.max(0, scroller.scrollHeight - vh)
+            ? Math.max(0, scroller.scrollHeight / scale - vh)
             : Infinity;
         const newTop = computeWrapScrollTop({
           rowTop,
@@ -300,8 +334,8 @@ export function useViewportMapping({
           center,
         });
         if (newTop !== st) {
-          if (scroller) scroller.scrollTop = newTop;
-          else window.scrollTo(0, newTop);
+          if (scroller) scroller.scrollTop = newTop * scale;
+          else window.scrollTo(0, newTop * scale);
           liveScrollTopRef.current = newTop;
           setScrollY(newTop);
         }
@@ -309,17 +343,21 @@ export function useViewportMapping({
       if (continuous) {
         const el = containerRef?.current;
         if (!el) return;
-        const x0 = startX + colVis(seqIndex - rowStarts[row], row) * cw;
+        // scrollX is physical-px/scale; the sequence grid starts at
+        // startX/scale in those coordinates.
+        const sequenceStart = startX / scale;
+        const x0 = sequenceStart + colVis(seqIndex - rowStarts[row], row) * cw;
         const validEnd = endIndex != null && endIndex >= seqIndex ? endIndex : null;
         const x1 =
           validEnd != null
-            ? startX + (colVis(validEnd - rowStarts[row], row) + 1) * cw
+            ? sequenceStart + (colVis(validEnd - rowStarts[row], row) + 1) * cw
             : center
               ? x0 + cw
               : null;
-        const sl = el.scrollLeft;
-        const vw = el.clientWidth || viewportW;
-        const maxLeft = el.scrollWidth > 0 ? Math.max(0, el.scrollWidth - vw) : Infinity;
+        const sl = el.scrollLeft / scale;
+        const vw = el.clientWidth / scale || viewportW;
+        const maxLeft =
+          el.scrollWidth > 0 ? Math.max(0, (el.scrollWidth - el.clientWidth) / scale) : Infinity;
         const nl = computeContinuousScrollLeft({
           x0,
           x1,
@@ -329,7 +367,7 @@ export function useViewportMapping({
           center,
         });
         if (nl !== sl) {
-          el.scrollLeft = nl;
+          el.scrollLeft = nl * scale;
           liveScrollLeftRef.current = nl;
           setScrollX(nl);
         }
@@ -344,6 +382,7 @@ export function useViewportMapping({
       containerRef,
       viewportH,
       viewportW,
+      scale,
       continuous,
       colVis,
       rowStarts,
@@ -364,6 +403,7 @@ export function useViewportMapping({
     rowAnchorRef.current = { rowY, rowAbove, rowStarts, continuous, colVis, absFromStream };
     if (!prev || !rowY.length || !prev.rowY.length) return;
     const scroller = scrollContainerRef?.current;
+    const sequenceStart = startX / scale;
     if (continuous) {
       const el = containerRef?.current;
       if (!el) return;
@@ -373,9 +413,9 @@ export function useViewportMapping({
       let abs;
       let delta;
       if (prev.continuous) {
-        const vis = Math.max(0, (sl - startX) / cw);
+        const vis = Math.max(0, (sl - sequenceStart) / cw);
         abs = prev.absFromStream(vis);
-        delta = sl - (startX + prev.colVis(abs - prev.rowStarts[0], 0) * cw);
+        delta = sl - (sequenceStart + prev.colVis(abs - prev.rowStarts[0], 0) * cw);
       } else {
         // Switching from wrap: anchor the row that held the viewport top.
         const st = liveScrollTopRef.current;
@@ -390,9 +430,9 @@ export function useViewportMapping({
         liveScrollTopRef.current = 0;
         setScrollY(0);
       }
-      const newLeft = Math.max(0, startX + colVis(abs - rowStarts[0], 0) * cw + delta);
+      const newLeft = Math.max(0, sequenceStart + colVis(abs - rowStarts[0], 0) * cw + delta);
       if (Math.abs(newLeft - sl) < 1) return;
-      el.scrollLeft = newLeft;
+      el.scrollLeft = newLeft * scale;
       liveScrollLeftRef.current = newLeft;
       setScrollX(newLeft);
       return;
@@ -404,7 +444,7 @@ export function useViewportMapping({
     if (prev.continuous) {
       // Switching from continuous: anchor the template column at the left edge.
       const sl = liveScrollLeftRef.current;
-      anchorAbs = prev.absFromStream(Math.max(0, (sl - startX) / cw));
+      anchorAbs = prev.absFromStream(Math.max(0, (sl - sequenceStart) / cw));
       st = 0;
     }
     // Anchor row: the row whose block (sequence line + space above) contains the viewport top
@@ -419,8 +459,8 @@ export function useViewportMapping({
     const newR = Math.min(rowY.length - 1, rowOf(anchorAbs ?? prev.rowStarts[r]));
     const newTop = Math.max(0, rowY[newR] - (rowAbove[newR] || 0) + delta);
     if (Math.abs(newTop - st) < 1) return;
-    if (scroller) scroller.scrollTop = newTop;
-    else window.scrollTo(0, newTop);
+    if (scroller) scroller.scrollTop = newTop * scale;
+    else window.scrollTo(0, newTop * scale);
     setScrollY(newTop);
   }, [
     rowY,
@@ -436,6 +476,7 @@ export function useViewportMapping({
     liveScrollTopRef,
     setScrollX,
     setScrollY,
+    scale,
   ]);
 
   // --- selection: coordinate conversion & event handlers ---

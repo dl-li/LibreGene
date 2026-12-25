@@ -25,4 +25,12 @@ describe('FeatureScrollbar geometry', () => {
     expect(geometry.thumbLen).toBe(16);
     expect(geometry.thumbPos).toBe(0);
   });
+
+  it('scales the top content offset with the editor font size', () => {
+    const documentRange = 800;
+    expect(scrollTopForFeatureRatio(0, documentRange, 90)).toBe(90);
+    expect(scrollTopForFeatureRatio(1, documentRange, 90)).toBe(documentRange);
+    const geometry = featureScrollbarGeometry(90, 200, 1000, 400, 90);
+    expect(geometry.thumbPos).toBe(0);
+  });
 });

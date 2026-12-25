@@ -301,6 +301,8 @@ const AlignmentLabels = React.memo(function AlignmentLabels({
   };
   // Long names are middle-truncated to LABEL_MAX_W; hovering loops two copies
   // of the full name in one direction via a CSS marquee.
+  // Canvas base units, matched to featLabelW so truncation scales with the
+  // label text instead of changing with the font size.
   const LABEL_MAX_W = 140;
   const middleTruncate = (name) => {
     if (featLabelW(name) <= LABEL_MAX_W) return name;

@@ -14,6 +14,7 @@ import {
 import { alignmentGapSegments, insertionBases } from './editor/alignmentLayout';
 import { continuousTopPadding } from './editor/continuousLayout';
 import { featureLabelLayout } from './editor/featureLabelLayout';
+import { editorCanvasFrame } from './editor/fontScale';
 import { HIGH_CONTRAST_TEXT_COLOR_PALETTE, TEXT_COLOR_PALETTE } from './editor/textColors';
 import { buildCDSData, isTranslatable } from './editor/translation';
 import useStreamLayout from './editor/useStreamLayout';
@@ -247,6 +248,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
   hidden = false,
   viewMode = 'wrap',
   onViewModeChange,
+  editorFontScale = 1,
+  onEditorFontScaleChange,
   // SnapGene-style three-line rows: top strand, ruler, complement strand.
   showDoubleStrand = false,
   onToggleDoubleStrand,
@@ -342,7 +345,14 @@ const SequenceEditor = React.memo(function SequenceEditor({
     numRowsRef,
     avgRowPitchRef,
     visibleCols,
-  } = useEditorViewport({ scrollContainerRef, containerRef, setBaseCpl, layoutKey, viewMode });
+  } = useEditorViewport({
+    scrollContainerRef,
+    containerRef,
+    setBaseCpl,
+    layoutKey,
+    viewMode,
+    scale: editorFontScale,
+  });
   const svgRef = useRef(null);
 
   const {
@@ -891,6 +901,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     visibleCols,
     enzymes,
     enrichedPrimers,
+    scale: editorFontScale,
   });
 
   const { jumpToAlignSite } = useAlignmentNavigation({
@@ -910,6 +921,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
     rowY,
     rowAbove,
     rowAtSvgY,
+    scale: editorFontScale,
   });
 
   const handleSvgMouseDown = useCallback(
@@ -2339,6 +2351,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
   );
 
   const svgHeight = rowY[rowY.length - 1] + Math.max(40, rowBelow[numRows - 1] + 24);
+  const canvasFrame = useMemo(
+    () => editorCanvasFrame({ svgWidth, svgHeight, scale: editorFontScale }),
+    [svgWidth, svgHeight, editorFontScale],
+  );
   const contentPaddingTop = continuous
     ? continuousTopPadding({
         viewportHeight: viewportH,
@@ -2625,15 +2641,25 @@ const SequenceEditor = React.memo(function SequenceEditor({
     const padR = el ? parseFloat(window.getComputedStyle(el).paddingRight) || 0 : 16;
     return featureLabelLayout({
       continuous,
-      scrollX,
+      scrollX: scrollX + canvasFrame.viewBoxX,
       viewportW,
       leftViewportInset,
       onHideAlignment,
       padL,
       padR,
-      svgWidth,
+      svgWidth: canvasFrame.viewBoxWidth,
+      scale: editorFontScale,
     });
-  }, [continuous, scrollX, viewportW, leftViewportInset, onHideAlignment, svgWidth]);
+  }, [
+    continuous,
+    scrollX,
+    viewportW,
+    leftViewportInset,
+    onHideAlignment,
+    canvasFrame.viewBoxX,
+    canvasFrame.viewBoxWidth,
+    editorFontScale,
+  ]);
 
   const renderedFeatureLabels = useMemo(
     () =>
@@ -3078,6 +3104,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
           moleculeType={moleculeType}
           viewMode={viewMode}
           onViewModeChange={onViewModeChange}
+          editorFontScale={editorFontScale}
+          onEditorFontScaleChange={onEditorFontScaleChange}
           showDoubleStrand={showDoubleStrand}
           onToggleDoubleStrand={onToggleDoubleStrand}
           showTextColor={showTextColor}
@@ -3130,16 +3158,17 @@ const SequenceEditor = React.memo(function SequenceEditor({
       >
         <div
           style={{
-            width: svgWidth,
+            width: canvasFrame.width,
             position: 'relative',
             margin: '0 auto',
-            paddingTop: contentPaddingTop,
+            paddingTop: contentPaddingTop * editorFontScale,
           }}
         >
           <svg
             ref={svgRef}
             width="100%"
-            height={svgHeight}
+            height={canvasFrame.height}
+            viewBox={`${canvasFrame.viewBoxX} 0 ${canvasFrame.viewBoxWidth} ${svgHeight}`}
             style={{
               display: 'block',
               overflow: 'visible',
