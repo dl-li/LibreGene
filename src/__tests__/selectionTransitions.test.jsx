@@ -13,6 +13,7 @@ import {
   featureSelectionStrand,
   listenForStandaloneModifier,
   nextSelectionStrand,
+  resolveDisplayedSelectionStrand,
 } from '../editor/selectionStrand';
 import { ContextMenuLeaf } from '../components/ContextMenuHost';
 import { bgColor, cw, getX, startX } from '../editorConstants';
@@ -331,16 +332,21 @@ describe('translation selection rendering', () => {
     expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
   });
 
-  it('marks negative strand codon selections with a cased line in single-strand mode', () => {
+  it('shows complementary bases and a cased line for negative strand codon selections in single-strand mode', () => {
     const html = renderToString(
-      <TranslationSelectionLayer {...layerProps} dsBottomY={0} selectionStrand="-" />,
+      <TranslationSelectionLayer
+        {...layerProps}
+        dsBottomY={0}
+        selectionStrand="-"
+        complementNegativeStrand
+      />,
     );
     expect(html).toContain('height="28"');
     expect(html.match(/<line/g)).toHaveLength(2);
     expect(html).toContain(`stroke="${bgColor}"`);
     expect(html).toContain(`stroke="${layerProps.currentSelColor}"`);
     expect(html.match(/<text/g)).toHaveLength(1);
-    expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
+    expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
   });
 });
 
@@ -355,6 +361,12 @@ describe('strand selection state', () => {
     expect(nextSelectionStrand(null, true)).toBe('-');
     expect(nextSelectionStrand('-', true)).toBe('+');
     expect(nextSelectionStrand('+', true)).toBe('-');
+  });
+
+  it('uses a hovered strand in place of the committed selection strand', () => {
+    expect(resolveDisplayedSelectionStrand(null, '-')).toBe('-');
+    expect(resolveDisplayedSelectionStrand('-', '+')).toBe('+');
+    expect(resolveDisplayedSelectionStrand('-', null)).toBe('-');
   });
 
   it.each([
@@ -448,6 +460,31 @@ describe('ordinary strand selection rendering', () => {
     expect(html).toContain(`x1="${getX(0)}"`);
     expect(html).toContain(`x2="${getX(0) + 3 * cw}"`);
     expect(html).toContain('y1="21"');
+  });
+
+  it('shows complementary bases in place for a single-strand DNA negative selection', () => {
+    const html = renderToString(
+      <SeqSelLayer {...layerProps} selectionStrand="-" complementNegativeStrand />,
+    );
+    expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
+    for (const col of [0, 1, 2]) {
+      expect(html).toContain(`x="${getX(col) + cw / 2}"`);
+    }
+  });
+
+  it.each([null, '+'])(
+    'keeps top-strand bases for a non-negative single-strand selection (%s)',
+    (selectionStrand) => {
+      const html = renderToString(
+        <SeqSelLayer {...layerProps} selectionStrand={selectionStrand} complementNegativeStrand />,
+      );
+      expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
+    },
+  );
+
+  it('leaves non-DNA selections on the top strand when complement rendering is disabled', () => {
+    const html = renderToString(<SeqSelLayer {...layerProps} selectionStrand="-" />);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('ATG');
   });
 
   it('restricts blue enzyme selections to the negative strand in double-strand mode', () => {

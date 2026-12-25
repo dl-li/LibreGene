@@ -7,6 +7,10 @@ export function nextSelectionStrand(strand, doubleStrand) {
   return strand === '-' ? null : '-';
 }
 
+export function resolveDisplayedSelectionStrand(selectionStrand, previewStrand = null) {
+  return previewStrand ?? selectionStrand;
+}
+
 function cutRange(pairs, key) {
   const cuts = pairs.map((pair) => pair[key]);
   if (cuts.some((cut) => !Number.isFinite(cut))) return null;

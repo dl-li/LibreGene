@@ -203,6 +203,7 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   // bottom-strand characters get the same white overlay.
   bottomY = 0,
   selectionStrand = null,
+  complementNegativeStrand = false,
   bottomSelectionRange = null,
 }) {
   if (!hasSelection || (selectionMode !== 'text' && !isEnzymeSelection)) return null;
@@ -252,11 +253,12 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
       </text>
     );
     const strand = bottomY > 0 ? selectionStrand : null;
+    const topComplement = bottomY === 0 && complementNegativeStrand && selectionStrand === '-';
     const showTop = strand !== '-' && byRow[rowStr];
     const showBottom = bottomY > 0 && strand !== '+' && bottomByRow[rowStr];
     return (
       <g key={`sel-${row}`}>
-        {showTop && selText(sy, false, byRow[rowStr])}
+        {showTop && selText(sy, topComplement, byRow[rowStr])}
         {showBottom && selText(sy + bottomY, true, bottomByRow[rowStr])}
       </g>
     );
@@ -277,6 +279,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
   colVis,
   dsBottomY = 0,
   selectionStrand = null,
+  complementNegativeStrand = false,
 }) {
   if (
     selectionMode !== 'translation' ||
@@ -297,6 +300,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
 
   const narrowStrand =
     dsBottomY > 0 && (selectionStrand === '+' || selectionStrand === '-') ? selectionStrand : null;
+  const topComplement = dsBottomY === 0 && complementNegativeStrand && selectionStrand === '-';
   const height = dsBottomY ? 19 + dsBottomY + (19 - 14 * 0.7) : 28;
   const rects = [];
   const texts = [];
@@ -370,7 +374,7 @@ export const TranslationSelectionLayer = React.memo(function TranslationSelectio
           ))}
         </text>
       );
-      if (narrowStrand !== '-') texts.push(renderText(sy, false));
+      if (narrowStrand !== '-') texts.push(renderText(sy, topComplement));
       if (dsBottomY > 0 && narrowStrand !== '+') texts.push(renderText(sy + dsBottomY, true));
     };
 

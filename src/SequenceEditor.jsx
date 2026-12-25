@@ -24,6 +24,7 @@ import {
   featureSelectionStrand,
   listenForStandaloneModifier,
   nextSelectionStrand,
+  resolveDisplayedSelectionStrand,
 } from './editor/selectionStrand';
 import useEnrichedPrimers from './editor/useEnrichedPrimers';
 import { findSelectedPrimer } from './editor/primerSelection';
@@ -1220,7 +1221,10 @@ const SequenceEditor = React.memo(function SequenceEditor({
     }),
     [clearSelectionStrandPreview],
   );
-  const displayedSelectionStrand = selectionStrandPreview ?? selectionStrand;
+  const displayedSelectionStrand = resolveDisplayedSelectionStrand(
+    selectionStrand,
+    selectionStrandPreview,
+  );
   const enzymeFragment = isEnzymeSelection
     ? enzymeFragmentRanges(enzymes, selectedEnzymeIds)
     : null;
@@ -1726,6 +1730,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
             icon: CopyPlus,
             label: isRna ? 'Copy Sequence' : 'Copy (+) Strand',
             onSelect: () => copySelection('sense'),
+            ...strandPreviewProps('+'),
           },
         );
         if (isDna || isRna) {
@@ -1733,6 +1738,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
             icon: CopyMinus,
             label: isRna ? 'Copy Complement' : 'Copy (−) Strand',
             onSelect: () => copySelection('antisense'),
+            ...strandPreviewProps('-'),
           });
         }
       } else if (selectionMode === 'amplimer' && selectedPrimerIds.length === 2) {
@@ -3314,6 +3320,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
               colVis={colVis}
               bottomY={dsOn ? DS_BOTTOM_Y : 0}
               selectionStrand={displayedSelectionStrand}
+              complementNegativeStrand={isDna}
               bottomSelectionRange={displayedBottomSelectionRange}
             />
             {isDna && (
@@ -3330,6 +3337,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
                 colVis={colVis}
                 dsBottomY={dsOn ? DS_BOTTOM_Y : 0}
                 selectionStrand={displayedSelectionStrand}
+                complementNegativeStrand={isDna}
               />
             )}
             {isDna && (

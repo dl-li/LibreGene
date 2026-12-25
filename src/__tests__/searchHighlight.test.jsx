@@ -206,6 +206,15 @@ describe('strand-aware active search selection', () => {
       expect(html).not.toContain('<line');
     }
   });
+
+  it('shows complementary bases for an active negative-strand search selection in single-strand mode', () => {
+    const html = renderToString(
+      <svg>
+        <SeqSelLayer {...baseProps} bottomY={0} selectionStrand="-" complementNegativeStrand />
+      </svg>,
+    );
+    expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
+  });
 });
 
 describe('findSeqMatches strand classification', () => {
