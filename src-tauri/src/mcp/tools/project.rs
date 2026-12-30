@@ -394,6 +394,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         &self,
         request: OpenProjectRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let include_text = request.include_text.unwrap_or(false);
         if self
             .pm
             .read()
@@ -488,7 +489,11 @@ impl<R: Runtime> LibreGeneMcp<R> {
             .project_summary(&id)
             .await
             .unwrap_or_else(|| format!("Opened {}", id));
-        let region = self.digest_region(&id, None, true, false).await;
+        let region = if include_text {
+            self.digest_region(&id, None, true, false).await
+        } else {
+            None
+        };
         let unit = self
             .pm
             .read()
@@ -509,6 +514,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         &self,
         request: SaveFileRequest,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let include_text = request.include_text.unwrap_or(false);
         let (id, project) = self.resolve_project(request.project_id).await?;
         let seq_hashes =
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
@@ -576,7 +582,11 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 None,
             )
             .await;
-            let region = self.digest_region(&id, None, true, false).await;
+            let region = if include_text {
+                self.digest_region(&id, None, true, false).await
+            } else {
+                None
+            };
             let mut env = ok_envelope(&id, format!("Saved {}", path), region);
             insert_seq_hashes(&mut env, &current_hashes);
             env["unit"] = serde_json::json!(current_unit);
@@ -673,7 +683,11 @@ impl<R: Runtime> LibreGeneMcp<R> {
             return Err(ErrorData::invalid_params(e, None));
         }
 
-        let region = self.digest_region(&id, Some(bbox), true, false).await;
+        let region = if include_text {
+            self.digest_region(&id, Some(bbox), true, false).await
+        } else {
+            None
+        };
         let mut v = ok_envelope(
             &id,
             format!(

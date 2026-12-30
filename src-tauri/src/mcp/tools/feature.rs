@@ -345,10 +345,16 @@ impl<R: Runtime> LibreGeneMcp<R> {
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
         let unit = unit_for(&project.molecule_type);
         let fail = |msg: String, failed: Option<serde_json::Value>| -> Json<serde_json::Value> {
-            let mut v = fail_envelope(&id, msg);
+            let mut v = fail_envelope(&id, msg.clone());
             v["unit"] = serde_json::json!(unit);
-            if let Some(failed) = failed {
+            if let Some(mut failed) = failed {
+                if failed.get("message").is_none() {
+                    failed["message"] = serde_json::json!(msg);
+                }
                 v["failedOperation"] = failed;
+                v["suggestedFix"] = serde_json::json!(
+                    "fix the operation named by failedOperation and resend the whole batch; no changes were committed"
+                );
             }
             insert_seq_hashes(&mut v, &seq_hashes);
             Json(v)
@@ -376,12 +382,14 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     Ok(())
                 }
                 Err(err) => {
+                    let message = err.message;
                     failed_operation = Some(serde_json::json!({
                         "index": err.index,
                         "action": err.action,
                         "featureId": err.feature_id,
+                        "message": message.clone(),
                     }));
-                    Err(err.message)
+                    Err(message)
                 }
             },
         )

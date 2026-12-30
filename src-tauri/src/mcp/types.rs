@@ -24,6 +24,10 @@ pub(crate) struct OverviewRequest {
     pub(crate) include_enzymes: Option<bool>,
     /// Also return the human-readable digest as `text` (default false).
     pub(crate) include_text: Option<bool>,
+    /// Include full feature fields (translation, qualifiers, notes, derived
+    /// translation markers); default false returns compact feature summaries
+    /// (id/name/ftype/start/end/strand/color/segments).
+    pub(crate) include_details: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
@@ -52,6 +56,9 @@ pub(crate) struct RegionRequest {
     pub(crate) compact: Option<bool>,
     /// Also return the human-readable digest as `text` (default false).
     pub(crate) include_text: Option<bool>,
+    /// Include full feature fields (translation, qualifiers, notes, derived
+    /// translation markers); default false returns compact feature summaries.
+    pub(crate) include_details: Option<bool>,
     /// Also emit the per-alignment ALIGNMENT VIEW column block (template / match
     /// mask / query rows) in `text`; implies includeText. Structured alignment
     /// differences are always included. The block is capped: a window whose
@@ -64,7 +71,8 @@ pub(crate) struct RegionRequest {
 pub(crate) struct RenderMapRequest {
     /// Required: the project to render (see list_workspace). Read-only on the project.
     pub(crate) project_id: String,
-    /// Preferred output file (.jpg/.jpeg). Omit to return Base64 JPEG in `jpg`.
+    /// Preferred output file (.jpg/.jpeg). Omit to receive the JPEG as an MCP
+    /// image content block (structured metadata has no base64).
     pub(crate) output_path: Option<String>,
     /// Optional output format: "jpg" (default) or "jpeg". SVG is not supported.
     #[schemars(extend("enum" = ["jpg", "jpeg"]))]
@@ -121,6 +129,8 @@ pub(crate) struct OpenProjectRequest {
     /// .gbk/.gb/.genbank/.gpt, .dna/.rna/.prot, .fa/.fasta, .ab1, ...).
     /// The project id IS this path.
     pub(crate) path: String,
+    /// Also return the compact overview digest as `text` (default false).
+    pub(crate) include_text: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
@@ -170,6 +180,8 @@ pub(crate) struct SaveFileRequest {
     /// Required (true) when `path` exists and is not the project's own source
     /// path (overwriting the project's own file needs no flag).
     pub(crate) overwrite: Option<bool>,
+    /// Also return a human-readable digest as `text` (default false).
+    pub(crate) include_text: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
@@ -198,7 +210,8 @@ pub(crate) struct EditSequenceRequest {
     /// (.gbk/.gb/.genbank/.dna/.rna/.fasta/.fa/.ab1 — the open_project
     /// formats); its annotations travel with the sequence.
     pub(crate) replacement_path: Option<String>,
-    /// Workspace input: a hash "fwd7" or "fwd7/rev7" from list_workspace
+    /// Workspace input: a hash "fwd7" or "fwd7/rev7" from list_workspace, or a
+    /// staged workspace item id ("ws_...")
     /// (a workspace fragment or an open project). A swapped
     /// "revCompHash/sequenceHash" pair inserts the entry's reverse complement
     /// with its annotations flipped; combined with `strand: "-"` the two flips
@@ -254,7 +267,8 @@ pub(crate) struct ConvertItem {
     /// `from` defaults to the file's molecule type.
     pub(crate) input_path: Option<String>,
     /// Standalone mode: a workspace entry hash ("fwd7" or "fwd7/rev7" from
-    /// list_workspace — swapped order = reverse complement). `from` defaults
+    /// list_workspace — swapped order = reverse complement) or a staged
+    /// workspace item id ("ws_..."). `from` defaults
     /// to the entry's molecule type; behaves like `sequence` mode otherwise.
     pub(crate) hash: Option<String>,
     /// Input molecule type: "dna" | "rna" | "protein". Defaults: project
@@ -284,7 +298,9 @@ pub(crate) struct ConvertItem {
     /// Optional output file (standalone sequence/inputPath/hash modes only;
     /// rejected in project mode — apply then save_file). .gbk/.gb/.genbank →
     /// GenBank, .gpt → protein GenBank, .fa/.fasta/.txt → bare sequence text.
-    /// PREFERRED way to collect the result.
+    /// PREFERRED way to collect the result; when set, `sequence` is omitted
+    /// from the response (results without `outputPath` are capped at 10,000
+    /// characters per item and 25,000 per call).
     pub(crate) output_path: Option<String>,
     /// Required (true) when `outputPath` already exists.
     pub(crate) overwrite: Option<bool>,
@@ -410,8 +426,9 @@ pub(crate) struct PrimerOperation {
     /// omit to keep the current sequence. Short plain text; non-letters are
     /// stripped and the sequence is uppercased. Delete: forbidden.
     pub(crate) seq: Option<String>,
-    /// Workspace hash ("fwd7" or "fwd7/rev7"; swapped = reverse complement)
-    /// whose sequence becomes the primer sequence.
+    /// Workspace hash ("fwd7" or "fwd7/rev7"; swapped = reverse complement) or
+    /// staged workspace item id ("ws_...") whose sequence becomes the primer
+    /// sequence.
     pub(crate) hash: Option<String>,
     /// Create: default false. Update: set hidden flag. Delete: forbidden.
     pub(crate) hidden: Option<bool>,
@@ -481,7 +498,8 @@ pub(crate) struct AddAlignmentRequest {
     /// with save_file's `region` if needed.
     pub(crate) path: Option<String>,
     /// Workspace entry hash ("fwd7" or "fwd7/rev7" from list_workspace —
-    /// swapped order = reverse complement); only the entry's sequence is used.
+    /// swapped order = reverse complement) or staged workspace item id
+    /// ("ws_..."); only the entry's sequence is used.
     pub(crate) hash: Option<String>,
     /// true = omit `orientedSequence` and `text` from the response; the new
     /// alignment's difference details and coverage are still returned.
@@ -616,7 +634,8 @@ pub(crate) struct PrimerInput {
     /// form). Exactly one of `seq` / `hash`.
     pub(crate) seq: Option<String>,
     /// Workspace entry hash ("fwd7" or "fwd7/rev7" — swapped order = reverse
-    /// complement); the entry's sequence becomes the primer sequence.
+    /// complement) or staged workspace item id ("ws_..."); the entry's sequence
+    /// becomes the primer sequence.
     pub(crate) hash: Option<String>,
 }
 

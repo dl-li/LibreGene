@@ -784,6 +784,424 @@ fn tool_metadata_is_bounded_and_constrains_enums_and_batches() {
         "{:?}",
         add_alignment.input_schema
     );
+    for tool in &tools {
+        let annotations = tool
+            .annotations
+            .as_ref()
+            .unwrap_or_else(|| panic!("{} has no annotations", tool.name));
+        assert!(
+            annotations.read_only_hint.is_some(),
+            "{} lacks readOnlyHint",
+            tool.name
+        );
+        assert!(
+            annotations.destructive_hint.is_some(),
+            "{} lacks destructiveHint",
+            tool.name
+        );
+        assert!(
+            annotations.idempotent_hint.is_some(),
+            "{} lacks idempotentHint",
+            tool.name
+        );
+        assert_eq!(
+            annotations.open_world_hint,
+            Some(false),
+            "{} must be closed-world",
+            tool.name
+        );
+    }
+    for name in [
+        "list_workspace",
+        "get_project_overview",
+        "get_region_view",
+        "read_sequence",
+        "find_restriction_sites",
+        "test_primers",
+        "find_orfs",
+        "design_primers",
+    ] {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        assert_eq!(
+            tool.annotations.as_ref().unwrap().read_only_hint,
+            Some(true),
+            "{name}"
+        );
+    }
+    for name in [
+        "edit_sequence",
+        "update_features",
+        "update_primers",
+        "save_file",
+        "close_project",
+        "reload_project",
+    ] {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        assert_eq!(
+            tool.annotations.as_ref().unwrap().destructive_hint,
+            Some(true),
+            "{name}"
+        );
+    }
+}
+
+fn json_type_ok(expected: &str, value: &serde_json::Value) -> bool {
+    match expected {
+        "object" => value.is_object(),
+        "array" => value.is_array(),
+        "string" => value.is_string(),
+        "boolean" => value.is_boolean(),
+        "null" => value.is_null(),
+        "number" => value.is_number(),
+        "integer" => value.is_i64() || value.is_u64(),
+        _ => true,
+    }
+}
+
+fn validate_json_schema(
+    schema: &serde_json::Value,
+    value: &serde_json::Value,
+    path: &str,
+) -> Result<(), String> {
+    if let Some(any_of) = schema.get("anyOf").and_then(|v| v.as_array()) {
+        if !any_of
+            .iter()
+            .any(|branch| validate_json_schema(branch, value, path).is_ok())
+        {
+            return Err(format!("{path}: matches no anyOf branch"));
+        }
+        return Ok(());
+    }
+    if let Some(expected) = schema.get("type") {
+        match expected {
+            serde_json::Value::String(t) => {
+                if !json_type_ok(t, value) {
+                    return Err(format!("{path}: expected {t}, got {value}"));
+                }
+            }
+            serde_json::Value::Array(types) => {
+                if !types
+                    .iter()
+                    .any(|t| t.as_str().is_some_and(|t| json_type_ok(t, value)))
+                {
+                    return Err(format!("{path}: expected one of {types:?}, got {value}"));
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(enum_values) = schema.get("enum").and_then(|v| v.as_array()) {
+        if !enum_values.contains(value) {
+            return Err(format!("{path}: {value} not in enum"));
+        }
+    }
+    if let Some(obj) = value.as_object() {
+        if let Some(required) = schema.get("required").and_then(|v| v.as_array()) {
+            for key in required {
+                if let Some(key) = key.as_str() {
+                    if !obj.contains_key(key) {
+                        return Err(format!("{path}: missing required field {key}"));
+                    }
+                }
+            }
+        }
+        if let Some(props) = schema.get("properties").and_then(|v| v.as_object()) {
+            for (key, prop_schema) in props {
+                if let Some(prop_value) = obj.get(key) {
+                    validate_json_schema(prop_schema, prop_value, &format!("{path}.{key}"))?;
+                }
+            }
+        }
+    }
+    if let Some(items) = schema.get("items") {
+        if let Some(array) = value.as_array() {
+            for (i, item) in array.iter().enumerate() {
+                validate_json_schema(items, item, &format!("{path}[{i}]"))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_tool_output(tools: &[rmcp::model::Tool], name: &str, value: &serde_json::Value) {
+    let tool = tools.iter().find(|t| t.name == name).unwrap();
+    let schema = tool.output_schema.as_ref().unwrap();
+    let schema_value = serde_json::Value::Object(schema.as_ref().clone());
+    validate_json_schema(&schema_value, value, name)
+        .unwrap_or_else(|e| panic!("{e}\noutput: {value}"));
+}
+
+#[tokio::test]
+async fn tool_outputs_conform_to_declared_output_schemas() {
+    let mut tools = LibreGeneMcp::<tauri::test::MockRuntime>::tool_router().list_all();
+    crate::mcp::splice_species_keys(&mut tools);
+    for tool in &tools {
+        validate_tool_output(
+            &tools,
+            &tool.name,
+            &serde_json::json!({"ok": true, "message": "ok"}),
+        );
+        validate_tool_output(
+            &tools,
+            &tool.name,
+            &serde_json::json!({"ok": false, "message": "err"}),
+        );
+    }
+
+    let project = edit_test_project();
+    let template = project.sequence.clone();
+    let server = handler_with_project(project).await;
+
+    let v = server.list_workspace().await.unwrap().0;
+    validate_tool_output(&tools, "list_workspace", &v);
+
+    let overview = server
+        .get_project_overview(Parameters(OverviewRequest {
+            project_id: "edit_test".to_string(),
+            include_enzymes: Some(true),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "get_project_overview", &overview);
+    assert!(
+        overview["features"][0].get("translationBasis").is_none(),
+        "compact feature summaries omit heavy fields: {overview}"
+    );
+    let detailed = server
+        .get_project_overview(Parameters(OverviewRequest {
+            project_id: "edit_test".to_string(),
+            include_details: Some(true),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "get_project_overview", &detailed);
+    assert_eq!(
+        detailed["features"][0]["translationBasis"],
+        "libregene-dna-derived"
+    );
+
+    let region = server
+        .get_region_view(Parameters(RegionRequest {
+            project_id: "edit_test".to_string(),
+            start: 1,
+            end: 100,
+            include_enzymes: Some(true),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "get_region_view", &region);
+
+    let read = server
+        .read_sequence(Parameters(SequenceRequest {
+            project_id: "edit_test".to_string(),
+            start: Some(1),
+            end: Some(20),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "read_sequence", &read);
+    let read_err = server
+        .read_sequence(Parameters(SequenceRequest {
+            project_id: "edit_test".to_string(),
+            start: Some(1),
+            end: Some(10_000),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "read_sequence", &read_err);
+
+    let sites = server
+        .find_restriction_sites(Parameters(FindRestrictionSitesRequest {
+            project_id: "edit_test".to_string(),
+            enzymes: Some(vec!["EcoRI".to_string()]),
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "find_restriction_sites", &sites);
+
+    let primers = server
+        .test_primers(Parameters(TestPrimersRequest {
+            project_id: "edit_test".to_string(),
+            primers: vec![PrimerInput {
+                name: "p1".to_string(),
+                r#type: "fwd".to_string(),
+                seq: Some(template[0..20].to_string()),
+                hash: None,
+            }],
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "test_primers", &primers);
+
+    let orfs = server
+        .find_orfs(Parameters(FindOrfsRequest {
+            project_id: "edit_test".to_string(),
+            min_aa: Some(5),
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "find_orfs", &orfs);
+
+    let designed = server
+        .design_primers(Parameters(DesignPrimersRequest {
+            project_id: "edit_test".to_string(),
+            mode: "amplify".to_string(),
+            seg: Some(SegParam { start: 1, end: 40 }),
+            target_tm: 55.0,
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "design_primers", &designed);
+
+    let converted = server
+        .convert_sequence(Parameters(convert_req(vec![ConvertItem {
+            sequence: Some("ATGGTGAGCTAA".to_string()),
+            to: Some("rna".to_string()),
+            ..Default::default()
+        }])))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "convert_sequence", &converted);
+
+    let added = server
+        .add_to_workspace(Parameters(AddToWorkspaceRequest {
+            project_id: "edit_test".to_string(),
+            start: Some(1),
+            end: Some(20),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "add_to_workspace", &added);
+
+    let created_primer = server
+        .update_primers(Parameters(update_primers_req(
+            "edit_test",
+            vec![create_primer_op("p1", "fwd", Some(&template[0..20]), None)],
+        )))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "update_primers", &created_primer);
+
+    let created_feature = server
+        .update_features(Parameters(UpdateFeaturesRequest {
+            project_id: "edit_test".to_string(),
+            operations: vec![FeatureOperation {
+                action: FeatureAction::Create,
+                feature_id: None,
+                name: Some("newf".to_string()),
+                ftype: Some("CDS".to_string()),
+                start: Some(1),
+                end: Some(9),
+                segments: None,
+                strand: None,
+                color: None,
+                notes: None,
+            }],
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "update_features", &created_feature);
+
+    let edited = server
+        .edit_sequence(Parameters(EditSequenceRequest {
+            project_id: "edit_test".to_string(),
+            start: 1,
+            end: 1,
+            replacement: Some("A".to_string()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "edit_sequence", &edited);
+
+    let aligned = server
+        .add_alignment(Parameters(AddAlignmentRequest {
+            project_id: "edit_test".to_string(),
+            name: "a1".to_string(),
+            seq: Some(template[0..120].to_string()),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "add_alignment", &aligned);
+
+    let map = server
+        .render_map(Parameters(RenderMapRequest {
+            project_id: "edit_test".to_string(),
+            ..Default::default()
+        }))
+        .await
+        .unwrap()
+        .0;
+    validate_tool_output(&tools, "render_map", &map);
+    assert!(map.get("jpg").is_none(), "{map}");
+}
+
+#[tokio::test]
+async fn domain_failures_are_mcp_tool_errors_with_structured_content() {
+    use rmcp::handler::server::tool::IntoCallToolResult;
+    use rmcp::model::CallToolResponse;
+
+    let server = handler_with_project(dna_test_project()).await;
+    let failed = server
+        .read_sequence(Parameters(SequenceRequest {
+            project_id: "feat".to_string(),
+            start: Some(1),
+            end: Some(100_000),
+            ..Default::default()
+        }))
+        .await
+        .unwrap();
+    match failed.into_call_tool_result().unwrap() {
+        CallToolResponse::Complete(result) => {
+            assert_eq!(result.is_error, Some(true), "{result:?}");
+            let structured = result
+                .structured_content
+                .as_ref()
+                .expect("structured error content");
+            assert_eq!(structured["ok"], false, "{structured}");
+            assert!(structured["message"].is_string(), "{structured}");
+            assert!(
+                result.content.iter().any(|block| block
+                    .as_text()
+                    .is_some_and(|text| text.text.contains("\"ok\":false"))),
+                "text fallback must carry the envelope: {result:?}"
+            );
+        }
+        other => panic!("unexpected tool response: {other:?}"),
+    }
+
+    let ok = server.list_workspace().await.unwrap();
+    match ok.into_call_tool_result().unwrap() {
+        CallToolResponse::Complete(result) => {
+            assert_eq!(result.is_error, Some(false), "{result:?}");
+            assert_eq!(result.structured_content.unwrap()["ok"], true);
+        }
+        other => panic!("unexpected tool response: {other:?}"),
+    }
 }
 
 #[tokio::test]

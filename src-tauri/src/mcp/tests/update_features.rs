@@ -330,6 +330,7 @@ async fn overview_distinguishes_derived_and_imported_translations() {
     let out = server
         .get_project_overview(Parameters(OverviewRequest {
             project_id: "feat".to_string(),
+            include_details: Some(true),
             ..Default::default()
         }))
         .await

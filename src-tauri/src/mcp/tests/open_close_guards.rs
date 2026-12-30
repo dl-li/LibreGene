@@ -135,6 +135,8 @@ async fn open_project_loads_and_locks_fresh_file() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            include_text: Some(true),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -176,6 +178,7 @@ async fn open_project_reuses_and_locks_existing_project() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: "edit_test".to_string(),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -191,6 +194,7 @@ async fn open_project_reuses_and_locks_user_opened_project() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: "edit_test".to_string(),
+            ..Default::default()
         }))
         .await
         .unwrap()
@@ -212,6 +216,7 @@ async fn msa_projects_are_rejected_before_loading_or_locking() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap()
@@ -259,6 +264,7 @@ async fn project_tools_reject_user_opened_msa_projects() {
     let err = server
         .open_project(Parameters(OpenProjectRequest {
             path: "msa".to_string(),
+            ..Default::default()
         }))
         .await
         .err()
@@ -275,6 +281,7 @@ async fn open_project_binds_path_with_parens_and_spaces() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap();

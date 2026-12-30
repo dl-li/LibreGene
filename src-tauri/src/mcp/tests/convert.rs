@@ -427,7 +427,10 @@ async fn convert_sequence_file_with_feature_writes_optimized_gbk() {
     let v = &out.0["results"][0];
     assert_eq!(v["ok"], true);
     assert_eq!(v["aa"], "EEE*");
-    assert_eq!(v["sequence"], "GAAGAAGAATAA");
+    assert!(
+        v.get("sequence").is_none(),
+        "outputPath results must not echo the sequence: {v}"
+    );
     assert_eq!(v["path"], out_path.to_str().unwrap());
     let parsed = libregene_core::file_io::parse_file(&out_path).unwrap();
     assert_eq!(parsed.sequence, "GAAGAAGAATAA");
@@ -787,8 +790,9 @@ async fn convert_sequence_file_feature_translates_cds_on_either_strand() {
         assert_eq!(result["ok"], true, "{result}");
         assert_eq!(result["from"], "dna");
         assert_eq!(result["to"], "protein");
-        assert_eq!(result["sequence"], "MVS*");
     }
+    assert!(out["results"][0].get("sequence").is_none(), "{out}");
+    assert_eq!(out["results"][1]["sequence"], "MVS*");
     assert_eq!(out["results"][0]["featureId"], "car_plus");
     assert_eq!(out["results"][1]["featureId"], "car_minus");
     let written = libregene_core::file_io::parse_file(&output).unwrap();
@@ -812,4 +816,47 @@ async fn convert_sequence_file_feature_rejects_unsupported_directions() {
     assert!(message.contains("dna→dna"), "{message}");
     assert!(message.contains("dna→protein"), "{message}");
     std::fs::remove_dir_all(dir).ok();
+}
+
+#[tokio::test]
+async fn convert_sequence_caps_inline_sequence_output() {
+    let server = test_handler();
+    let big = "A".repeat(10_001);
+    let out = server
+        .convert_sequence(Parameters(convert_req(vec![ConvertItem {
+            sequence: Some(big),
+            to: Some("rna".to_string()),
+            ..Default::default()
+        }])))
+        .await
+        .unwrap()
+        .0;
+    let message = item_failure(&out);
+    assert!(message.contains("outputPath"), "{out}");
+    assert!(message.contains("10000"), "{out}");
+
+    let seq = "A".repeat(9_990);
+    let items = (0..3)
+        .map(|_| ConvertItem {
+            sequence: Some(seq.clone()),
+            to: Some("rna".to_string()),
+            ..Default::default()
+        })
+        .collect();
+    let out = server
+        .convert_sequence(Parameters(convert_req(items)))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(out["results"][0]["ok"], true, "{out}");
+    assert_eq!(out["results"][1]["ok"], true, "{out}");
+    assert_eq!(out["results"][2]["ok"], false, "{out}");
+    assert!(
+        out["results"][2]["message"]
+            .as_str()
+            .unwrap()
+            .contains("batch budget"),
+        "{out}"
+    );
+    assert_eq!(out["okCount"], 2, "{out}");
 }

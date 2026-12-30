@@ -402,6 +402,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
                         ),
                     );
                     v["currentContent"] = serde_json::json!(current);
+                    v["suggestedFix"] = serde_json::json!(
+                        "resend the same edit with expectedOld set to currentContent"
+                    );
                     insert_seq_hashes(&mut v, &seq_hashes);
                     return Ok(Json(v));
                 }

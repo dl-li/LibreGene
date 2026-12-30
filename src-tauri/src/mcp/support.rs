@@ -26,6 +26,10 @@
 //!   with one decimal; `tm` is °C rounded to 0.1.
 
 use libregene_core::models::{Feature, Primer, PrimerBindingSite, ProjectData};
+use rmcp::handler::server::tool::IntoCallToolResult;
+use rmcp::handler::server::wrapper::Json;
+use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock};
+use rmcp::ErrorData;
 
 // ---------------------------------------------------------------------------
 // Coordinate conversion: the MCP interface is 1-based inclusive, the internal
@@ -48,6 +52,45 @@ pub(crate) fn from1(x: i64) -> i64 {
 /// coordinate mode, add_alignment focus). Bounds i64 arithmetic and stops
 /// absurd requests; anything larger is clamped at the sequence ends anyway.
 pub(crate) const MAX_FLANK: i64 = 10_000;
+
+/// A tool reply carrying the structured JSON in `.0` and optional extra MCP
+/// content blocks in `.1` (e.g. an inline image for render_map). Domain
+/// rejections (`ok:false`) are converted to `isError:true` tool-execution
+/// errors while keeping the same structured envelope; protocol/internal
+/// failures stay `Err(ErrorData)`.
+pub(crate) struct ToolReply(pub serde_json::Value, pub Vec<ContentBlock>);
+
+impl ToolReply {
+    pub(crate) fn json(value: serde_json::Value) -> Self {
+        Self(value, Vec::new())
+    }
+
+    pub(crate) fn with_blocks(value: serde_json::Value, blocks: Vec<ContentBlock>) -> Self {
+        Self(value, blocks)
+    }
+}
+
+impl IntoCallToolResult for ToolReply {
+    fn into_call_tool_result(self) -> Result<CallToolResponse, ErrorData> {
+        let ToolReply(value, blocks) = self;
+        if value.get("ok").and_then(serde_json::Value::as_bool) == Some(false) {
+            return Ok(CallToolResult::structured_error(value).into());
+        }
+        if blocks.is_empty() {
+            return Ok(CallToolResult::structured(value).into());
+        }
+        let mut result = CallToolResult::structured(value);
+        result.content.extend(blocks);
+        Ok(result.into())
+    }
+}
+
+/// Wrap a plain JSON tool result into the structured/error-aware reply type.
+pub(crate) fn reply(
+    result: Result<Json<serde_json::Value>, ErrorData>,
+) -> Result<ToolReply, ErrorData> {
+    result.map(|Json(value)| ToolReply::json(value))
+}
 
 /// Length unit of a molecule type — the `unit` field of every response that
 /// reports lengths.

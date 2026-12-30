@@ -17,14 +17,14 @@ async fn render_map_returns_inline_jpg_rejects_svg_and_relocks_project() {
         .write()
         .await
         .insert("feat".to_string(), crate::AgentTabMeta { locked: false });
-    let out = server
+    let reply = server
         .render_map(Parameters(RenderMapRequest {
             project_id: "feat".to_string(),
             ..Default::default()
         }))
         .await
-        .unwrap()
-        .0;
+        .unwrap();
+    let out = &reply.0;
     assert_eq!(out["ok"], true, "{out}");
     assert_eq!(out["view"], "circular");
     assert_eq!(out["featureCount"], 1);
@@ -32,8 +32,13 @@ async fn render_map_returns_inline_jpg_rejects_svg_and_relocks_project() {
     assert_eq!(out["mimeType"], "image/jpeg");
     assert!(out["width"].as_f64().unwrap() > 0.0);
     assert!(out["height"].as_f64().unwrap() > 0.0);
+    assert!(out.get("jpg").is_none(), "no base64 in JSON: {out}");
+    let image = reply.1[0]
+        .as_image()
+        .expect("inline map must be an MCP image content block");
+    assert_eq!(image.mime_type, "image/jpeg");
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(out["jpg"].as_str().unwrap())
+        .decode(image.data.as_str())
         .unwrap();
     assert!(bytes.starts_with(&[0xff, 0xd8, 0xff]));
     assert!(bytes.ends_with(&[0xff, 0xd9]));
@@ -116,7 +121,7 @@ async fn render_map_writes_atomically_and_requires_overwrite() {
 #[tokio::test]
 async fn render_map_linear_can_hide_feature_labels() {
     let server = handler_with_project(map_project()).await;
-    let out = server
+    let reply = server
         .render_map(Parameters(RenderMapRequest {
             project_id: "feat".to_string(),
             view: Some("linear".to_string()),
@@ -124,31 +129,35 @@ async fn render_map_linear_can_hide_feature_labels() {
             ..Default::default()
         }))
         .await
-        .unwrap()
-        .0;
+        .unwrap();
+    let out = &reply.0;
     assert_eq!(out["ok"], true, "{out}");
     assert_eq!(out["view"], "linear");
     assert_eq!(out["format"], "jpg");
-    assert!(out["jpg"].as_str().is_some_and(|jpg| !jpg.is_empty()));
+    assert!(out.get("jpg").is_none(), "{out}");
+    assert!(reply.1[0]
+        .as_image()
+        .is_some_and(|image| !image.data.is_empty()));
 }
 
 #[tokio::test]
 async fn render_map_locks_user_project_without_modifying_data() {
     let server = handler_with_user_project(map_project()).await;
-    let out = server
+    let reply = server
         .render_map(Parameters(RenderMapRequest {
             project_id: "feat".to_string(),
             ..Default::default()
         }))
         .await
-        .unwrap()
-        .0;
+        .unwrap();
+    let out = &reply.0;
     assert_eq!(out["ok"], true, "{out}");
     assert_eq!(out["format"], "jpg");
     assert_eq!(out["mimeType"], "image/jpeg");
     assert!(out.get("svg").is_none(), "{out}");
+    let image = reply.1[0].as_image().expect("image content block");
     let bytes = base64::engine::general_purpose::STANDARD
-        .decode(out["jpg"].as_str().unwrap())
+        .decode(image.data.as_str())
         .unwrap();
     assert!(bytes.starts_with(&[0xff, 0xd8, 0xff]));
     assert!(bytes.ends_with(&[0xff, 0xd9]));

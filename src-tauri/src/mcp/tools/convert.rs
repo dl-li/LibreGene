@@ -10,6 +10,30 @@ use crate::mcp::support::{insert_seq_hashes, round1, unit_for};
 use crate::mcp::types::{ConvertItem, ConvertSequenceRequest, OptimizeInput};
 use crate::mcp::LibreGeneMcp;
 
+/// Inline sequence output is intentionally bounded so a conversion cannot
+/// flood the model context; larger results must be written with `outputPath`.
+const MAX_INLINE_SEQUENCE_CHARS: usize = 10_000;
+const MAX_INLINE_BATCH_CHARS: usize = 25_000;
+
+fn apply_inline_sequence_policy(
+    value: &mut serde_json::Value,
+    sequence: &str,
+    output_path: Option<&str>,
+) -> Result<(), String> {
+    if output_path.is_some() {
+        if let Some(obj) = value.as_object_mut() {
+            obj.remove("sequence");
+        }
+    } else if sequence.len() > MAX_INLINE_SEQUENCE_CHARS {
+        return Err(format!(
+            "Output sequence is {} characters; pass `outputPath` to write it to a file (inline sequence results are capped at {} characters)",
+            sequence.len(),
+            MAX_INLINE_SEQUENCE_CHARS
+        ));
+    }
+    Ok(())
+}
+
 /// Validate the input-mode combination and resolve it to exactly one
 /// [`OptimizeInput`]. Error messages name the offending combination.
 pub(crate) fn resolve_optimize_input(
@@ -550,6 +574,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             let written = write_convert_output(op, &conv.sequence, to, None, None)?;
             v["path"] = serde_json::json!(written);
         }
+        apply_inline_sequence_policy(&mut v, &conv.sequence, item.output_path.as_deref())?;
         Ok(v)
     }
 
@@ -672,6 +697,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 )?;
                 v["path"] = serde_json::json!(written);
             }
+            apply_inline_sequence_policy(&mut v, &new_sequence, item.output_path.as_deref())?;
             return Ok(v);
         }
         let (raw, selected_feature_name) = if let Some(fid) = feature_id.as_deref() {
@@ -740,6 +766,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             let written = write_convert_output(op, &conv.sequence, &to, None, cds_name.as_deref())?;
             v["path"] = serde_json::json!(written);
         }
+        apply_inline_sequence_policy(&mut v, &conv.sequence, item.output_path.as_deref())?;
         Ok(v)
     }
 }
@@ -1013,9 +1040,24 @@ impl<R: Runtime> LibreGeneMcp<R> {
 
         let mut results = Vec::with_capacity(items.len());
         let mut ok_count = 0usize;
+        let mut inline_chars = 0usize;
         for (i, item) in items.iter().enumerate() {
             match self.convert_one(item).await {
                 Ok(mut v) => {
+                    if let Some(sequence) = v.get("sequence").and_then(|s| s.as_str()) {
+                        if inline_chars + sequence.len() > MAX_INLINE_BATCH_CHARS {
+                            results.push(serde_json::json!({
+                                "index": i,
+                                "ok": false,
+                                "message": format!(
+                                    "Inline sequence results exceed the {}-character batch budget; pass `outputPath` to write sequences to files",
+                                    MAX_INLINE_BATCH_CHARS
+                                ),
+                            }));
+                            continue;
+                        }
+                        inline_chars += sequence.len();
+                    }
                     v["index"] = serde_json::json!(i);
                     v["ok"] = serde_json::json!(true);
                     ok_count += 1;

@@ -84,6 +84,7 @@ fn feature_list_json(
     filter: Option<&str>,
     max: Option<usize>,
     region: Option<(i64, i64)>,
+    details: bool,
 ) -> (Vec<serde_json::Value>, usize) {
     let circular = project.topology == "circular";
     let features: Vec<&Feature> = project
@@ -96,7 +97,25 @@ fn feature_list_json(
     let returned = features
         .into_iter()
         .take(max.unwrap_or(usize::MAX))
-        .map(feature_json_1based)
+        .map(|f| {
+            if details {
+                feature_json_1based(f)
+            } else {
+                let mut v = feature_json_1based(f);
+                if let Some(obj) = v.as_object_mut() {
+                    for key in [
+                        "translation",
+                        "qualifiers",
+                        "sourceTranslation",
+                        "translationBasis",
+                        "notes",
+                    ] {
+                        obj.remove(key);
+                    }
+                }
+                v
+            }
+        })
         .collect();
     (returned, count)
 }
@@ -257,6 +276,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             request.feature_filter.as_deref(),
             request.max_features,
             None,
+            request.include_details.unwrap_or(false),
         );
         let primers: Vec<serde_json::Value> = project
             .primers
@@ -392,6 +412,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             request.feature_filter.as_deref(),
             request.max_features,
             Some(region),
+            request.include_details.unwrap_or(false),
         );
         let primers: Vec<serde_json::Value> = project
             .primers
@@ -688,12 +709,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     continue;
                 }
                 let q = n.to_lowercase();
-                let sugg: Vec<String> = names
+                let sugg: Vec<String> = db
+                    .enzymes
                     .iter()
-                    .copied()
-                    .filter(|a| a.to_lowercase().contains(&q))
+                    .filter(|e| e.name.to_lowercase().contains(&q))
                     .take(5)
-                    .map(|s| s.to_string())
+                    .map(|e| e.name.clone())
                     .collect();
                 unknown.push((n.clone(), sugg));
             }

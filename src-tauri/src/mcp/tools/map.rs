@@ -1,8 +1,9 @@
 use base64::Engine;
-use rmcp::{handler::server::wrapper::Json, ErrorData};
+use rmcp::model::ContentBlock;
+use rmcp::ErrorData;
 use tauri::Runtime;
 
-use crate::mcp::support::{fail_envelope, insert_seq_hashes, ok_envelope, unit_for};
+use crate::mcp::support::{fail_envelope, insert_seq_hashes, ok_envelope, unit_for, ToolReply};
 use crate::mcp::types::RenderMapRequest;
 use crate::mcp::LibreGeneMcp;
 
@@ -34,7 +35,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
     pub(crate) async fn render_map_impl(
         &self,
         request: RenderMapRequest,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
+    ) -> Result<ToolReply, ErrorData> {
         let (id, project) = self.resolve_project_light(request.project_id).await?;
         let hashes =
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
@@ -43,7 +44,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
             let mut value = fail_envelope(&id, message);
             value["unit"] = serde_json::json!(unit);
             insert_seq_hashes(&mut value, &hashes);
-            Json(value)
+            ToolReply::json(value)
         };
         if let Some(format) = request.format.as_deref() {
             if !matches!(format, "jpg" | "jpeg") {
@@ -103,7 +104,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         response["featureCount"] = serde_json::json!(feature_count);
         response["format"] = serde_json::json!("jpg");
         response["mimeType"] = serde_json::json!("image/jpeg");
-        if let Some(path) = output_path {
+        let blocks = if let Some(path) = output_path {
             let byte_count = jpeg.len();
             let write_path = path.clone();
             tokio::task::spawn_blocking(move || {
@@ -118,11 +119,14 @@ impl<R: Runtime> LibreGeneMcp<R> {
             })?;
             response["path"] = serde_json::json!(path);
             response["bytesWritten"] = serde_json::json!(byte_count);
+            Vec::new()
         } else {
-            response["jpg"] =
-                serde_json::json!(base64::engine::general_purpose::STANDARD.encode(jpeg));
-        }
+            vec![ContentBlock::image(
+                base64::engine::general_purpose::STANDARD.encode(jpeg),
+                "image/jpeg",
+            )]
+        };
         insert_seq_hashes(&mut response, &hashes);
-        Ok(Json(response))
+        Ok(ToolReply::with_blocks(response, blocks))
     }
 }

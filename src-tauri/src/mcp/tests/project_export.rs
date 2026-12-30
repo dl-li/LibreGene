@@ -283,6 +283,7 @@ async fn save_file_region_multi_segment_minus_strand_regionview_span() {
     let req = SaveFileRequest {
         project_id: "multi_minus".to_string(),
         path: out_path.to_string_lossy().into_owned(),
+        include_text: Some(true),
         region: Some(RegionSpec {
             feature_id: Some("split".to_string()),
             ..Default::default()
@@ -351,6 +352,7 @@ async fn save_file_region_wrap_origin_minus_strand_regionview_span() {
     let req = SaveFileRequest {
         project_id: "wrap_minus".to_string(),
         path: out_path.to_string_lossy().into_owned(),
+        include_text: Some(true),
         region: Some(RegionSpec {
             feature_id: Some("wrap".to_string()),
             ..Default::default()
@@ -844,6 +846,7 @@ async fn save_file_overwrite_rules() {
     let out = server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -901,6 +904,7 @@ async fn save_file_whole_project_marks_clean() {
     server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -994,6 +998,7 @@ async fn save_file_export_to_new_path_preserves_source_dirty_state() {
     server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -1269,6 +1274,7 @@ async fn save_file_region_over_own_source_requires_overwrite() {
     server
         .open_project(Parameters(OpenProjectRequest {
             path: path.to_string_lossy().into_owned(),
+            ..Default::default()
         }))
         .await
         .unwrap();
@@ -1333,6 +1339,7 @@ async fn save_file_refreshes_stale_translation_before_writing() {
         .save_file(Parameters(SaveFileRequest {
             project_id: "translation_save".to_string(),
             path: path.to_string_lossy().into_owned(),
+            include_text: Some(true),
             ..Default::default()
         }))
         .await

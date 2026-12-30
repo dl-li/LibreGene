@@ -285,6 +285,7 @@ async fn whole_project_gbk_save_preserves_primer_bind_features_and_primer_case()
             path: out_path.to_string_lossy().into_owned(),
             region: None,
             overwrite: None,
+            include_text: None,
         }))
         .await
         .unwrap()

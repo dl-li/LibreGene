@@ -80,10 +80,7 @@ async fn update_primers_batch_crud_validates_atomically() {
         assert_eq!(updated.r#type, "rev");
         assert_eq!(updated.primer_seq, new_seq);
         assert_eq!(p.primers.len(), 2, "p2 deleted, p3 created");
-        assert!(p
-            .primers
-            .iter()
-            .any(|pr| pr.id == p3_id && pr.name == "p3"));
+        assert!(p.primers.iter().any(|pr| pr.id == p3_id && pr.name == "p3"));
         assert!(p.primers.iter().all(|pr| pr.id != "p2"));
     }
 

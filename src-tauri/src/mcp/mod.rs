@@ -12,7 +12,9 @@
 //! `{ok, message, projectId?, unit?, text?, sequenceHash?, revCompHash?, ...}`
 //! - `ok` — true on success, false when the domain rejected the request
 //!   (bad range, unknown enzyme, failed guard, ...). A domain failure keeps
-//!   the same keys plus diagnostics, so callers parse one shape either way.
+//!   the same keys plus diagnostics and is returned as an MCP tool-execution
+//!   error (`isError: true`), so callers parse one shape either way and
+//!   clients can still surface it as an error.
 //! - `message` — one-line human summary.
 //! - `projectId` — the addressed project (omitted by `list_workspace`;
 //!   per item in `convert_sequence`).
@@ -392,12 +394,13 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// hashes. Project ids address every other project tool; workspace hashes
     /// can be passed as `hash` inputs (`"<sequenceHash>"` or
     /// `"<sequenceHash>/<revCompHash>"`, swapped = reverse complement with
-    /// annotations flipped). `activeId` is only what the user is viewing —
+    /// annotations flipped), and a temporary fragment's `id` (`"ws_..."`) is an
+    /// unambiguous handle for it. `activeId` is only what the user is viewing —
     /// never select it implicitly. `agentLocked` reports MCP locks and
     /// `revision` changes on every project mutation.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("list_workspace"))]
-    async fn list_workspace(&self) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.list_workspace_impl().await
+    #[tool(output_schema = crate::mcp::schemas::output_schema("list_workspace"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
+    async fn list_workspace(&self) -> Result<ToolReply, ErrorData> {
+        reply(self.list_workspace_impl().await)
     }
 
     /// Stage a temporary linear fragment in the workspace without modifying the
@@ -411,12 +414,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// bases N and N+1. `name` is allowed only when one fragment is produced.
     /// Fragments disappear when their source project closes; the workspace cap
     /// is 64 temporary fragments.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("add_to_workspace"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("add_to_workspace"), annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false))]
     async fn add_to_workspace(
         &self,
         Parameters(request): Parameters<AddToWorkspaceRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.add_to_workspace_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.add_to_workspace_impl(request).await)
     }
 
     /// Structured whole-project overview: metadata, features, stored primers,
@@ -428,15 +431,18 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// present and `featureFilter` never filters enzymes. Alignment summaries
     /// carry full-query difference counts (base counts, not runs), coverage and
     /// algorithm — use add_alignment/get_region_view for per-base details.
-    /// `includeText:true` adds the optional human digest (never the primary
-    /// result). Feature translations are computed from current DNA;
-    /// `sourceTranslation` is import-only reference.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("get_project_overview"))]
+    /// `includeDetails:true` returns full feature fields (translation,
+    /// qualifiers, notes, translation markers); the default false returns
+    /// compact feature summaries (id/name/ftype/start/end/strand/color/
+    /// segments) to bound context size. `includeText:true` adds the optional
+    /// human digest (never the primary result). Feature translations are
+    /// computed from current DNA; `sourceTranslation` is import-only reference.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("get_project_overview"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn get_project_overview(
         &self,
         Parameters(request): Parameters<OverviewRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.get_project_overview_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.get_project_overview_impl(request).await)
     }
 
     /// Structured view of one region (1-based inclusive; start > end wraps on
@@ -447,27 +453,30 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// `restrictionSiteCount` (always present) counts grouped sites;
     /// `includeEnzymes:true` adds `restrictionSites`, compact (default true)
     /// giving enzyme names/count and recognition bounds, false adding sequence,
-    /// strand and cut geometry. `showAlignmentColumns:true` implies
-    /// `includeText` and adds the aligned column block (capped at 500 covered
-    /// bp); `includeText` alone adds the human digest.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("get_region_view"))]
+    /// strand and cut geometry. `includeDetails:true` returns full feature
+    /// fields; the default false returns compact feature summaries.
+    /// `showAlignmentColumns:true` implies `includeText` and adds the aligned
+    /// column block (capped at 500 covered bp); `includeText` alone adds the
+    /// human digest.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("get_region_view"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn get_region_view(
         &self,
         Parameters(request): Parameters<RegionRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.get_region_view_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.get_region_view_impl(request).await)
     }
 
     /// Render the project map with the desktop Map geometry as JPEG; READ-ONLY.
     /// `view` optionally overrides topology ("circular"|"linear");
     /// `includeLabels` defaults true. Output is always JPEG (SVG unsupported).
     /// Prefer `outputPath` (.jpg/.jpeg, atomic; `overwrite:true` required if it
-    /// exists) — otherwise the image is returned as base64 in `jpg`.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("render_map"))]
+    /// exists). Without it the JPEG is returned as an MCP image content block
+    /// (the structured JSON carries metadata only, no base64).
+    #[tool(output_schema = crate::mcp::schemas::output_schema("render_map"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false))]
     async fn render_map(
         &self,
         Parameters(request): Parameters<RenderMapRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
+    ) -> Result<ToolReply, ErrorData> {
         self.render_map_impl(request).await
     }
 
@@ -482,12 +491,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// `codonPositions` are 1-based and `input.mode` is "aminoAcid"). Coordinate
     /// mode returns the base, containing features/translations and a context
     /// window of `flank` bases each side (default 30, max 10000).
-    #[tool(output_schema = crate::mcp::schemas::output_schema("read_sequence"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("read_sequence"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn read_sequence(
         &self,
         Parameters(request): Parameters<SequenceRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.read_sequence_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.read_sequence_impl(request).await)
     }
 
     /// List restriction-enzyme sites on a DNA project. `enzymes` = case-
@@ -500,12 +509,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// for save_file `cut1`/`cut2`. Type IIS cuts may lie outside the
     /// recognition sequence (`hasCutsOutsideRecognitionSite`). For grouped sites
     /// in a window use get_region_view `includeEnzymes:true`.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("find_restriction_sites"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("find_restriction_sites"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn find_restriction_sites(
         &self,
         Parameters(request): Parameters<FindRestrictionSitesRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.find_restriction_sites_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.find_restriction_sites_impl(request).await)
     }
 
     /// Test ad-hoc primers against a DNA project's template without saving them.
@@ -519,12 +528,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// report `amplicon`: forwardStart/reverseEnd are the best sites' 1-based
     /// inclusive template bounds; `length` includes unannealed 5' tails,
     /// `templateSpanLength` excludes them.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("test_primers"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("test_primers"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn test_primers(
         &self,
         Parameters(request): Parameters<TestPrimersRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.test_primers_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.test_primers_impl(request).await)
     }
 
     // -----------------------------------------------------------------------
@@ -536,26 +545,27 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// entry point for existing files — pass paths rather than pasting sequence
     /// text. Always locks the project against user edits; every later
     /// project-addressed call re-locks it. It never re-reads an already-open
-    /// path: use reload_project for disk changes. A fresh open returns a compact
-    /// overview `text`; reuse omits it. MSA projects can be listed, closed,
-    /// reloaded and copied, but sequence tools reject them.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("open_project"))]
+    /// path: use reload_project for disk changes. A fresh open returns the
+    /// compact overview `text` only with `includeText:true`; reuse omits it.
+    /// MSA projects can be listed, closed, reloaded and copied, but sequence
+    /// tools reject them.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("open_project"), annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false))]
     async fn open_project(
         &self,
         Parameters(request): Parameters<OpenProjectRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.open_project_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.open_project_impl(request).await)
     }
 
     /// Close (unload) a project without touching its file. If it has unsaved
     /// changes the answer is ok:false unless `force:true` discards them. Drops
     /// its workspace fragments, edit history and agent lock.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("close_project"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("close_project"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false))]
     async fn close_project(
         &self,
         Parameters(request): Parameters<CloseProjectRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.close_project_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.close_project_impl(request).await)
     }
 
     /// Re-read an open, whole-file-backed project from disk, replacing the
@@ -564,12 +574,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// (discard unsaved changes), and when the project changed concurrently.
     /// Preserves user-level methylation settings; not for untitled, snapshot or
     /// split-record projects. The project stays open, locked and clean.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("reload_project"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("reload_project"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false))]
     async fn reload_project(
         &self,
         Parameters(request): Parameters<ReloadProjectRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.reload_project_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.reload_project_impl(request).await)
     }
 
     /// Copy a project to a new native file path and open the copy as an
@@ -578,41 +588,43 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// (.libregene.gbk DNA/RNA, .libregene.gpt protein, .msa.fa/.msa.fasta for
     /// MSA) and must not already be open. Existing files need `overwrite:true`.
     /// The new project id is the destination path.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("copy_project"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("copy_project"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false))]
     async fn copy_project(
         &self,
         Parameters(request): Parameters<CopyProjectRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.copy_project_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.copy_project_impl(request).await)
     }
 
     /// Write a project to disk. Whole-project save (no `region`) requires the matching native suffix: .libregene.gbk (DNA/RNA), .libregene.gpt (protein), or .msa.fa/.msa.fasta for MSA. Saving to the project's own path marks it clean; writing elsewhere exports a copy without changing the source project (dirty state preserved; use copy_project to also open it). SnapGene .dna/.rna/.prot are read-only and never written; use convert_sequence for headerless FASTA/text.
     ///
     /// `region` exports a linear subsequence with overlapping features (clipped) and primers whose primary binding site overlaps (other binding sites are dropped). Give exactly one selector: `start`+`end` (1-based inclusive; wraps on circular), `featureId` (segments joined 5'→3', reverse-complemented for minus-strand DNA), or `cut1`+`cut2` (a cut at N severs between bases N and N+1; always the +strand arc; circular equal cuts give the whole molecule, circular order picks the arc, linear uses min/max). Prefer find_restriction_sites `topCutIndex` for cuts. To export a test_primers amplicon's template span on a linear template use cut1=forwardStart-1 (requires forwardStart>1) and cut2=reverseEnd; cut/region selectors cannot include primer 5' tails. Region exports never mark the project clean and return the SOURCE project's hashes (not a hash of the exported sequence). `overwrite:true` is required when `path` exists, except saving a whole project over its own source.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("save_file"))]
+    /// `includeText:true` adds the human-readable digest as `text` (default
+    /// false); the structured result is always primary.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("save_file"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = true, open_world_hint = false))]
     async fn save_file(
         &self,
         Parameters(request): Parameters<SaveFileRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.save_file_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.save_file_impl(request).await)
     }
 
     /// Replace [start..end] (1-based inclusive) with exactly one of `replacement` (empty deletes; short text only), `replacementPath` (PREFERRED; parsed sequence plus its features/primers travel with it) or `replacementHash` (workspace hash; swapped pair inserts the reverse complement with flipped annotations; XOR with `strand:"-"`). A pure insertion before base N uses start=N, end=N-1; ranges must not wrap. `strand` is "+" (default) or "-" (reverse-complement the replacement; DNA only). `expectedOld` guards concurrent edits: mismatch returns `currentContent` to retry as `expectedOld`. Replacement inputs must match the project molecule type; a replacement carrying annotations supersedes fully covered features and fully covered primers (all binding sites inside the range) and appends the transferred annotations with unique names. Enzymes, primer sites, translations and alignments are recomputed. `primerImpacts` reports added, lost, gained, shifted or superseded primers with before/after binding-site counts. `primerPolicy`: "keep" (default) or "removeUnbound" (also delete every primer left without a binding site). U↔T normalization is reported in `notes`.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("edit_sequence"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("edit_sequence"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false))]
     async fn edit_sequence(
         &self,
         Parameters(request): Parameters<EditSequenceRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.edit_sequence_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.edit_sequence_impl(request).await)
     }
 
     /// Create, update or delete features in one atomic batch (1–256 operations applied in order; any failure changes nothing and returns `failedOperation`). Create needs name, ftype and a span; update accepts any editable fields; delete takes only action+featureId. `segments` (mutually exclusive with start/end) are {start,end} 1-based inclusive in template-coordinate order with ascending starts; a cross-origin feature is one descent where the first segment starts near the end and the last ends near the start. Strand "."|"+"|"-" (create default "+"). `color` is a hex color; omitting it on create assigns a deterministic automatic color derived from the name. `notes:""` clears notes. Feature ids persist across GenBank save/reopen. `includeText:true` adds a digest around the first affected feature.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("update_features"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("update_features"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false))]
     async fn update_features(
         &self,
         Parameters(request): Parameters<UpdateFeaturesRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.update_features_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.update_features_impl(request).await)
     }
 
     /// Create, update or delete primers in one atomic batch (1–256 operations
@@ -625,21 +637,21 @@ impl<R: Runtime> LibreGeneMcp<R> {
     /// primers and features; ids and hidden flags are preserved on update.
     /// Binding sites are recomputed once after the batch. `includeText:true`
     /// adds a digest around the first affected primer. DNA projects only.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("update_primers"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("update_primers"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false))]
     async fn update_primers(
         &self,
         Parameters(request): Parameters<UpdatePrimersRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.update_primers_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.update_primers_impl(request).await)
     }
 
     /// Align a query against the project template and append it as a new alignment; existing alignments are untouched. Exactly one of `path` (PREFERRED: .gbk/.gb/.genbank, .dna/.rna/.prot, .gpt, .fa/.fasta, .ab1 — .ab1 uses the basecalled sequence), `seq` (short hand-authored only; legacy alias `bases`) or `hash` (workspace sequence only). Uses seed-chain plus local SW refinement (saved algorithm "snapgene"); `algorithm` is accepted only for backward compatibility. Optional focus: `region` (1-based inclusive, wrap allowed) or `featureId` (+`flank` template bp, default 0) filters detail lists to a window and adds in-window counts in `window`, while top-level counts stay whole-query and the focus's oriented sequence is omitted. `compact:true` drops `orientedSequence` and `text`; otherwise `text` is a region digest with alignment view columns. No significant hit (identity < 0.60 or span < 50 bp) returns ok:false with `significant:false`. `alignments` lists all project alignments: the new one with diff details, existing ones stats-only.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("add_alignment"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("add_alignment"), annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = false))]
     async fn add_alignment(
         &self,
         Parameters(request): Parameters<AddAlignmentRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.add_alignment_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.add_alignment_impl(request).await)
     }
 
     // -----------------------------------------------------------------------
@@ -647,30 +659,30 @@ impl<R: Runtime> LibreGeneMcp<R> {
     // -----------------------------------------------------------------------
 
     /// Find ATG→stop ORFs on both strands, all reading frames, of a DNA project; `minAa` defaults 75. READ-ONLY: returns ORF features (1-based inclusive) for inspection; pass selected entries to update_features to annotate them.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("find_orfs"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("find_orfs"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn find_orfs(
         &self,
         Parameters(request): Parameters<FindOrfsRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.find_orfs_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.find_orfs_impl(request).await)
     }
 
     /// Design primer candidates on a DNA project. `mode`: "amplify" primes across `seg`; the product top strand is the template top strand, so Fwd/Rev follow the template (not a CDS coding strand — see `cdsOverlaps`); optional `fwdEnzyme`/`revEnzyme` add a 5' tail of `protectBases` GC bases (default 3) + recognition site and `internalSites` warns when that site is also inside the product. "oepcr" joins `seg` and `seg2` with `overlapLen` (default 20, min 8). "mutagenesis": `mutSeq` is the desired PLUS-strand content of `seg` (same length, ≤3 differences; reverse-complement a minus-strand CDS edit yourself); primers are ~seg + 2×`armLen` (default 20, min 8). `seg` is required in all modes; `seg2` only oepcr; `mutSeq` only mutagenesis. Amino-acid positions count the initiator Met as 1. Use candidates with `recommended:true`: `annealLength`/`tm` describe the actual contiguous 3' match, `designedAnnealLength`/`designedTm` the designed core before 3'-end unification. Amplify `product` start/end are 1-based inclusive; `length` includes 5' tails, `templateSpanLength` is seg alone. Inapplicable mode parameters are reported in `notes`.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("design_primers"))]
+    #[tool(output_schema = crate::mcp::schemas::output_schema("design_primers"), annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false))]
     async fn design_primers(
         &self,
         Parameters(request): Parameters<DesignPrimersRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.design_primers_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.design_primers_impl(request).await)
     }
 
-    /// Convert sequences between "dna"|"rna"|"protein", optionally codon-optimizing. BATCH: `items` holds 1–64 independent conversions (failures stay in their slot; top-level ok = at least one succeeded); a single conversion may instead use top-level item fields (do not mix `items` with top-level fields). Matrix: dna↔rna T↔U (optional `revComp`); dna/rna→protein translation, frame 0 (trailing partial codon dropped); protein→dna/rna reverse translation (requires `species`; `method` = use_best_codon default | match_codon_usage | harmonize_rca); dna→dna optimization when any optimizer parameter is given, else passthrough. protein→protein and revComp with a protein side are rejected, as is revComp + optimization. Defaults: `from` = project→dna, inputPath→file type, hash→entry type, sequence→dna; `to` = dna for protein input else `from`. A protein without a trailing '*' yields no stop codon (noted). Exactly one input per item: `projectId`+`featureId` (DNA project, dna→dna optimization only; `apply:true` writes back, default preview; outputPath rejected), `inputPath` (PREFERRED: .gbk/.gb/.genbank/.dna/.rna/.fa/.fasta/.ab1 nucleotide; .gpt/.prot/.faa protein; non-SnapGene .prot or FASTA with from="protein" is plain protein; featureId selects a CDS/mRNA for dna→dna optimization or CDS for dna→protein, other directions reject it), `hash` (workspace; swapped pair = reverse complement), or `sequence` (short text; whitespace/digits ignored). Standalone modes (sequence/inputPath/hash) accept `outputPath` (.gbk/.gb/.genbank, .gpt, or headerless .fa/.fasta/.txt; existing file needs `overwrite:true`); prefer files over echoed sequence. Only open plaintext outputs: .dna/.rna/.prot are read-only; write protein as .fa not .faa. Per-item `unit`/`length` describe the output sequence; item hashes hash the output, except project `apply:true` hashes the whole project afterward. `repairs[].codonIndex` is 1-based; `unresolved` entries are "<reason> <start>..<end>" 1-based inclusive. Multiple project apply:true items run sequentially: a later item's failure does not roll back earlier applied items. Built-in species keys: {species}.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("convert_sequence"))]
+    /// Convert sequences between "dna"|"rna"|"protein", optionally codon-optimizing. BATCH: `items` holds 1–64 independent conversions (failures stay in their slot; top-level ok = at least one succeeded); a single conversion may instead use top-level item fields (do not mix `items` with top-level fields). Matrix: dna↔rna T↔U (optional `revComp`); dna/rna→protein translation, frame 0 (trailing partial codon dropped); protein→dna/rna reverse translation (requires `species`; `method` = use_best_codon default | match_codon_usage | harmonize_rca); dna→dna optimization when any optimizer parameter is given, else passthrough. protein→protein and revComp with a protein side are rejected, as is revComp + optimization. Defaults: `from` = project→dna, inputPath→file type, hash→entry type, sequence→dna; `to` = dna for protein input else `from`. A protein without a trailing '*' yields no stop codon (noted). Exactly one input per item: `projectId`+`featureId` (DNA project, dna→dna optimization only; `apply:true` writes back, default preview; outputPath rejected), `inputPath` (PREFERRED: .gbk/.gb/.genbank/.dna/.rna/.fa/.fasta/.ab1 nucleotide; .gpt/.prot/.faa protein; non-SnapGene .prot or FASTA with from="protein" is plain protein; featureId selects a CDS/mRNA for dna→dna optimization or CDS for dna→protein, other directions reject it), `hash` (workspace; swapped pair = reverse complement), or `sequence` (short text; whitespace/digits ignored). Standalone modes (sequence/inputPath/hash) accept `outputPath` (.gbk/.gb/.genbank, .gpt, or headerless .fa/.fasta/.txt; existing file needs `overwrite:true`); prefer files over echoed sequence. Only open plaintext outputs: .dna/.rna/.prot are read-only; write protein as .fa not .faa. Per-item `unit`/`length` describe the output sequence; item hashes hash the output, except project `apply:true` hashes the whole project afterward. `repairs[].codonIndex` is 1-based; `unresolved` entries are "<reason> <start>..<end>" 1-based inclusive. Multiple project apply:true items run sequentially: a later item's failure does not roll back earlier applied items. Inline `sequence` output is capped at 10,000 characters per item and 25,000 per call; larger results must use `outputPath` (with `outputPath` the `sequence` field is omitted from the result). Multiple project apply:true items run sequentially: a later item's failure does not roll back earlier applied items. Built-in species keys: {species}.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("convert_sequence"), annotations(read_only_hint = false, destructive_hint = true, idempotent_hint = false, open_world_hint = false))]
     async fn convert_sequence(
         &self,
         Parameters(request): Parameters<ConvertSequenceRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.convert_sequence_impl(request).await
+    ) -> Result<ToolReply, ErrorData> {
+        reply(self.convert_sequence_impl(request).await)
     }
 }
 
@@ -691,7 +703,7 @@ pub(crate) fn splice_species_keys(tools: &mut [rmcp::model::Tool]) {
 
 #[tool_handler(
     name = "LibreGene",
-    instructions = "LibreGene is a plasmid editor; you drive open projects through structured tools.\nCOORDINATES: all inputs/outputs are 1-based inclusive; start>end wraps only where a tool says so. A pure insertion before base N uses start:N,end:N-1.\nPROJECTS & LOCKING: open_project loads/reuses a file and locks it; every project-addressed call (reads included) locks it. list_workspace shows agentLocked and revision. close_project, reload_project (re-read from disk; force discards unsaved edits) and copy_project (copy to a new native file and open it) manage lifecycle. open_project does not re-read an already-open path.\nERRORS: every tool returns {ok,message,...}. ok:false is a domain/validation rejection with the same envelope plus diagnostics (bad coordinates/selector/mode, unknown feature/primer/enzyme, failed guard); unknown project, wrong molecule type for DNA-only tools, invalid file paths and internal failures are MCP protocol errors. convert_sequence is a batch: top-level ok means at least one item succeeded; project apply edits happen sequentially, not atomically.\nFILES & WORKSPACE: prefer files/hashes over retyping sequences (open_project, save_file, edit_sequence replacementPath, add_alignment path, convert_sequence inputPath/outputPath, render_map outputPath). add_to_workspace stages linear fragments; any sequence input accepting hash takes \"<sequenceHash>\" or \"<sequenceHash>/<revCompHash>\" from list_workspace (swapped pair = reverse complement; annotations flip; duplicate sequences are rejected). Fragments die when their source project closes; temporary cap 64.\nHASHES: sequenceHash/revCompHash are 7-hex sequence-only, case-insensitive hashes (annotations/primers/topology/dirty ignored; revCompHash null for proteins). save_file region exports return the SOURCE project's hashes. Project lists include revision for change detection.\nRESULTS & FORMATS: output schemas document structured fields. get_project_overview/get_region_view are structured by default; includeText:true adds a human digest only when asked. Feature translation is computed from current DNA; sourceTranslation is import-only reference and translation qualifiers are not written. SnapGene .dna/.rna/.prot are read-only; whole-project save_file uses native .libregene.gbk/.libregene.gpt (MSA .msa.fa/.msa.fasta); other writes are open plaintext formats."
+    instructions = "LibreGene is a plasmid editor; you drive open projects through structured tools.\nCOORDINATES: all inputs/outputs are 1-based inclusive; start>end wraps only where a tool says so. A pure insertion before base N uses start:N,end:N-1.\nPROJECTS & LOCKING: open_project loads/reuses a file and locks it; every project-addressed call (reads included) locks it. list_workspace shows agentLocked and revision. close_project, reload_project (re-read from disk; force discards unsaved edits) and copy_project (copy to a new native file and open it) manage lifecycle. open_project does not re-read an already-open path. includeText is opt-in on open_project/save_file/get_project_overview/get_region_view/update_features/update_primers.\nERRORS: every tool returns {ok,message,...}. ok:false is a domain/validation rejection returned as an MCP tool-execution error (isError:true) with the same structured envelope plus diagnostics; unknown project, wrong molecule type for DNA-only tools, invalid file paths and internal failures are MCP protocol errors. convert_sequence is a batch: top-level ok means at least one item succeeded; project apply edits happen sequentially, not atomically.\nFILES & WORKSPACE: prefer files/hashes over retyping sequences (open_project, save_file, edit_sequence replacementPath, add_alignment path, convert_sequence inputPath/outputPath, render_map outputPath). add_to_workspace stages linear fragments; any sequence input accepting hash takes \"<sequenceHash>\", \"<sequenceHash>/<revCompHash>\" from list_workspace (swapped pair = reverse complement; annotations flip), or a staged workspace item id (\"ws_...\"; direct orientation, unambiguous). Fragments die when their source project closes; temporary cap 64.\nCOMPUTE: always use the tools for coordinates, reverse complement, translation, Tm, enzyme sites, ORFs and alignments; never compute these yourself.\nHASHES: sequenceHash/revCompHash are 7-hex sequence-only, case-insensitive hashes (annotations/primers/topology/dirty ignored; revCompHash null for proteins). save_file region exports return the SOURCE project's hashes. Project lists include revision for change detection.\nRESULTS & FORMATS: output schemas document structured fields. Overview/region return compact feature summaries unless includeDetails:true. get_project_overview/get_region_view are structured by default; includeText:true adds a human digest only when asked. read_sequence and convert_sequence are inline-size bounded (outputPath for large conversions); render_map returns an MCP image content block when inline. Feature translation is computed from current DNA; sourceTranslation is import-only reference and translation qualifiers are not written. SnapGene .dna/.rna/.prot are read-only; whole-project save_file uses native .libregene.gbk/.libregene.gpt (MSA .msa.fa/.msa.fasta); other writes are open plaintext formats."
 )]
 impl<R: Runtime> ServerHandler for LibreGeneMcp<R> {
     // Tools return Json<serde_json::Value>, so the generated outputSchema has

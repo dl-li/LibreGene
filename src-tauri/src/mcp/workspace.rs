@@ -135,9 +135,10 @@ fn flipped_content(
     (seq, feats, primers)
 }
 
-/// Resolve a workspace hash input — `"<sequenceHash>"` or
-/// `"<sequenceHash>/<revCompHash>"` — against the workspace items (newest
-/// first) and then the open projects (whose hashes are computed live).
+/// Resolve a workspace handle input `"<sequenceHash>"`,
+/// `"<sequenceHash>/<revCompHash>"`, or a temporary item `id` (`"ws_..."`)
+/// against the workspace items (newest first) and then the open projects
+/// (whose hashes are computed live).
 /// A pair matching in swapped order resolves to the entry's reverse
 /// complement (annotations flipped). Lock order: the workspace guard is
 /// dropped before the pm guard is taken; the two are never held together.
@@ -146,6 +147,24 @@ pub(crate) async fn resolve_workspace_hash(
     workspace: &Workspace,
     hash_str: &str,
 ) -> Result<ResolvedHash, String> {
+    // A staged temporary fragment can also be referenced by its opaque
+    // workspace item id (`ws_...`), which is unambiguous even when another
+    // entry shares the same sequence. Hash pairs remain supported for open
+    // projects and content-addressed lookups.
+    if !hash_str.contains('/') {
+        let ws = workspace.read().await;
+        if let Some(item) = ws.iter().rev().find(|item| item.id == hash_str) {
+            return Ok(ResolvedHash {
+                sequence: item.sequence.clone(),
+                molecule_type: item.molecule_type.clone(),
+                features: item.features.clone(),
+                primers: item.primers.clone(),
+                flipped: false,
+                label: item.name.clone(),
+                match_count: 1,
+            });
+        }
+    }
     let parts: Vec<&str> = hash_str.split('/').collect();
     let (g1, g2) = match parts.as_slice() {
         [a] if !a.is_empty() => ((*a).to_string(), None),
@@ -302,13 +321,6 @@ fn enzyme_fragments(
     let len = project.length;
     let circular = project.topology == "circular";
     let db = libregene_core::enzyme::search::get_db();
-    let project_names: Vec<&str> = project
-        .derived
-        .enzymes
-        .iter()
-        .map(|e| e.name.as_str())
-        .collect();
-
     let mut per_enzyme: Vec<(String, Vec<i64>)> = Vec::new();
     let mut unknown: Vec<serde_json::Value> = Vec::new();
     for name in names {
@@ -326,11 +338,12 @@ fn enzyme_fragments(
                 )));
             }
             let q = name.to_lowercase();
-            let similar: Vec<&str> = project_names
+            let similar: Vec<String> = db
+                .enzymes
                 .iter()
-                .copied()
-                .filter(|a| a.to_lowercase().contains(&q))
+                .filter(|e| e.name.to_lowercase().contains(&q))
                 .take(5)
+                .map(|e| e.name.clone())
                 .collect();
             unknown.push(serde_json::json!({
                 "name": name,

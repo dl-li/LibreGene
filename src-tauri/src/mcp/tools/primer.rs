@@ -190,10 +190,16 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 .unwrap_or("bp")
         };
         let fail = |msg: String, failed: Option<serde_json::Value>| -> Json<serde_json::Value> {
-            let mut v = fail_envelope(&id, msg);
+            let mut v = fail_envelope(&id, msg.clone());
             v["unit"] = serde_json::json!(unit);
-            if let Some(f) = failed {
+            if let Some(mut f) = failed {
+                if f.get("message").is_none() {
+                    f["message"] = serde_json::json!(msg);
+                }
                 v["failedOperation"] = f;
+                v["suggestedFix"] = serde_json::json!(
+                    "fix the operation named by failedOperation and resend the whole batch; no changes were committed"
+                );
             }
             if let Some(h) = &seq_hashes {
                 insert_seq_hashes(&mut v, h);

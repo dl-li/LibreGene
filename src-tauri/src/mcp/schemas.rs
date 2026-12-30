@@ -14,6 +14,7 @@ fn object(properties: Map<String, Value>) -> Value {
     json!({
         "type": "object",
         "properties": properties,
+        "required": ["ok", "message"],
         "additionalProperties": true,
     })
 }
@@ -240,6 +241,7 @@ fn base_props() -> Map<String, Value> {
     m.insert("notes".into(), strings());
     m.insert("warnings".into(), strings());
     m.insert("text".into(), string());
+    m.insert("suggestedFix".into(), string());
     m.insert("sequenceHash".into(), string());
     m.insert("revCompHash".into(), nullable_string());
     m
@@ -343,14 +345,13 @@ pub(crate) fn output_schema(tool: &str) -> Arc<JsonObject> {
                 "projectId": string(),
                 "unit": string(),
                 "view": string(),
-                "width": int(),
-                "height": int(),
+                "width": num(),
+                "height": num(),
                 "featureCount": int(),
                 "format": string(),
                 "mimeType": string(),
                 "path": string(),
                 "bytesWritten": int(),
-                "jpg": string(),
             }),
         ),
         "read_sequence" => add(

@@ -509,6 +509,59 @@ async fn update_primers_accepts_workspace_hash() {
 }
 
 #[tokio::test]
+async fn workspace_item_id_is_an_unambiguous_handle() {
+    let project = dna_test_project();
+    let seq = project.sequence.clone();
+    let server = handler_with_project(project).await;
+    let mut req = add_req("feat");
+    req.start = Some(11);
+    req.end = Some(30);
+    let first = server.add_to_workspace(Parameters(req)).await.unwrap().0;
+    let id = first["added"][0]["id"].as_str().unwrap().to_string();
+    let hash = first["added"][0]["sequenceHash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // A second identical fragment makes the content hash ambiguous, while the
+    // opaque workspace id still selects the intended entry.
+    let mut req = add_req("feat");
+    req.start = Some(11);
+    req.end = Some(30);
+    let second = server.add_to_workspace(Parameters(req)).await.unwrap().0;
+    assert_ne!(second["added"][0]["id"].as_str().unwrap(), id);
+
+    let by_hash = server
+        .update_primers(Parameters(update_primers_req(
+            "feat",
+            vec![create_primer_op("hp_hash", "fwd", None, Some(&hash))],
+        )))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(by_hash["ok"], false, "{by_hash}");
+    assert!(by_hash["message"].as_str().unwrap().contains("ambiguous"));
+
+    let by_id = server
+        .update_primers(Parameters(update_primers_req(
+            "feat",
+            vec![create_primer_op("hp_id", "fwd", None, Some(&id))],
+        )))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(by_id["ok"], true, "{by_id}");
+    assert_eq!(
+        by_id["results"][0]["primer"]["sequence"],
+        seq[10..30].to_ascii_uppercase(),
+        "{by_id}"
+    );
+    assert_eq!(
+        by_id["results"][0]["primer"]["bindingSiteCount"], 1,
+        "{by_id}"
+    );
+}
+
+#[tokio::test]
 async fn add_to_workspace_rejects_filling_past_the_cap() {
     let seq = synthetic_dna(200, 7);
     let project = ProjectData {
