@@ -1,4 +1,4 @@
-//! Primer MCP tools: add_primer, design_primers, test_primers.
+//! Primer MCP tools: add/update/delete/design/test.
 //!
 //! Both site-reporting tools (add_primer, test_primers) share one
 //! binding-site shape (see `support::primer_site_json`), and every Tm is °C
@@ -14,7 +14,10 @@ use crate::mcp::support::{
     fail_envelope, from1, insert_seq_hashes, ok_envelope, primer_site_json, push_note,
     push_warning, rename_key, round1, site_json_to_1based, to1, unit_for,
 };
-use crate::mcp::types::{AddPrimerRequest, DesignPrimersRequest, PrimerInput, TestPrimersRequest};
+use crate::mcp::types::{
+    AddPrimerRequest, DeletePrimerRequest, DesignPrimersRequest, PrimerInput, TestPrimersRequest,
+    UpdatePrimerRequest,
+};
 use crate::mcp::LibreGeneMcp;
 
 /// analyze_mutagenesis reports internal 0-based coordinates; bump the
@@ -170,6 +173,226 @@ fn best_site_on_strand(result: &serde_json::Value, want: i64) -> Option<&serde_j
 }
 
 impl<R: Runtime> LibreGeneMcp<R> {
+    pub(crate) async fn delete_primer_impl(
+        &self,
+        request: DeletePrimerRequest,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let (id, project) = self.resolve_project_light(request.project_id).await?;
+        let seq_hashes =
+            libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
+        let unit = unit_for(&project.molecule_type);
+        if !project.is_dna() {
+            return Err(ErrorData::invalid_params(
+                format!(
+                    "This tool only supports DNA projects; project '{}' is a {} project",
+                    id, project.molecule_type
+                ),
+                None,
+            ));
+        }
+        let Some(target) = project
+            .primers
+            .iter()
+            .find(|p| p.id == request.primer_id)
+            .cloned()
+        else {
+            let mut v = fail_envelope(&id, format!("Primer not found: {}", request.primer_id));
+            v["unit"] = serde_json::json!(unit);
+            insert_seq_hashes(&mut v, &seq_hashes);
+            return Ok(Json(v));
+        };
+        let focus = target
+            .binding_sites
+            .first()
+            .map(|s| (s.template_start, s.template_end - 1));
+        let payload = crate::do_delete_primer(
+            &self.app_handle,
+            &self.pm,
+            &self.agent_tabs,
+            None,
+            &id,
+            request.primer_id.clone(),
+        )
+        .await
+        .map_err(|e| ErrorData::internal_error(e, None))?;
+        if let Some(err) = Self::payload_error(&payload) {
+            let mut v = fail_envelope(&id, err);
+            insert_seq_hashes(&mut v, &seq_hashes);
+            return Ok(Json(v));
+        }
+        if let Some((s, e)) = focus {
+            crate::payload::emit_mutation_focus(&self.app_handle, &id, s, e, "primer");
+        }
+        let mut v = ok_envelope(
+            &id,
+            format!("Deleted primer {} ({})", target.name, target.id),
+            None,
+        );
+        v["unit"] = serde_json::json!(unit);
+        v["primerId"] = serde_json::json!(target.id);
+        v["name"] = serde_json::json!(target.name);
+        v["deleted"] = serde_json::json!(true);
+        insert_seq_hashes(&mut v, &seq_hashes);
+        Ok(Json(v))
+    }
+
+    pub(crate) async fn update_primer_impl(
+        &self,
+        request: UpdatePrimerRequest,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let (id, project) = self.resolve_project_light(request.project_id).await?;
+        let seq_hashes =
+            libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
+        let unit = unit_for(&project.molecule_type);
+        let fail = |msg: String| -> Json<serde_json::Value> {
+            let mut v = fail_envelope(&id, msg);
+            v["unit"] = serde_json::json!(unit);
+            insert_seq_hashes(&mut v, &seq_hashes);
+            Json(v)
+        };
+        if !project.is_dna() {
+            return Err(ErrorData::invalid_params(
+                format!(
+                    "This tool only supports DNA projects; project '{}' is a {} project",
+                    id, project.molecule_type
+                ),
+                None,
+            ));
+        }
+        let Some(existing) = project
+            .primers
+            .iter()
+            .find(|p| p.id == request.primer_id)
+            .cloned()
+        else {
+            return Ok(fail(format!("Primer not found: {}", request.primer_id)));
+        };
+        if request.name.is_none()
+            && request.r#type.is_none()
+            && request.seq.is_none()
+            && request.hash.is_none()
+        {
+            return Ok(fail(
+                "Nothing to update: give at least one of name/type/seq/hash".to_string(),
+            ));
+        }
+        let name = request.name.unwrap_or_else(|| existing.name.clone());
+        if name.is_empty() {
+            return Ok(fail("name must not be empty".to_string()));
+        }
+        let primer_type = request.r#type.unwrap_or_else(|| existing.r#type.clone());
+        if !matches!(primer_type.as_str(), "fwd" | "rev") {
+            return Ok(fail(format!(
+                "primer '{}' has invalid type '{}': must be \"fwd\" or \"rev\"",
+                name, primer_type
+            )));
+        }
+        let raw_seq = match (request.seq, request.hash) {
+            (Some(_), Some(_)) => {
+                return Ok(fail(
+                    "Provide at most one of `seq` (plain text) or `hash` (workspace hash)"
+                        .to_string(),
+                ))
+            }
+            (Some(s), None) => s,
+            (None, None) => existing.primer_seq.clone(),
+            (None, Some(hash)) => {
+                match crate::mcp::workspace::resolve_workspace_hash(
+                    &self.pm,
+                    &self.workspace,
+                    &hash,
+                )
+                .await
+                {
+                    Ok(r) => r.sequence,
+                    Err(e) => return Ok(fail(e)),
+                }
+            }
+        };
+        let clean_seq = match clean_primer_input(&name, &primer_type, &raw_seq) {
+            Ok(s) => s,
+            Err(e) => return Ok(fail(e)),
+        };
+        let primer = Primer {
+            id: existing.id.clone(),
+            name: name.clone(),
+            r#type: primer_type.clone(),
+            primer_seq: clean_seq.clone(),
+            hidden: existing.hidden,
+            binding_sites: Vec::new(),
+        };
+        let payload = crate::do_add_primer(
+            &self.app_handle,
+            &self.pm,
+            &self.agent_tabs,
+            None,
+            &id,
+            primer,
+        )
+        .await
+        .map_err(|e| ErrorData::internal_error(e, None))?;
+        if let Some(err) = Self::payload_error(&payload) {
+            return Ok(fail(err));
+        }
+        let (sites, region, focus) = {
+            let pm = self.pm.read().await;
+            match pm.get_project_by_id(&id) {
+                Some(p) => {
+                    let sites: Vec<serde_json::Value> = p
+                        .primers
+                        .iter()
+                        .find(|pr| pr.id == existing.id)
+                        .map(|pr| {
+                            pr.binding_sites
+                                .iter()
+                                .map(|s| {
+                                    primer_site_json(
+                                        &p.sequence,
+                                        &p.topology,
+                                        &pr.primer_seq,
+                                        s,
+                                        p.length,
+                                    )
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let focus = p
+                        .primers
+                        .iter()
+                        .find(|pr| pr.id == existing.id)
+                        .and_then(|pr| pr.binding_sites.first())
+                        .map(|s| (s.template_start, s.template_end - 1));
+                    let region = focus.map(|(s, e)| ((s - 10).max(0), (e + 10).min(p.length - 1)));
+                    (sites, region, focus)
+                }
+                None => (Vec::new(), None, None),
+            }
+        };
+        if let Some((s, e)) = focus {
+            crate::payload::emit_mutation_focus(&self.app_handle, &id, s, e, "primer");
+        }
+        let region_view = match region {
+            Some(r) => self.digest_region(&id, Some(r), true, false).await,
+            None => None,
+        };
+        let mut env = ok_envelope(
+            &id,
+            format!("Updated primer {} ({} binding site(s))", name, sites.len()),
+            region_view,
+        );
+        env["unit"] = serde_json::json!(unit);
+        env["primerId"] = serde_json::json!(existing.id);
+        env["name"] = serde_json::json!(name);
+        env["type"] = serde_json::json!(primer_type);
+        env["seq"] = serde_json::json!(clean_seq);
+        env["length"] = serde_json::json!(clean_seq.len());
+        env["bindingSiteCount"] = serde_json::json!(sites.len());
+        env["sites"] = serde_json::json!(sites);
+        insert_seq_hashes(&mut env, &seq_hashes);
+        Ok(Json(env))
+    }
+
     pub(crate) async fn add_primer_impl(
         &self,
         request: AddPrimerRequest,
@@ -331,6 +554,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
         {
             ignored.push("fwdEnzyme/revEnzyme/protectBases apply to amplify mode only — ignored");
         }
+        if mode != "amplify" && request.name.is_some() {
+            ignored.push("name applies to amplify mode only — ignored");
+        }
+        if mode != "oepcr" && request.overlap_len.is_some() {
+            ignored.push("overlapLen applies to oepcr mode only — ignored");
+        }
         if mode != "mutagenesis"
             && (request.mut_seq.is_some()
                 || request.site_name.is_some()
@@ -460,9 +689,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     .ok_or_else(|| ErrorData::invalid_params("Project not found", None))?;
                 (p.sequence.clone(), p.features.clone())
             };
-            let seg_ref = seg
-                .as_ref()
-                .ok_or_else(|| ErrorData::invalid_params("seg required for mutagenesis", None))?;
+            let Some(seg_ref) = seg.as_ref() else {
+                return Ok(fail("seg is required for mutagenesis mode".to_string()));
+            };
             match libregene_core::primer::design::analyze_mutagenesis(
                 &sequence,
                 seg_ref,
@@ -507,7 +736,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         let seg_bounds = seg.as_ref().map(|s| (s.start, s.end));
         let fwd_tail_length = fwd_tail.as_ref().map_or(0, String::len);
         let rev_tail_length = rev_tail.as_ref().map_or(0, String::len);
-        let groups = crate::do_design_primer_candidates(
+        let groups = match crate::do_design_primer_candidates(
             &self.pm,
             &id,
             request.mode,
@@ -531,7 +760,10 @@ impl<R: Runtime> LibreGeneMcp<R> {
             None,
         )
         .await
-        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        {
+            Ok(g) => g,
+            Err(e) => return Ok(fail(e)),
+        };
         let groups_json: Vec<serde_json::Value> = groups.iter().map(group_json).collect();
         let mut v = serde_json::json!({
             "ok": true,

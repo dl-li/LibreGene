@@ -74,12 +74,15 @@ impl<R: Runtime> LibreGeneMcp<R> {
         let include_labels = request.include_labels.unwrap_or(true);
         let render_project = project.clone();
         let view = request.view.clone();
-        let mut image = tokio::task::spawn_blocking(move || {
+        let rendered = tokio::task::spawn_blocking(move || {
             libregene_core::map::render_map(&render_project, view.as_deref(), include_labels)
         })
         .await
-        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?
-        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?;
+        let mut image = match rendered {
+            Ok(image) => image,
+            Err(e) => return Ok(fail(e)),
+        };
         let svg = std::mem::take(&mut image.svg);
         let jpeg = tokio::task::spawn_blocking(move || render_jpeg(&svg))
             .await

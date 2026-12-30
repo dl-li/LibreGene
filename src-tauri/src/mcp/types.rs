@@ -67,8 +67,10 @@ pub(crate) struct RenderMapRequest {
     /// Preferred output file (.jpg/.jpeg). Omit to return Base64 JPEG in `jpg`.
     pub(crate) output_path: Option<String>,
     /// Optional output format: "jpg" (default) or "jpeg". SVG is not supported.
+    #[schemars(extend("enum" = ["jpg", "jpeg"]))]
     pub(crate) format: Option<String>,
     /// "circular" | "linear"; defaults to the project topology.
+    #[schemars(extend("enum" = ["circular", "linear"]))]
     pub(crate) view: Option<String>,
     /// Draw feature names and label leaders (default true).
     pub(crate) include_labels: Option<bool>,
@@ -78,6 +80,12 @@ pub(crate) struct RenderMapRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["start", "end"]},
+    {"required": ["position"]},
+    {"required": ["featureId", "featureOffset"]},
+    {"required": ["featureId", "aaPosition"]}
+]))]
 pub(crate) struct SequenceRequest {
     /// Required: the project to read from (see list_workspace).
     pub(crate) project_id: String,
@@ -117,6 +125,37 @@ pub(crate) struct OpenProjectRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct CloseProjectRequest {
+    /// Required: the project to close.
+    pub(crate) project_id: String,
+    /// Discard unsaved changes instead of refusing with ok:false (default false).
+    pub(crate) force: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReloadProjectRequest {
+    /// Required: an open, file-backed project to re-read from disk.
+    pub(crate) project_id: String,
+    /// Discard unsaved in-memory changes before reloading (default false).
+    pub(crate) force: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CopyProjectRequest {
+    /// Required: the source project to copy.
+    pub(crate) project_id: String,
+    /// Destination path; must be a native LibreGene suffix
+    /// (.libregene.gbk/.libregene.gpt, or .msa.fa/.msa.fasta for MSA) and
+    /// must not already be an open project.
+    pub(crate) path: String,
+    /// Required (true) when the destination file already exists.
+    pub(crate) overwrite: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct SaveFileRequest {
     /// Required: the project to save (see list_workspace).
     pub(crate) project_id: String,
@@ -135,6 +174,13 @@ pub(crate) struct SaveFileRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend(
+    "oneOf" = [
+        {"required": ["replacement"]},
+        {"required": ["replacementPath"]},
+        {"required": ["replacementHash"]}
+    ]
+))]
 pub(crate) struct EditSequenceRequest {
     /// Required: the project to edit; the call locks it for agent access.
     pub(crate) project_id: String,
@@ -159,17 +205,38 @@ pub(crate) struct EditSequenceRequest {
     /// cancel (XOR). Annotations travel with the sequence like
     /// `replacementPath`.
     pub(crate) replacement_hash: Option<String>,
-    /// Insertion direction: "+" (default, insert as given) or "-"
-    /// (reverse-complement first). DNA projects only.
+    /// Replacement direction: "+" (default, insert as given) or "-"
+    /// (reverse-complement first; DNA projects only).
+    #[schemars(extend("enum" = ["+", "-"]))]
     pub(crate) strand: Option<String>,
     /// Guard: must equal the current [start..end] content case-insensitively,
     /// or the edit is rejected with the actual content (copy it from
     /// `currentContent` and retry).
     pub(crate) expected_old: Option<String>,
+    /// What to do with primers after the edit: "keep" (default, only report
+    /// binding changes) or "removeUnbound" (also delete every primer that has
+    /// no binding site after the edit).
+    pub(crate) primer_policy: Option<PrimerPolicy>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum PrimerPolicy {
+    #[default]
+    Keep,
+    RemoveUnbound,
 }
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend(
+    "oneOf" = [
+        {"required": ["projectId", "featureId"]},
+        {"required": ["sequence"]},
+        {"required": ["inputPath"]},
+        {"required": ["hash"]}
+    ]
+))]
 pub(crate) struct ConvertItem {
     /// Project mode (dna→dna codon optimization only): the open DNA project.
     pub(crate) project_id: Option<String>,
@@ -191,7 +258,8 @@ pub(crate) struct ConvertItem {
     /// to the entry's molecule type; behaves like `sequence` mode otherwise.
     pub(crate) hash: Option<String>,
     /// Input molecule type: "dna" | "rna" | "protein". Defaults: project
-    /// mode → "dna"; `inputPath` → the file's type; `sequence` → "dna".
+    /// mode → "dna"; `inputPath` → the file's type; `hash` → the workspace
+    /// entry's type; `sequence` → "dna".
     pub(crate) from: Option<String>,
     /// Output molecule type: "dna" | "rna" | "protein". Defaults: "dna" for a
     /// protein input (reverse translation), otherwise same as `from`.
@@ -209,13 +277,14 @@ pub(crate) struct ConvertItem {
     /// Recognition sequences the optimized sequence must avoid (IUPAC codes
     /// allowed).
     pub(crate) avoid_enzyme_sites: Option<Vec<String>>,
-    /// Project mode: false (default) = read-only preview, true = replace the
-    /// feature's bases in the project. Ignored in the other input modes.
+    /// Project mode only: false (default) = read-only preview, true = replace
+    /// the feature's bases in the project. In standalone modes it must be
+    /// omitted/false; pass `outputPath` to write a standalone result.
     pub(crate) apply: Option<bool>,
-    /// Optional output file (sequence/inputPath modes only; rejected in project
-    /// mode — apply then save_file). .gbk/.gb/.genbank → GenBank, .gpt →
-    /// protein GenBank, .fa/.fasta/.txt → bare sequence text. PREFERRED way to
-    /// collect the result.
+    /// Optional output file (standalone sequence/inputPath/hash modes only;
+    /// rejected in project mode — apply then save_file). .gbk/.gb/.genbank →
+    /// GenBank, .gpt → protein GenBank, .fa/.fasta/.txt → bare sequence text.
+    /// PREFERRED way to collect the result.
     pub(crate) output_path: Option<String>,
     /// Required (true) when `outputPath` already exists.
     pub(crate) overwrite: Option<bool>,
@@ -226,7 +295,9 @@ pub(crate) struct ConvertItem {
 pub(crate) struct ConvertSequenceRequest {
     /// Batch of 1–64 conversion items, each converted independently (a failing
     /// item is reported in its slot and does not abort the others). A single
-    /// conversion may instead pass the item fields at the top level.
+    /// conversion may instead pass the item fields at the top level; do not mix
+    /// `items` with top-level item fields (the latter are ignored).
+    #[schemars(extend("minItems" = 1, "maxItems" = 64))]
     pub(crate) items: Option<Vec<ConvertItem>>,
     #[serde(flatten)]
     pub(crate) single: ConvertItem,
@@ -251,6 +322,14 @@ pub(crate) enum FeatureAction {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend(
+    "oneOf" = [
+        {"properties": {"action": {"const": "create"}}, "required": ["action", "name", "ftype", "start", "end"]},
+        {"properties": {"action": {"const": "create"}}, "required": ["action", "name", "ftype", "segments"]},
+        {"properties": {"action": {"const": "update"}}, "required": ["action", "featureId"]},
+        {"properties": {"action": {"const": "delete"}}, "required": ["action", "featureId"]}
+    ]
+))]
 pub(crate) struct FeatureOperation {
     /// "create" adds a feature; "update" edits an existing featureId;
     /// "delete" removes it. Operations apply in array order as one transaction.
@@ -267,14 +346,16 @@ pub(crate) struct FeatureOperation {
     pub(crate) start: Option<i64>,
     /// End, 1-based inclusive (>= start). See `start`.
     pub(crate) end: Option<i64>,
-    /// Segmented feature (e.g. multi-exon CDS): [{start, end}] in 5'→3' order,
-    /// ascending starts (a cross-origin feature leads with its tail).
-    /// Mutually exclusive with `start`/`end`.
+    /// Segmented feature (e.g. multi-exon CDS): [{start, end}] in template-
+    /// coordinate order with ascending starts; a cross-origin feature has a
+    /// single descent (first segment starts near the end, last ends near the
+    /// start). Mutually exclusive with `start`/`end`.
     pub(crate) segments: Option<Vec<FeatureSegmentSpec>>,
     /// "." | "+" | "-" (create default "+"; omitted on update = keep).
     pub(crate) strand: Option<String>,
-    /// Hex color, e.g. "#60A5FA" (create default "#60A5FA"; on update also
-    /// recolors existing segments).
+    /// Hex color, e.g. "#60A5FA". Create without it assigns a deterministic
+    /// automatic color derived from the feature name; on update also recolors
+    /// existing segments.
     pub(crate) color: Option<String>,
     /// Create: initial notes. Update: replacement notes ("" clears them).
     pub(crate) notes: Option<String>,
@@ -286,6 +367,7 @@ pub(crate) struct UpdateFeaturesRequest {
     /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
     /// 1–256 create/update/delete operations. All succeed or none is applied.
+    #[schemars(extend("minItems" = 1, "maxItems" = 256))]
     pub(crate) operations: Vec<FeatureOperation>,
     /// Also return a human-readable region digest as `text` (default false).
     pub(crate) include_text: Option<bool>,
@@ -293,6 +375,10 @@ pub(crate) struct UpdateFeaturesRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["seq"]},
+    {"required": ["hash"]}
+]))]
 pub(crate) struct AddPrimerRequest {
     /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
@@ -300,6 +386,7 @@ pub(crate) struct AddPrimerRequest {
     pub(crate) name: String,
     /// "fwd" | "rev".
     #[serde(rename = "type")]
+    #[schemars(extend("enum" = ["fwd", "rev"]))]
     pub(crate) r#type: String,
     /// Primer sequence, plain text (short, ~20–60 nt — the intended input
     /// form). Non-letters are stripped and the sequence is uppercased.
@@ -312,6 +399,42 @@ pub(crate) struct AddPrimerRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("not" = {"required": ["seq", "hash"]}))]
+pub(crate) struct UpdatePrimerRequest {
+    /// Required: the project to modify; the call locks it for agent access.
+    pub(crate) project_id: String,
+    /// Required: the primer to update.
+    pub(crate) primer_id: String,
+    /// New name; must stay unique across the project's primers and features.
+    pub(crate) name: Option<String>,
+    /// New type: "fwd" | "rev".
+    #[serde(rename = "type")]
+    #[schemars(extend("enum" = ["fwd", "rev"]))]
+    pub(crate) r#type: Option<String>,
+    /// New primer sequence, plain text (short, ~20–60 nt); non-letters are
+    /// stripped and the sequence is uppercased. Give at most one of `seq`/`hash`.
+    pub(crate) seq: Option<String>,
+    /// Workspace hash whose sequence replaces the primer sequence. Give at
+    /// most one of `seq`/`hash`.
+    pub(crate) hash: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DeletePrimerRequest {
+    /// Required: the project to modify; the call locks it for agent access.
+    pub(crate) project_id: String,
+    /// Required: the primer id (see get_project_overview `primers[].id`).
+    pub(crate) primer_id: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["featureId"]},
+    {"required": ["start", "end"]},
+    {"required": ["enzymes"]}
+]))]
 pub(crate) struct AddToWorkspaceRequest {
     /// Required: the project to extract from (see list_workspace). This does not
     /// modify the project's sequence or annotations.
@@ -329,6 +452,7 @@ pub(crate) struct AddToWorkspaceRequest {
     /// (+)-strand sequence between the two cut points — never reverse-
     /// complemented, regardless of name order; on circular templates the order
     /// picks the arc (first enzyme's cut → second's).
+    #[schemars(extend("minItems" = 1, "maxItems" = 2))]
     pub(crate) enzymes: Option<Vec<String>>,
     /// Optional custom name for the fragment (only when exactly one fragment
     /// is produced).
@@ -337,6 +461,11 @@ pub(crate) struct AddToWorkspaceRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["seq"]},
+    {"required": ["path"]},
+    {"required": ["hash"]}
+]))]
 pub(crate) struct AddAlignmentRequest {
     /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
@@ -398,6 +527,7 @@ pub(crate) struct TestPrimersRequest {
     /// Required: TEST these primers against the project without persisting
     /// them (DNA projects only). Exactly one binding fwd + one binding rev
     /// additionally report an `amplicon`.
+    #[schemars(extend("minItems" = 1))]
     pub(crate) primers: Vec<PrimerInput>,
 }
 
@@ -413,10 +543,18 @@ pub(crate) struct SegParam {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend(
+    "oneOf" = [
+        {"properties": {"mode": {"const": "amplify"}}, "required": ["mode", "seg"]},
+        {"properties": {"mode": {"const": "oepcr"}}, "required": ["mode", "seg", "seg2"]},
+        {"properties": {"mode": {"const": "mutagenesis"}}, "required": ["mode", "seg", "mutSeq"]}
+    ]
+))]
 pub(crate) struct DesignPrimersRequest {
     /// Required: the project to design against (see list_workspace).
     pub(crate) project_id: String,
     /// "amplify" | "oepcr" | "mutagenesis".
+    #[schemars(extend("enum" = ["amplify", "oepcr", "mutagenesis"]))]
     pub(crate) mode: String,
     /// Primary target segment (all modes).
     pub(crate) seg: Option<SegParam>,
@@ -462,11 +600,16 @@ pub(crate) struct DesignPrimersRequest {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["seq"]},
+    {"required": ["hash"]}
+]))]
 pub(crate) struct PrimerInput {
     /// Caller-chosen label, echoed in the result entry.
     pub(crate) name: String,
     /// "fwd" | "rev".
     #[serde(rename = "type")]
+    #[schemars(extend("enum" = ["fwd", "rev"]))]
     pub(crate) r#type: String,
     /// Primer sequence, plain text (short, ~20–60 nt — the intended input
     /// form). Exactly one of `seq` / `hash`.
@@ -482,6 +625,11 @@ pub(crate) struct PrimerInput {
 /// selector stays a pair of numbers instead of re-deriving engine results.
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
+#[schemars(extend("oneOf" = [
+    {"required": ["start", "end"]},
+    {"required": ["featureId"]},
+    {"required": ["cut1", "cut2"]}
+]))]
 pub(crate) struct RegionSpec {
     /// Region mode: export start, 1-based inclusive.
     pub(crate) start: Option<i64>,

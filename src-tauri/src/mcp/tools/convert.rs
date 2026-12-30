@@ -307,9 +307,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
         };
 
         let apply = item.apply.unwrap_or(false);
-        if !matches!(mode, OptimizeInput::Project { .. }) && apply && item.output_path.is_none() {
+        if !matches!(mode, OptimizeInput::Project { .. }) && apply {
             return Err(
-                "apply=true is only meaningful in project mode; in sequence/inputPath mode pass `outputPath` to write the result to a file (or set apply=false)"
+                "apply=true is only valid in project mode; omit it (or set apply=false) in standalone sequence/inputPath/hash modes and pass `outputPath` to write the result to a file"
                     .to_string(),
             );
         }

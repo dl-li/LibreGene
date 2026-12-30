@@ -1,5 +1,5 @@
-//! Project lifecycle MCP tools: open/save/close + the save_file region
-//! export engine.
+//! Project lifecycle MCP tools: open/save/close/reload/copy + the save_file
+//! region export engine.
 
 use rmcp::{handler::server::wrapper::Json, ErrorData};
 use tauri::Runtime;
@@ -9,7 +9,10 @@ use libregene_core::models::{Feature, Primer, ProjectData, Segment};
 
 use super::convert::output_project_name;
 use crate::mcp::support::{fail_envelope, from1, insert_seq_hashes, ok_envelope, unit_for};
-use crate::mcp::types::{OpenProjectRequest, RegionSpec, SaveFileRequest};
+use crate::mcp::types::{
+    CloseProjectRequest, CopyProjectRequest, OpenProjectRequest, RegionSpec, ReloadProjectRequest,
+    SaveFileRequest,
+};
 use crate::mcp::LibreGeneMcp;
 
 // ---------------------------------------------------------------------------
@@ -690,6 +693,263 @@ impl<R: Runtime> LibreGeneMcp<R> {
             v["primers"] = serde_json::json!(primer_names);
         }
         insert_seq_hashes(&mut v, &seq_hashes);
+        Ok(Json(v))
+    }
+
+    pub(crate) async fn close_project_impl(
+        &self,
+        request: CloseProjectRequest,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let id = self.resolve_project_any(request.project_id).await?;
+        let out = crate::do_delete_project(
+            &self.app_handle,
+            &self.pm,
+            &self.agent_tabs,
+            &self.workspace,
+            None,
+            id.clone(),
+            request.force.unwrap_or(false),
+        )
+        .await
+        .map_err(|e| ErrorData::internal_error(e, None))?;
+        if let Some(err) = Self::payload_error(&out) {
+            return Ok(Json(fail_envelope(&id, err)));
+        }
+        Ok(Json(serde_json::json!({
+            "ok": true,
+            "message": format!("Closed project {}", id),
+            "projectId": id,
+            "closedId": id,
+        })))
+    }
+
+    pub(crate) async fn reload_project_impl(
+        &self,
+        request: ReloadProjectRequest,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let id = self.resolve_project_any(request.project_id).await?;
+        if id.starts_with("untitled-") || id.starts_with("snapshot-") || id.contains("#record-") {
+            return Ok(Json(fail_envelope(
+                &id,
+                "reload_project only reloads a whole file-backed project; in-memory, snapshot or split-record projects have no single source file to reload",
+            )));
+        }
+        let (current, revision, active_before) = {
+            let pm = self.pm.read().await;
+            let project = pm
+                .get_project_by_id(&id)
+                .cloned()
+                .ok_or_else(|| ErrorData::invalid_params("Project not found", None))?;
+            (
+                project,
+                pm.revision(&id),
+                pm.active_id().map(str::to_string),
+            )
+        };
+        // The dirty check happens against a live revision snapshot and is
+        // re-validated under the write lock below.
+        let dirty = {
+            let pm = self.pm.read().await;
+            pm.is_dirty(&id)
+        };
+        if dirty && !request.force.unwrap_or(false) {
+            return Ok(Json(fail_envelope(
+                &id,
+                "Project has unsaved changes — save_file first, or pass force: true to discard them and reload from disk",
+            )));
+        }
+        let path_for_parse = id.clone();
+        let force = request.force.unwrap_or(false);
+        let parsed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
+            let mut project =
+                libregene_core::file_io::parse_file(std::path::Path::new(&path_for_parse))
+                    .map_err(|e| e.to_string())?;
+            if project.project_kind != "msa" {
+                libregene_core::enzyme::recompute(&mut project);
+                libregene_core::primer::recompute(&mut project);
+                libregene_core::translate::refresh_feature_translations(&mut project);
+            }
+            Ok(project)
+        })
+        .await
+        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?;
+        let mut fresh = match parsed {
+            Ok(p) => p,
+            Err(e) => return Ok(Json(fail_envelope(&id, format!("Reload failed: {}", e)))),
+        };
+        // Methylation settings are user-level runtime state, not file data.
+        fresh.methylation_systems = current.methylation_systems.clone();
+        fresh.methylation_overlap = current.methylation_overlap;
+        let live = {
+            let mut pm = self.pm.write().await;
+            let still_dirty = pm.is_dirty(&id);
+            if pm.revision(&id) != revision {
+                return Ok(Json(fail_envelope(
+                    &id,
+                    "Project changed while it was being reloaded; retry",
+                )));
+            }
+            if still_dirty && !force {
+                return Ok(Json(fail_envelope(
+                    &id,
+                    "Project has unsaved changes — save_file first, or pass force: true to discard them and reload from disk",
+                )));
+            }
+            if let Err(e) = pm.load(&id, fresh.clone()) {
+                return Ok(Json(fail_envelope(&id, e)));
+            }
+            if let Some(active) = active_before.as_deref() {
+                pm.activate_project(active);
+            }
+            pm.mark_clean(&id);
+            (
+                fresh.length,
+                unit_for(&fresh.molecule_type),
+                libregene_core::utils::orientation_hashes(&fresh.sequence, &fresh.molecule_type),
+            )
+        };
+        crate::session_log::remove_project(&self.app_handle, &id).await;
+        // Full sync: reload is not an edit, so never record it in the session
+        // edit log (broadcast_project_change_arcs would add a history entry).
+        crate::broadcast_project_arcs(&self.app_handle, &self.pm, &self.agent_tabs, None).await;
+        let mut v = ok_envelope(
+            &id,
+            format!("Reloaded {} from disk ({} {})", id, live.0, live.1),
+            None,
+        );
+        v["reloaded"] = serde_json::json!(true);
+        v["length"] = serde_json::json!(live.0);
+        v["unit"] = serde_json::json!(live.1);
+        v["locked"] = serde_json::json!(true);
+        insert_seq_hashes(&mut v, &live.2);
+        Ok(Json(v))
+    }
+
+    pub(crate) async fn copy_project_impl(
+        &self,
+        request: CopyProjectRequest,
+    ) -> Result<Json<serde_json::Value>, ErrorData> {
+        let id = self.resolve_project_any(request.project_id).await?;
+        let path = crate::normalize_project_path(&request.path)
+            .map_err(|e| ErrorData::invalid_params(format!("invalid path: {}", e), None))?;
+        let (molecule_type, project_kind) = {
+            let pm = self.pm.read().await;
+            let p = pm
+                .get_project_by_id(&id)
+                .ok_or_else(|| ErrorData::invalid_params("Project not found", None))?;
+            (p.molecule_type.clone(), p.project_kind.clone())
+        };
+        let lower = path.to_ascii_lowercase();
+        let native_ok = if project_kind == "msa" {
+            lower.ends_with(".msa.fa") || lower.ends_with(".msa.fasta")
+        } else if molecule_type == "protein" {
+            lower.ends_with(".libregene.gpt")
+        } else {
+            lower.ends_with(".libregene.gbk")
+        };
+        if !native_ok {
+            return Ok(Json(fail_envelope(
+                &id,
+                format!(
+                    "copy_project requires a matching native suffix ({}); use save_file or convert_sequence for plain formats",
+                    if project_kind == "msa" {
+                        ".msa.fa/.msa.fasta"
+                    } else if molecule_type == "protein" {
+                        ".libregene.gpt"
+                    } else {
+                        ".libregene.gbk"
+                    }
+                ),
+            )));
+        }
+        if path == id {
+            return Ok(Json(fail_envelope(
+                &id,
+                "copy_project needs a new destination path; use save_file to save in place",
+            )));
+        }
+        {
+            let pm = self.pm.read().await;
+            if pm.get_project_by_id(&path).is_some() {
+                return Ok(Json(fail_envelope(
+                    &id,
+                    format!(
+                        "{} is already open as a project; close it or choose another path",
+                        path
+                    ),
+                )));
+            }
+        }
+        if std::path::Path::new(&path).exists() && !request.overwrite.unwrap_or(false) {
+            return Ok(Json(fail_envelope(
+                &id,
+                format!("{} already exists — pass overwrite: true to replace it, or choose a different path", path),
+            )));
+        }
+        let saved = crate::do_save_file(&self.pm, id.clone(), path.clone(), false)
+            .await
+            .map_err(|e| ErrorData::internal_error(e, None))?;
+        if let Some(err) = Self::payload_error(&saved) {
+            return Ok(Json(fail_envelope(&id, err)));
+        }
+        let path_for_parse = path.clone();
+        let parsed = tokio::task::spawn_blocking(move || -> Result<ProjectData, String> {
+            let mut project =
+                libregene_core::file_io::parse_file(std::path::Path::new(&path_for_parse))
+                    .map_err(|e| e.to_string())?;
+            if project.project_kind != "msa" {
+                libregene_core::enzyme::recompute(&mut project);
+                libregene_core::primer::recompute(&mut project);
+                libregene_core::translate::refresh_feature_translations(&mut project);
+            }
+            Ok(project)
+        })
+        .await
+        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?;
+        let fresh = match parsed {
+            Ok(p) => p,
+            Err(e) => {
+                return Ok(Json(fail_envelope(
+                    &id,
+                    format!("Copy written but reload failed: {}", e),
+                )))
+            }
+        };
+        let loaded = {
+            let mut pm = self.pm.write().await;
+            match pm.load(&path, fresh.clone()) {
+                Ok(()) => {
+                    pm.mark_clean(&path);
+                    Ok(())
+                }
+                Err(e) => Err(e),
+            }
+        };
+        if let Err(e) = loaded {
+            return Ok(Json(fail_envelope(
+                &id,
+                format!(
+                    "{} was written but could not be opened as a project: {}",
+                    path, e
+                ),
+            )));
+        }
+        crate::prune_orphan_bindings(&self.pm, &self.agent_tabs, &self.workspace).await;
+        crate::lock_agent_tab_for_project(&self.app_handle, &self.agent_tabs, &path).await;
+        crate::broadcast_project_arcs(&self.app_handle, &self.pm, &self.agent_tabs, None).await;
+        let hashes =
+            libregene_core::utils::orientation_hashes(&fresh.sequence, &fresh.molecule_type);
+        let mut v = ok_envelope(
+            &path,
+            format!("Copied {} to {} and opened it as a new project", id, path),
+            None,
+        );
+        v["copiedFrom"] = serde_json::json!(id);
+        v["path"] = serde_json::json!(path);
+        v["length"] = serde_json::json!(fresh.length);
+        v["unit"] = serde_json::json!(unit_for(&fresh.molecule_type));
+        v["locked"] = serde_json::json!(true);
+        insert_seq_hashes(&mut v, &hashes);
         Ok(Json(v))
     }
 }

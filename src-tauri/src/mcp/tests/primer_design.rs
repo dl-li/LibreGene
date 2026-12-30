@@ -485,3 +485,23 @@ async fn primer_tools_validate_seq_and_type() {
     let pm = server.pm.read().await;
     assert!(pm.get_project_by_id("feat").unwrap().primers.is_empty());
 }
+
+#[tokio::test]
+async fn design_primers_missing_required_mode_params_are_domain_rejections() {
+    let server = handler_with_project(dna_test_project()).await;
+    let out = server
+        .design_primers(Parameters(DesignPrimersRequest {
+            project_id: "feat".to_string(),
+            mode: "mutagenesis".to_string(),
+            target_tm: 55.0,
+            ..Default::default()
+        }))
+        .await
+        .expect("missing seg is a domain rejection")
+        .0;
+    assert_eq!(out["ok"], false, "{out}");
+    assert!(
+        out["message"].as_str().unwrap_or_default().contains("seg"),
+        "{out}"
+    );
+}

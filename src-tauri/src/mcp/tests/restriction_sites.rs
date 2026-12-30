@@ -324,7 +324,7 @@ async fn region_view_validates_empty_circular_project_before_enzyme_serializatio
         ..Default::default()
     };
     let server = handler_with_project(project).await;
-    let err = match server
+    let out = server
         .get_region_view(Parameters(RegionRequest {
             project_id: "empty".to_string(),
             start: 1,
@@ -332,12 +332,14 @@ async fn region_view_validates_empty_circular_project_before_enzyme_serializatio
             ..Default::default()
         }))
         .await
-    {
-        Err(err) => err,
-        Ok(v) => panic!(
-            "empty project must be rejected rather than panicking: {}",
-            v.0
-        ),
-    };
-    assert!(err.message.contains("Sequence is empty"), "{err}");
+        .expect("empty project is a domain rejection, not a protocol error")
+        .0;
+    assert_eq!(out["ok"], false, "{out}");
+    assert!(
+        out["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Sequence is empty"),
+        "{out}"
+    );
 }

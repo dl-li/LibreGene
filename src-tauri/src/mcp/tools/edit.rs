@@ -7,6 +7,101 @@ use crate::mcp::support::{fail_envelope, from1, insert_seq_hashes, push_note, to
 use crate::mcp::types::EditSequenceRequest;
 use crate::mcp::LibreGeneMcp;
 use libregene_core::digest::{project_digest, DigestOptions};
+use libregene_core::models::Primer;
+use std::collections::HashSet;
+
+/// A primer is superseded when every one of its binding sites lies inside the
+/// replaced range (internal 0-based inclusive). A primer without binding
+/// sites has no position and is kept.
+fn primer_fully_within(primer: &Primer, start: i64, end: i64) -> bool {
+    if primer.binding_sites.is_empty() {
+        return false;
+    }
+    primer.binding_sites.iter().all(|s| {
+        let ss = s.template_start;
+        let se = s.template_end - 1;
+        ss <= se && ss >= start && se <= end
+    })
+}
+
+fn binding_signature(primer: &Primer) -> Vec<(i8, i64, i64)> {
+    let mut sites: Vec<(i8, i64, i64)> = primer
+        .binding_sites
+        .iter()
+        .map(|s| (s.strand, s.template_start, s.template_end))
+        .collect();
+    sites.sort_unstable();
+    sites
+}
+
+fn build_primer_impacts(
+    before: &[Primer],
+    after: &[Primer],
+    superseded: &HashSet<String>,
+    removed_unbound: &[(String, String)],
+) -> serde_json::Value {
+    let removed_unbound_ids: HashSet<&str> =
+        removed_unbound.iter().map(|(id, _)| id.as_str()).collect();
+    let mut impacts: Vec<serde_json::Value> = Vec::new();
+    for old in before {
+        let new = after.iter().find(|p| p.id == old.id);
+        let before_count = old.binding_sites.len();
+        let after_count = new.map(|p| p.binding_sites.len()).unwrap_or(0);
+        let status = if superseded.contains(&old.id) {
+            Some("superseded")
+        } else if removed_unbound_ids.contains(old.id.as_str()) {
+            Some("removedUnbound")
+        } else if before_count > 0 && after_count == 0 {
+            Some("lostBinding")
+        } else if before_count == 0 && after_count > 0 {
+            Some("gainedBinding")
+        } else if before_count != after_count {
+            Some("siteCountChanged")
+        } else if let Some(new) = new {
+            if binding_signature(old) != binding_signature(new) {
+                Some("bindingShifted")
+            } else {
+                None
+            }
+        } else {
+            Some("removed")
+        };
+        if let Some(status) = status {
+            impacts.push(serde_json::json!({
+                "primerId": old.id,
+                "name": old.name,
+                "beforeBindingSiteCount": before_count,
+                "afterBindingSiteCount": after_count,
+                "status": status,
+            }));
+        }
+    }
+    for new in after {
+        if before.iter().any(|p| p.id == new.id) {
+            continue;
+        }
+        impacts.push(serde_json::json!({
+            "primerId": new.id,
+            "name": new.name,
+            "beforeBindingSiteCount": 0,
+            "afterBindingSiteCount": new.binding_sites.len(),
+            "status": "added",
+        }));
+    }
+    for (id, name) in removed_unbound {
+        if before.iter().any(|p| &p.id == id) || after.iter().any(|p| &p.id == id) {
+            continue;
+        }
+        impacts.push(serde_json::json!({
+            "primerId": id,
+            "name": name,
+            "beforeBindingSiteCount": 0,
+            "afterBindingSiteCount": 0,
+            "status": "removedUnbound",
+        }));
+    }
+    serde_json::Value::Array(impacts)
+}
 
 /// `removedFeatures`/`clippedFeatures` echo for edit_sequence, 1-based
 /// inclusive (the impact model is internal 0-based).
@@ -57,6 +152,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
         let (id, project) = self.resolve_project_light(request.project_id).await?;
         let seq_hashes =
             libregene_core::utils::orientation_hashes(&project.sequence, &project.molecule_type);
+        let before_primers = project.primers.clone();
+        let primer_policy = request.primer_policy.unwrap_or_default();
         let fail = |msg: String| -> Json<serde_json::Value> {
             let mut v = fail_envelope(&id, msg);
             insert_seq_hashes(&mut v, &seq_hashes);
@@ -239,7 +336,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         // Insertion direction: "-" reverse-complements the replacement (DNA
         // only — revcomp is meaningless for RNA/protein sequences here).
         let reverse = match request.strand.as_deref() {
-            None | Some("+") | Some(".") => false,
+            None | Some("+") => false,
             Some("-") => true,
             Some(other) => {
                 return Ok(fail(format!(
@@ -269,6 +366,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         // frontend adjusts them client-side), so the MCP path does it here.
         let mut transferred_feature_names: Vec<String> = Vec::new();
         let mut transferred_primer_names: Vec<String> = Vec::new();
+        let mut superseded_primers: Vec<Primer> = Vec::new();
         let (new_seq, context_before, context_after, impact) = {
             let mut pm = self.pm.write().await;
             let Some(p) = pm.get_project_mut_by_id(&id) else {
@@ -359,15 +457,15 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 new_seq_len,
             );
             if let Some((feats, primers)) = parsed_annotations {
-                // The replacement carries its own annotations: on an
-                // equal-length edit the covered features survive
-                // adjust_features_for_edit (point mutations must not drop
-                // them), so they are removed here or the transferred copy
-                // would duplicate the original. Length-changing edits already
-                // dropped (and reported) them via adjust_features_for_edit;
-                // re-checking their shifted coordinates against the old span
-                // would misfire on clipped boundary features.
-                if !feats.is_empty() && replacement.len() as i64 == end - start + 1 {
+                let replacement_has_annotations = !feats.is_empty() || !primers.is_empty();
+                // The replacement carries its own annotations: fully covered
+                // features/primers are superseded by the transferred ones.
+                // On an equal-length edit the covered features would otherwise
+                // survive adjust_features_for_edit (point mutations must not
+                // drop them), so they are removed here. Length-changing edits
+                // already dropped and reported covered features via
+                // adjust_features_for_edit.
+                if replacement_has_annotations && replacement.len() as i64 == end - start + 1 {
                     let mut i = 0;
                     while i < p.features.len() {
                         if libregene_core::utils::feature_fully_within(&p.features[i], start, end) {
@@ -379,6 +477,16 @@ impl<R: Runtime> LibreGeneMcp<R> {
                                     location: format!("{}..{}", f.start, f.end),
                                 },
                             );
+                        } else {
+                            i += 1;
+                        }
+                    }
+                }
+                if replacement_has_annotations {
+                    let mut i = 0;
+                    while i < p.primers.len() {
+                        if primer_fully_within(&p.primers[i], start, end) {
+                            superseded_primers.push(p.primers.remove(i));
                         } else {
                             i += 1;
                         }
@@ -440,6 +548,57 @@ impl<R: Runtime> LibreGeneMcp<R> {
         .await
         .map_err(|e| ErrorData::internal_error(e, None))?;
 
+        // Optional cleanup: drop every primer with no binding site against the
+        // edited sequence. The decision uses the recomputed authoritative sites.
+        let mut removed_unbound: Vec<(String, String)> = Vec::new();
+        if primer_policy == crate::mcp::PrimerPolicy::RemoveUnbound {
+            let changed = {
+                let mut pm = self.pm.write().await;
+                let mut changed = false;
+                if let Some(p) = pm.get_project_mut_by_id(&id) {
+                    let mut kept = Vec::with_capacity(p.primers.len());
+                    for pr in p.primers.drain(..) {
+                        if pr.binding_sites.is_empty() {
+                            removed_unbound.push((pr.id.clone(), pr.name.clone()));
+                        } else {
+                            kept.push(pr);
+                        }
+                    }
+                    changed = !removed_unbound.is_empty();
+                    p.primers = kept;
+                }
+                if changed {
+                    pm.mark_dirty(&id);
+                }
+                changed
+            };
+            if changed {
+                crate::broadcast_project_change_arcs(
+                    &self.app_handle,
+                    &self.pm,
+                    &self.agent_tabs,
+                    &id,
+                    None,
+                )
+                .await;
+            }
+        }
+
+        let after_primers = {
+            let pm = self.pm.read().await;
+            pm.get_project_by_id(&id)
+                .map(|p| p.primers.clone())
+                .unwrap_or_default()
+        };
+        let superseded_ids: HashSet<String> =
+            superseded_primers.iter().map(|p| p.id.clone()).collect();
+        let primer_impacts = build_primer_impacts(
+            &before_primers,
+            &after_primers,
+            &superseded_ids,
+            &removed_unbound,
+        );
+
         let repl_len = replacement.len() as i64;
         {
             let start0 = start;
@@ -492,6 +651,12 @@ impl<R: Runtime> LibreGeneMcp<R> {
             "newLength": new_len,
             "removedFeatures": removed_json,
             "clippedFeatures": clipped_json,
+            "primerImpacts": primer_impacts,
+            "primerPolicy": if primer_policy == crate::mcp::PrimerPolicy::RemoveUnbound {
+                "removeUnbound"
+            } else {
+                "keep"
+            },
         });
         // Flanking context, 1-based inclusive spans; omitted at the sequence
         // ends (nothing to show).

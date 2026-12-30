@@ -584,14 +584,28 @@ async fn reverse_translation_without_a_stop_codon_is_noted() {
 
 #[test]
 fn tool_descriptions_are_concise_and_state_their_response() {
-    let tools = LibreGeneMcp::<tauri::test::MockRuntime>::tool_router().list_all();
-    assert_eq!(tools.len(), 17, "unexpected tool count");
+    let mut tools = LibreGeneMcp::<tauri::test::MockRuntime>::tool_router().list_all();
+    crate::mcp::splice_species_keys(&mut tools);
+    let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
+    for expected in [
+        "list_workspace",
+        "close_project",
+        "reload_project",
+        "copy_project",
+        "delete_primer",
+        "update_primer",
+    ] {
+        assert!(
+            names.iter().any(|n| n == expected),
+            "missing tool {expected}"
+        );
+    }
+    assert_eq!(tools.len(), 22, "unexpected tool count");
     for t in tools {
         assert_ne!(
             t.name, "list_species",
             "species keys live in the convert_sequence description"
         );
-        assert_ne!(t.name, "close_project", "close_project was removed");
         assert_ne!(
             t.name, "set_feature",
             "feature edits are unified in update_features"
@@ -605,7 +619,7 @@ fn tool_descriptions_are_concise_and_state_their_response() {
         assert_ne!(t.name, "check_primer_binding", "renamed to test_primers");
         assert_ne!(
             t.name, "list_primers",
-            "stored primers are listed in get_project_overview's PRIMERS section"
+            "stored primers live in get_project_overview's structured primers array"
         );
         assert_ne!(
             t.name, "inspect_primers",
@@ -624,9 +638,31 @@ fn tool_descriptions_are_concise_and_state_their_response() {
             "{} uses sequencing-specific response fields",
             t.name
         );
+        let schema = t
+            .output_schema
+            .as_ref()
+            .unwrap_or_else(|| panic!("{} has no outputSchema", t.name));
+        assert_eq!(
+            schema.get("type").and_then(|v| v.as_str()),
+            Some("object"),
+            "{}",
+            t.name
+        );
         assert!(
-            lower.contains("returns"),
-            "{} does not state its response shape",
+            schema["properties"]["ok"].is_object(),
+            "{} outputSchema lacks ok",
+            t.name
+        );
+        assert!(
+            schema["properties"]["message"].is_object(),
+            "{} outputSchema lacks message",
+            t.name
+        );
+        assert!(
+            schema["properties"]
+                .as_object()
+                .is_some_and(|p| p.len() > 2),
+            "{} outputSchema has no tool-specific fields",
             t.name
         );
         // Concise enough to stay readable in an agent's context: the longest
@@ -664,6 +700,87 @@ async fn convert_sequence_description_lists_the_builtin_species() {
         let d = t.description.as_deref().unwrap_or_default();
         assert!(!d.contains("{species}"), "{} left a placeholder", t.name);
     }
+}
+
+#[test]
+fn tool_metadata_is_bounded_and_constrains_enums_and_batches() {
+    let mut tools = LibreGeneMcp::<tauri::test::MockRuntime>::tool_router().list_all();
+    crate::mcp::splice_species_keys(&mut tools);
+    let descriptions: usize = tools
+        .iter()
+        .map(|t| t.description.as_ref().map(|d| d.len()).unwrap_or(0))
+        .sum();
+    let input_chars: usize = tools
+        .iter()
+        .map(|t| serde_json::to_string(&t.input_schema).unwrap().len())
+        .sum();
+    let output_chars: usize = tools
+        .iter()
+        .map(|t| {
+            serde_json::to_string(t.output_schema.as_ref().unwrap())
+                .unwrap()
+                .len()
+        })
+        .sum();
+    println!(
+        "MCP metadata: descriptions={descriptions} inputSchema={input_chars} outputSchema={output_chars}"
+    );
+    assert!(
+        descriptions < 18_000,
+        "tool descriptions total {} chars",
+        descriptions
+    );
+    assert!(
+        output_chars < 45_000,
+        "tool output schemas total {} chars",
+        output_chars
+    );
+
+    let add_primer = tools.iter().find(|t| t.name == "add_primer").unwrap();
+    let props = add_primer.input_schema["properties"].as_object().unwrap();
+    assert_eq!(
+        props["type"]["enum"],
+        serde_json::json!(["fwd", "rev"]),
+        "{:?}",
+        props["type"]
+    );
+    let update_features = tools.iter().find(|t| t.name == "update_features").unwrap();
+    let ops = &update_features.input_schema["properties"]["operations"];
+    assert_eq!(ops["minItems"], 1, "{ops}");
+    assert_eq!(ops["maxItems"], 256, "{ops}");
+    let convert = tools.iter().find(|t| t.name == "convert_sequence").unwrap();
+    let items = &convert.input_schema["properties"]["items"];
+    assert_eq!(items["maxItems"], 64, "{items}");
+    let read_sequence = tools.iter().find(|t| t.name == "read_sequence").unwrap();
+    assert_eq!(
+        read_sequence.input_schema["oneOf"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4,
+        "{:?}",
+        read_sequence.input_schema
+    );
+    let edit_sequence = tools.iter().find(|t| t.name == "edit_sequence").unwrap();
+    assert_eq!(
+        edit_sequence.input_schema["oneOf"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3,
+        "{:?}",
+        edit_sequence.input_schema
+    );
+    let add_alignment = tools.iter().find(|t| t.name == "add_alignment").unwrap();
+    assert_eq!(
+        add_alignment.input_schema["oneOf"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3,
+        "{:?}",
+        add_alignment.input_schema
+    );
 }
 
 #[tokio::test]

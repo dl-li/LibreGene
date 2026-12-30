@@ -222,3 +222,26 @@ async fn read_sequence_window_reports_endpoint_contexts() {
     assert_eq!(end_ctx["position"], 50, "{v}");
     assert_eq!(end_ctx["features"][0]["featureOffset"], 30, "{v}");
 }
+
+#[tokio::test]
+async fn read_sequence_window_errors_are_domain_rejections() {
+    let server = handler_with_project(dna_test_project()).await;
+    let out = server
+        .read_sequence(Parameters(SequenceRequest {
+            project_id: "feat".to_string(),
+            start: Some(1),
+            end: Some(10_000),
+            ..Default::default()
+        }))
+        .await
+        .expect("invalid window is a domain rejection, not a protocol error")
+        .0;
+    assert_eq!(out["ok"], false, "{out}");
+    assert!(
+        out["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("out of bounds"),
+        "{out}"
+    );
+}

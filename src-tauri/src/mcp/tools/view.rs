@@ -204,9 +204,10 @@ fn region_restriction_sites(
 
 impl<R: Runtime> LibreGeneMcp<R> {
     pub(crate) async fn list_workspace_impl(&self) -> Result<Json<serde_json::Value>, ErrorData> {
-        let (projects, active_id, count) = {
+        let (mut projects, active_id) =
+            crate::payload::sidebar_project_list(&self.pm, &self.agent_tabs).await;
+        {
             let pm = self.pm.read().await;
-            let mut projects = pm.list_projects();
             for entry in projects.iter_mut() {
                 if let Some(p) = entry
                     .get("id")
@@ -220,10 +221,8 @@ impl<R: Runtime> LibreGeneMcp<R> {
                     );
                 }
             }
-            let active_id = pm.active_id().map(|s| s.to_string());
-            let count = projects.len();
-            (projects, active_id, count)
-        };
+        }
+        let count = projects.len();
         // Lock order: the pm guard above is already dropped; never hold the
         // workspace lock together with it.
         let workspace: Vec<serde_json::Value> = {
@@ -374,12 +373,20 @@ impl<R: Runtime> LibreGeneMcp<R> {
             include_alignment_view: show_alignment_columns,
         };
         let digest_project = project.clone();
-        let text = tokio::task::spawn_blocking(move || {
+        let digest_result = tokio::task::spawn_blocking(move || {
             project_digest(&digest_project, &opts, Some(region))
         })
         .await
-        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?
-        .map_err(|e| ErrorData::invalid_params(e, None))?;
+        .map_err(|e| ErrorData::internal_error(format!("task join error: {}", e), None))?;
+        let text = match digest_result {
+            Ok(t) => t,
+            Err(e) => {
+                let mut v = fail_envelope(&id, e);
+                v["unit"] = serde_json::json!(unit);
+                insert_seq_hashes(&mut v, &hashes);
+                return Ok(Json(v));
+            }
+        };
         let (features, feature_count) = feature_list_json(
             &project,
             request.feature_filter.as_deref(),
@@ -461,6 +468,7 @@ impl<R: Runtime> LibreGeneMcp<R> {
         // lock acquisition allowed there).
         let fail = |msg: String| -> Json<serde_json::Value> {
             let mut v = fail_envelope(&id, msg);
+            v["unit"] = serde_json::json!(unit);
             insert_seq_hashes(&mut v, &seq_hashes);
             Json(v)
         };
@@ -485,10 +493,13 @@ impl<R: Runtime> LibreGeneMcp<R> {
                 }
             };
             let (s, e) = (from1(s1), from1(e1));
-            let text =
-                read_sequence(&project, s, e).map_err(|e| ErrorData::invalid_params(e, None))?;
-            let bases = libregene_core::digest::read_sequence_bases(&project, s, e)
-                .map_err(|e| ErrorData::invalid_params(e, None))?;
+            let (text, bases) = match (
+                read_sequence(&project, s, e),
+                libregene_core::digest::read_sequence_bases(&project, s, e),
+            ) {
+                (Ok(text), Ok(bases)) => (text, bases),
+                (Err(e), _) | (_, Err(e)) => return Ok(fail(e)),
+            };
             let mut v = serde_json::json!({
                 "ok": true,
                 "message": format!("Read {} {} at {}..{}", bases.len(), unit, s1, e1),
@@ -537,12 +548,9 @@ impl<R: Runtime> LibreGeneMcp<R> {
             input_json = serde_json::json!({ "mode": "position", "position": pos1 });
             codon_positions_opt = None;
         } else if let Some(feature_id) = &request.feature_id {
-            let f = features
-                .iter()
-                .find(|f| &f.id == feature_id)
-                .ok_or_else(|| {
-                    ErrorData::invalid_params(format!("feature '{}' not found", feature_id), None)
-                })?;
+            let Some(f) = features.iter().find(|f| &f.id == feature_id) else {
+                return Ok(fail(format!("feature '{}' not found", feature_id)));
+            };
             if let Some(offset1) = request.feature_offset {
                 match libregene_core::coords::position_from_feature_offset(f, offset1) {
                     Ok(pos0) => {
