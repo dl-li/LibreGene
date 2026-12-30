@@ -33,7 +33,7 @@ fn project_with_primers(name: &str) -> ProjectData {
 }
 
 #[tokio::test]
-async fn update_and_delete_primer_tools_work_and_validate() {
+async fn update_primers_batch_crud_validates_atomically() {
     let server = handler_with_project(project_with_primers("primer_crud")).await;
     let seq = server
         .pm
@@ -44,23 +44,34 @@ async fn update_and_delete_primer_tools_work_and_validate() {
         .sequence
         .clone();
     let new_seq = seq[80..100].to_string();
+    let new_primer_seq = seq[120..140].to_string();
     let out = server
-        .update_primer(Parameters(UpdatePrimerRequest {
-            project_id: "primer_crud".to_string(),
-            primer_id: "p1".to_string(),
-            name: Some("p1_renamed".to_string()),
-            r#type: Some("rev".to_string()),
-            seq: Some(new_seq.clone()),
-            hash: None,
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "primer_crud",
+            vec![
+                update_primer_op("p1", Some("p1_renamed"), Some("rev"), Some(&new_seq), None),
+                delete_primer_op("p2"),
+                create_primer_op("p3", "fwd", Some(&new_primer_seq), None),
+            ],
+        )))
         .await
         .unwrap()
         .0;
     assert_eq!(out["ok"], true, "{out}");
-    assert_eq!(out["primerId"], "p1", "{out}");
-    assert_eq!(out["name"], "p1_renamed", "{out}");
-    assert_eq!(out["type"], "rev", "{out}");
-    assert_eq!(out["seq"], new_seq, "{out}");
+    assert_eq!(out["operationCount"], 3, "{out}");
+    assert_eq!(out["createdCount"], 1, "{out}");
+    assert_eq!(out["updatedCount"], 1, "{out}");
+    assert_eq!(out["deletedCount"], 1, "{out}");
+    assert_eq!(out["results"][0]["action"], "update", "{out}");
+    assert_eq!(out["results"][0]["primerId"], "p1", "{out}");
+    assert_eq!(out["results"][0]["primer"]["name"], "p1_renamed", "{out}");
+    assert_eq!(out["results"][0]["primer"]["type"], "rev", "{out}");
+    assert_eq!(out["results"][0]["primer"]["sequence"], new_seq, "{out}");
+    assert_eq!(out["results"][1]["action"], "delete", "{out}");
+    assert_eq!(out["results"][1]["primerId"], "p2", "{out}");
+    assert_eq!(out["results"][2]["action"], "create", "{out}");
+    assert_eq!(out["results"][2]["primer"]["name"], "p3", "{out}");
+    let p3_id = out["results"][2]["primerId"].as_str().unwrap().to_string();
     {
         let pm = server.pm.read().await;
         let p = pm.get_project_by_id("primer_crud").unwrap();
@@ -68,64 +79,89 @@ async fn update_and_delete_primer_tools_work_and_validate() {
         assert_eq!(updated.name, "p1_renamed");
         assert_eq!(updated.r#type, "rev");
         assert_eq!(updated.primer_seq, new_seq);
-        assert_eq!(p.primers.len(), 2, "update must not duplicate the primer");
+        assert_eq!(p.primers.len(), 2, "p2 deleted, p3 created");
+        assert!(p
+            .primers
+            .iter()
+            .any(|pr| pr.id == p3_id && pr.name == "p3"));
+        assert!(p.primers.iter().all(|pr| pr.id != "p2"));
     }
 
-    // A name that clashes with a feature is rejected.
+    // A failed operation rolls the whole batch back.
     let conflict = server
-        .update_primer(Parameters(UpdatePrimerRequest {
-            project_id: "primer_crud".to_string(),
-            primer_id: "p1".to_string(),
-            name: Some("gene".to_string()),
-            ..Default::default()
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "primer_crud",
+            vec![
+                create_primer_op("p4", "fwd", Some(&seq[140..160]), None),
+                update_primer_op("p1", Some("gene"), None, None, None),
+            ],
+        )))
         .await
         .unwrap()
         .0;
     assert_eq!(conflict["ok"], false, "{conflict}");
+    assert_eq!(conflict["failedOperation"]["index"], 1, "{conflict}");
+    assert_eq!(
+        conflict["failedOperation"]["action"], "update",
+        "{conflict}"
+    );
+    {
+        let pm = server.pm.read().await;
+        let p = pm.get_project_by_id("primer_crud").unwrap();
+        assert_eq!(p.primers.len(), 2, "failed batch must not create p4");
+        assert!(p.primers.iter().all(|pr| pr.name != "p4"));
+        assert!(p.primers.iter().any(|pr| pr.name == "p1_renamed"));
+    }
 
-    let deleted = server
-        .delete_primer(Parameters(DeletePrimerRequest {
-            project_id: "primer_crud".to_string(),
-            primer_id: "p2".to_string(),
-        }))
+    // A name that clashes with a feature or another primer is rejected.
+    let feature_conflict = server
+        .update_primers(Parameters(update_primers_req(
+            "primer_crud",
+            vec![update_primer_op("p1", Some("gene"), None, None, None)],
+        )))
         .await
         .unwrap()
         .0;
-    assert_eq!(deleted["ok"], true, "{deleted}");
-    assert_eq!(deleted["deleted"], true, "{deleted}");
-    assert_eq!(deleted["primerId"], "p2", "{deleted}");
-    assert_eq!(
-        server
-            .pm
-            .read()
-            .await
-            .get_project_by_id("primer_crud")
-            .unwrap()
-            .primers
-            .len(),
-        1
-    );
+    assert_eq!(feature_conflict["ok"], false, "{feature_conflict}");
+    let duplicate = server
+        .update_primers(Parameters(update_primers_req(
+            "primer_crud",
+            vec![create_primer_op("p3", "fwd", Some(&seq[160..180]), None)],
+        )))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(duplicate["ok"], false, "{duplicate}");
+
     let missing = server
-        .delete_primer(Parameters(DeletePrimerRequest {
-            project_id: "primer_crud".to_string(),
-            primer_id: "does_not_exist".to_string(),
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "primer_crud",
+            vec![delete_primer_op("does_not_exist")],
+        )))
         .await
         .unwrap()
         .0;
     assert_eq!(missing["ok"], false, "{missing}");
-    let missing_update = server
-        .update_primer(Parameters(UpdatePrimerRequest {
+    let empty = server
+        .update_primers(Parameters(UpdatePrimersRequest {
             project_id: "primer_crud".to_string(),
-            primer_id: "does_not_exist".to_string(),
-            name: Some("x".to_string()),
-            ..Default::default()
+            operations: Vec::new(),
+            include_text: None,
         }))
         .await
         .unwrap()
         .0;
-    assert_eq!(missing_update["ok"], false, "{missing_update}");
+    assert_eq!(empty["ok"], false, "{empty}");
+    let ids: Vec<_> = {
+        let pm = server.pm.read().await;
+        pm.get_project_by_id("primer_crud")
+            .unwrap()
+            .primers
+            .iter()
+            .map(|pr| pr.id.clone())
+            .collect()
+    };
+    assert!(ids.contains(&p3_id), "{ids:?}");
 }
 
 fn write_replacement_with_primer() -> (std::path::PathBuf, std::path::PathBuf, String) {

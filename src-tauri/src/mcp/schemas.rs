@@ -538,28 +538,29 @@ pub(crate) fn output_schema(tool: &str) -> Arc<JsonObject> {
                 "failedOperation": object_map(),
             }),
         ),
-        "add_primer" | "update_primer" => add(
+        "update_primers" => add(
             base_props(),
             json!({
                 "projectId": string(),
                 "unit": string(),
-                "primerId": string(),
-                "name": string(),
-                "type": string(),
-                "seq": string(),
-                "length": int(),
-                "bindingSiteCount": int(),
-                "sites": {"type": "array", "items": primer_site()},
-            }),
-        ),
-        "delete_primer" => add(
-            base_props(),
-            json!({
-                "projectId": string(),
-                "unit": string(),
-                "primerId": string(),
-                "name": string(),
-                "deleted": boolean(),
+                "operationCount": int(),
+                "createdCount": int(),
+                "updatedCount": int(),
+                "deletedCount": int(),
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "index": int(),
+                            "action": string(),
+                            "primerId": string(),
+                            "primer": primer(),
+                        },
+                        "additionalProperties": true,
+                    },
+                },
+                "failedOperation": object_map(),
             }),
         ),
         "add_alignment" => add(

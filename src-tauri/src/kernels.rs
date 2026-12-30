@@ -1135,7 +1135,11 @@ pub(crate) async fn do_set_text_colors<R: Runtime>(
 pub(crate) fn primers_equal(a: &[Primer], b: &[Primer]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|(x, y)| {
-            x.id == y.id && x.name == y.name && x.primer_seq == y.primer_seq && x.hidden == y.hidden
+            x.id == y.id
+                && x.name == y.name
+                && x.r#type == y.r#type
+                && x.primer_seq == y.primer_seq
+                && x.hidden == y.hidden
         })
 }
 
@@ -1163,6 +1167,7 @@ pub(crate) fn merge_primer_updates(target: &mut Vec<Primer>, updates: Vec<Primer
     }
 }
 
+#[cfg(test)]
 pub(crate) async fn do_add_primer<R: Runtime>(
     app_handle: &AppHandle<R>,
     pm: &Arc<RwLock<ProjectManager>>,

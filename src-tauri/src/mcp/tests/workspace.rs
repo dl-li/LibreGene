@@ -472,7 +472,7 @@ async fn convert_sequence_hash_mode_defaults_from_entry_type() {
 }
 
 #[tokio::test]
-async fn add_primer_accepts_workspace_hash() {
+async fn update_primers_accepts_workspace_hash() {
     let project = dna_test_project();
     let seq = project.sequence.clone();
     let server = handler_with_project(project).await;
@@ -490,19 +490,22 @@ async fn add_primer_accepts_workspace_hash() {
         .to_string();
 
     let v = server
-        .add_primer(Parameters(AddPrimerRequest {
-            project_id: "feat".to_string(),
-            name: "hp1".to_string(),
-            r#type: "fwd".to_string(),
-            seq: None,
-            hash: Some(format!("{}/{}", fwd, rev)),
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "feat",
+            vec![create_primer_op(
+                "hp1",
+                "fwd",
+                None,
+                Some(&format!("{}/{}", fwd, rev)),
+            )],
+        )))
         .await
         .unwrap()
         .0;
     assert_eq!(v["ok"], true, "{v}");
-    assert_eq!(v["seq"], seq[10..30].to_ascii_uppercase(), "{v}");
-    assert_eq!(v["bindingSiteCount"], 1, "{v}");
+    let primer = &v["results"][0]["primer"];
+    assert_eq!(primer["sequence"], seq[10..30].to_ascii_uppercase(), "{v}");
+    assert_eq!(primer["bindingSiteCount"], 1, "{v}");
 }
 
 #[tokio::test]

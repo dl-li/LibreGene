@@ -313,21 +313,26 @@ async fn primer_site_shape_is_shared_by_both_primer_tools() {
     let seq = template[40..60].to_string();
 
     let added = server
-        .add_primer(Parameters(AddPrimerRequest {
+        .update_primers(Parameters(UpdatePrimersRequest {
             project_id: "feat".to_string(),
-            name: "p1".to_string(),
-            r#type: "fwd".to_string(),
-            seq: Some(seq.clone()),
-            hash: None,
+            operations: vec![PrimerOperation {
+                action: PrimerAction::Create,
+                name: Some("p1".to_string()),
+                r#type: Some("fwd".to_string()),
+                seq: Some(seq.clone()),
+                ..Default::default()
+            }],
+            ..Default::default()
         }))
         .await
         .unwrap()
         .0;
     assert_envelope(&added, Some("feat"));
-    assert!(added["primerId"].is_string(), "{added}");
-    assert_eq!(added["length"], 20, "{added}");
-    assert_eq!(added["bindingSiteCount"], 1, "{added}");
-    let added_keys = keys(&added["sites"][0]);
+    let added_primer = &added["results"][0]["primer"];
+    assert!(added_primer["id"].is_string(), "{added}");
+    assert_eq!(added_primer["length"], 20, "{added}");
+    assert_eq!(added_primer["bindingSiteCount"], 1, "{added}");
+    let added_keys = keys(&added_primer["sites"][0]);
 
     let checked = server
         .test_primers(Parameters(TestPrimersRequest {
@@ -351,13 +356,14 @@ async fn primer_site_shape_is_shared_by_both_primer_tools() {
     assert_eq!(checked["primers"][0]["name"], "p1", "{checked}");
     assert_eq!(checked["primers"][0]["type"], "fwd", "{checked}");
     assert_eq!(checked["primers"][0]["length"], 20, "{checked}");
-    // add_primer and the test_primers binding check must agree on the site.
+    // update_primers and the test_primers binding check must agree on the site.
     assert_eq!(
-        added["sites"][0]["templateStart"], checked["primers"][0]["sites"][0]["templateStart"],
+        added_primer["sites"][0]["templateStart"],
+        checked["primers"][0]["sites"][0]["templateStart"],
         "{checked}"
     );
     assert_eq!(
-        added["sites"][0]["annealLength"], checked["primers"][0]["sites"][0]["annealLength"],
+        added_primer["sites"][0]["annealLength"], checked["primers"][0]["sites"][0]["annealLength"],
         "{checked}"
     );
 }
@@ -592,15 +598,14 @@ fn tool_descriptions_are_concise_and_state_their_response() {
         "close_project",
         "reload_project",
         "copy_project",
-        "delete_primer",
-        "update_primer",
+        "update_primers",
     ] {
         assert!(
             names.iter().any(|n| n == expected),
             "missing tool {expected}"
         );
     }
-    assert_eq!(tools.len(), 22, "unexpected tool count");
+    assert_eq!(tools.len(), 20, "unexpected tool count");
     for t in tools {
         assert_ne!(
             t.name, "list_species",
@@ -736,14 +741,12 @@ fn tool_metadata_is_bounded_and_constrains_enums_and_batches() {
         output_chars
     );
 
-    let add_primer = tools.iter().find(|t| t.name == "add_primer").unwrap();
-    let props = add_primer.input_schema["properties"].as_object().unwrap();
-    assert_eq!(
-        props["type"]["enum"],
-        serde_json::json!(["fwd", "rev"]),
-        "{:?}",
-        props["type"]
-    );
+    let update_primers = tools.iter().find(|t| t.name == "update_primers").unwrap();
+    let primer_ops = &update_primers.input_schema["properties"]["operations"];
+    assert_eq!(primer_ops["maxItems"], 256, "{primer_ops}");
+    let primer_schema = serde_json::to_string(&update_primers.input_schema).unwrap();
+    assert!(primer_schema.contains("\"fwd\"") && primer_schema.contains("\"rev\""));
+    assert!(primer_schema.contains("\"create\"") && primer_schema.contains("\"delete\""));
     let update_features = tools.iter().find(|t| t.name == "update_features").unwrap();
     let ops = &update_features.input_schema["properties"]["operations"];
     assert_eq!(ops["minItems"], 1, "{ops}");

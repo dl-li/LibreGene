@@ -615,31 +615,22 @@ impl<R: Runtime> LibreGeneMcp<R> {
         self.update_features_impl(request).await
     }
 
-    /// Add a primer to a DNA project and recompute binding sites. Give exactly one of `seq` (short text; non-letters stripped, uppercased) or `hash` (workspace). `name` must be unique across the project's primers AND features. `type` is "fwd" or "rev". Sites are best-first, empty when the primer does not bind.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("add_primer"))]
-    async fn add_primer(
+    /// Create, update or delete primers in one atomic batch (1–256 operations
+    /// applied in order; any failure changes nothing and returns
+    /// `failedOperation`). Create requires name, type and exactly one of
+    /// `seq`/`hash`; update requires primerId and at least one of
+    /// name/type/seq/hash/hidden (at most one of seq/hash); delete accepts only
+    /// action+primerId. `seq` is short plain text (non-letters stripped,
+    /// uppercased); `hash` is a workspace hash. Names must be unique across
+    /// primers and features; ids and hidden flags are preserved on update.
+    /// Binding sites are recomputed once after the batch. `includeText:true`
+    /// adds a digest around the first affected primer. DNA projects only.
+    #[tool(output_schema = crate::mcp::schemas::output_schema("update_primers"))]
+    async fn update_primers(
         &self,
-        Parameters(request): Parameters<AddPrimerRequest>,
+        Parameters(request): Parameters<UpdatePrimersRequest>,
     ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.add_primer_impl(request).await
-    }
-
-    /// Update an existing primer's name, type and/or sequence (at least one field; exactly one of `seq`/`hash` when changing sequence) and recompute its binding sites. Names stay unique across primers and features; id and hidden flag are preserved.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("update_primer"))]
-    async fn update_primer(
-        &self,
-        Parameters(request): Parameters<UpdatePrimerRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.update_primer_impl(request).await
-    }
-
-    /// Delete a primer by id (see get_project_overview `primers[].id`), mark the project dirty and broadcast the change.
-    #[tool(output_schema = crate::mcp::schemas::output_schema("delete_primer"))]
-    async fn delete_primer(
-        &self,
-        Parameters(request): Parameters<DeletePrimerRequest>,
-    ) -> Result<Json<serde_json::Value>, ErrorData> {
-        self.delete_primer_impl(request).await
+        self.update_primers_impl(request).await
     }
 
     /// Align a query against the project template and append it as a new alignment; existing alignments are untouched. Exactly one of `path` (PREFERRED: .gbk/.gb/.genbank, .dna/.rna/.prot, .gpt, .fa/.fasta, .ab1 — .ab1 uses the basecalled sequence), `seq` (short hand-authored only; legacy alias `bases`) or `hash` (workspace sequence only). Uses seed-chain plus local SW refinement (saved algorithm "snapgene"); `algorithm` is accepted only for backward compatibility. Optional focus: `region` (1-based inclusive, wrap allowed) or `featureId` (+`flank` template bp, default 0) filters detail lists to a window and adds in-window counts in `window`, while top-level counts stay whole-query and the focus's oriented sequence is omitted. `compact:true` drops `orientedSequence` and `text`; otherwise `text` is a region digest with alignment view columns. No significant hit (identity < 0.60 or span < 50 bp) returns ok:false with `significant:false`. `alignments` lists all project alignments: the new one with diff details, existing ones stats-only.

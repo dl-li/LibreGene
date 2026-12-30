@@ -436,13 +436,10 @@ async fn design_primers_validates_segment_bounds() {
 async fn primer_tools_validate_seq_and_type() {
     let server = handler_with_project(dna_test_project()).await;
     let out = server
-        .add_primer(Parameters(AddPrimerRequest {
-            project_id: "feat".to_string(),
-            name: "p1".to_string(),
-            r#type: "fwd".to_string(),
-            seq: Some("123 ---".to_string()),
-            hash: None,
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "feat",
+            vec![create_primer_op("p1", "fwd", Some("123 ---"), None)],
+        )))
         .await
         .unwrap();
     assert_eq!(out.0["ok"], false, "{}", out.0);
@@ -452,13 +449,10 @@ async fn primer_tools_validate_seq_and_type() {
         out.0
     );
     let out = server
-        .add_primer(Parameters(AddPrimerRequest {
-            project_id: "feat".to_string(),
-            name: "p1".to_string(),
-            r#type: "sideways".to_string(),
-            seq: Some("ACGTACGT".to_string()),
-            hash: None,
-        }))
+        .update_primers(Parameters(update_primers_req(
+            "feat",
+            vec![create_primer_op("p1", "sideways", Some("ACGTACGT"), None)],
+        )))
         .await
         .unwrap();
     assert_eq!(out.0["ok"], false, "{}", out.0);

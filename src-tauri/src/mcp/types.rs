@@ -373,59 +373,60 @@ pub(crate) struct UpdateFeaturesRequest {
     pub(crate) include_text: Option<bool>,
 }
 
-#[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
-#[serde(rename_all = "camelCase")]
-#[schemars(extend("oneOf" = [
-    {"required": ["seq"]},
-    {"required": ["hash"]}
-]))]
-pub(crate) struct AddPrimerRequest {
-    /// Required: the project to modify; the call locks it for agent access.
-    pub(crate) project_id: String,
-    /// Unique in the project's primer AND feature namespace.
-    pub(crate) name: String,
-    /// "fwd" | "rev".
-    #[serde(rename = "type")]
-    #[schemars(extend("enum" = ["fwd", "rev"]))]
-    pub(crate) r#type: String,
-    /// Primer sequence, plain text (short, ~20–60 nt — the intended input
-    /// form). Non-letters are stripped and the sequence is uppercased.
-    /// Exactly one of `seq` / `hash`.
-    pub(crate) seq: Option<String>,
-    /// Workspace entry hash ("fwd7" or "fwd7/rev7" — swapped order = reverse
-    /// complement); the entry's sequence becomes the primer sequence.
-    pub(crate) hash: Option<String>,
+#[derive(Debug, Clone, Copy, Deserialize, schemars::JsonSchema, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum PrimerAction {
+    #[default]
+    Create,
+    Update,
+    Delete,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
-#[schemars(extend("not" = {"required": ["seq", "hash"]}))]
-pub(crate) struct UpdatePrimerRequest {
-    /// Required: the project to modify; the call locks it for agent access.
-    pub(crate) project_id: String,
-    /// Required: the primer to update.
-    pub(crate) primer_id: String,
-    /// New name; must stay unique across the project's primers and features.
+#[schemars(extend(
+    "not" = {"required": ["seq", "hash"]},
+    "oneOf" = [
+        {"properties": {"action": {"const": "create"}}, "required": ["action", "name", "type", "seq"]},
+        {"properties": {"action": {"const": "create"}}, "required": ["action", "name", "type", "hash"]},
+        {"properties": {"action": {"const": "update"}}, "required": ["action", "primerId"]},
+        {"properties": {"action": {"const": "delete"}}, "required": ["action", "primerId"]}
+    ]
+))]
+pub(crate) struct PrimerOperation {
+    /// "create" adds a primer; "update" edits an existing primerId; "delete"
+    /// removes it. Operations apply in array order as one transaction.
+    pub(crate) action: PrimerAction,
+    /// Required for update/delete; forbidden for create.
+    pub(crate) primer_id: Option<String>,
+    /// Create: required. Update: new name. Must stay unique across primers and
+    /// features. Delete: forbidden.
     pub(crate) name: Option<String>,
-    /// New type: "fwd" | "rev".
+    /// Create: required. Update: new type. "fwd" | "rev".
     #[serde(rename = "type")]
     #[schemars(extend("enum" = ["fwd", "rev"]))]
     pub(crate) r#type: Option<String>,
-    /// New primer sequence, plain text (short, ~20–60 nt); non-letters are
-    /// stripped and the sequence is uppercased. Give at most one of `seq`/`hash`.
+    /// Create: exactly one of seq/hash is required. Update: at most one;
+    /// omit to keep the current sequence. Short plain text; non-letters are
+    /// stripped and the sequence is uppercased. Delete: forbidden.
     pub(crate) seq: Option<String>,
-    /// Workspace hash whose sequence replaces the primer sequence. Give at
-    /// most one of `seq`/`hash`.
+    /// Workspace hash ("fwd7" or "fwd7/rev7"; swapped = reverse complement)
+    /// whose sequence becomes the primer sequence.
     pub(crate) hash: Option<String>,
+    /// Create: default false. Update: set hidden flag. Delete: forbidden.
+    pub(crate) hidden: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct DeletePrimerRequest {
+pub(crate) struct UpdatePrimersRequest {
     /// Required: the project to modify; the call locks it for agent access.
     pub(crate) project_id: String,
-    /// Required: the primer id (see get_project_overview `primers[].id`).
-    pub(crate) primer_id: String,
+    /// 1–256 create/update/delete operations. All succeed or none is applied.
+    #[schemars(extend("minItems" = 1, "maxItems" = 256))]
+    pub(crate) operations: Vec<PrimerOperation>,
+    /// Also return a human-readable region digest as `text` (default false).
+    pub(crate) include_text: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema, Default)]

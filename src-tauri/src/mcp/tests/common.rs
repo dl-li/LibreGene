@@ -130,6 +130,59 @@ pub(crate) fn convert_req(items: Vec<ConvertItem>) -> ConvertSequenceRequest {
     }
 }
 
+pub(crate) fn create_primer_op(
+    name: &str,
+    r#type: &str,
+    seq: Option<&str>,
+    hash: Option<&str>,
+) -> PrimerOperation {
+    PrimerOperation {
+        action: PrimerAction::Create,
+        name: Some(name.to_string()),
+        r#type: Some(r#type.to_string()),
+        seq: seq.map(str::to_string),
+        hash: hash.map(str::to_string),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn update_primer_op(
+    primer_id: &str,
+    name: Option<&str>,
+    r#type: Option<&str>,
+    seq: Option<&str>,
+    hash: Option<&str>,
+) -> PrimerOperation {
+    PrimerOperation {
+        action: PrimerAction::Update,
+        primer_id: Some(primer_id.to_string()),
+        name: name.map(str::to_string),
+        r#type: r#type.map(str::to_string),
+        seq: seq.map(str::to_string),
+        hash: hash.map(str::to_string),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn delete_primer_op(primer_id: &str) -> PrimerOperation {
+    PrimerOperation {
+        action: PrimerAction::Delete,
+        primer_id: Some(primer_id.to_string()),
+        ..Default::default()
+    }
+}
+
+pub(crate) fn update_primers_req(
+    project_id: &str,
+    operations: Vec<PrimerOperation>,
+) -> UpdatePrimersRequest {
+    UpdatePrimersRequest {
+        project_id: project_id.to_string(),
+        operations,
+        include_text: None,
+    }
+}
+
 /// Deterministic pseudo-random ACGT sequence (unique long substrings).
 pub(crate) fn synthetic_dna(length: usize, mut seed: u64) -> String {
     let mut out = String::with_capacity(length);
