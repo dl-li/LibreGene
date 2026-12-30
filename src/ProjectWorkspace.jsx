@@ -208,6 +208,13 @@ function ProjectWorkspace({
   useEffect(() => setOperationError(''), [projectId]);
   // Primer id pending delete confirmation (Backspace on selection / context menu)
   const [primerDeleteConfirm, setPrimerDeleteConfirm] = useState(null);
+  const requestPrimerDelete = useCallback(
+    (id) => {
+      if (agentLockedRef.current) return;
+      setPrimerDeleteConfirm(id);
+    },
+    [agentLockedRef],
+  );
   const [sessionLogOpen, setSessionLogOpen] = useState(false);
   const {
     entries: sessionLogEntries,
@@ -349,6 +356,35 @@ function ProjectWorkspace({
     onError: reportError,
     isDna,
   });
+
+  useEffect(() => {
+    if (!agentLocked) return;
+    setEditDialog((prev) => (prev.open ? { ...prev, open: false } : prev));
+    setPrimerDeleteConfirm(null);
+    setPrimerOverviewOpen(false);
+    setDetectFeaturesOpen(false);
+    setMyPrimersOpen(false);
+    setAlignTextOpen(false);
+    setPluginDialogs((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of ['alignment', 'codonOptimization']) {
+        if (next[key]) {
+          next[key] = false;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [
+    agentLocked,
+    setEditDialog,
+    setPrimerOverviewOpen,
+    setDetectFeaturesOpen,
+    setMyPrimersOpen,
+    setAlignTextOpen,
+    setPluginDialogs,
+  ]);
 
   // Direct Save only overwrites files that already carry the native LibreGene
   // suffix; everything else (legacy .gbk/.gb/.gpt, .dna/.fasta/.ab1, new
@@ -1107,9 +1143,13 @@ function ProjectWorkspace({
       getProjectId: () => projectIdRef.current,
       getSequence: () => sequenceRef.current,
       openPluginDialog: (key) => {
+        if (agentLockedRef.current) return;
         setPluginDialogs((prev) => ({ ...prev, [key]: true }));
       },
-      openPrimerOverview: () => setPrimerOverviewOpen(true),
+      openPrimerOverview: () => {
+        if (agentLockedRef.current) return;
+        setPrimerOverviewOpen(true);
+      },
       moleculeType,
       alignmentEnabled,
       addAlignmentFiles,
@@ -1127,6 +1167,7 @@ function ProjectWorkspace({
     projectIdRef,
     setPluginDialogs,
     setPrimerOverviewOpen,
+    agentLockedRef,
   ]);
 
   // --- Keyboard shortcuts for the visible workspace: Ctrl+Z/Y/S/Shift+S ---
@@ -1226,7 +1267,7 @@ function ProjectWorkspace({
               onFeatureDelete={handleDeleteFeature}
               onPrimerChange={handlePrimerChange}
               onPrimerDelete={handleDeletePrimer}
-              onPrimerDeleteRequest={setPrimerDeleteConfirm}
+              onPrimerDeleteRequest={requestPrimerDelete}
               primerSeedLength={primerSeedLength}
               primerOverviewOpen={primerOverviewOpen}
               projectId={projectId}
@@ -1295,12 +1336,21 @@ function ProjectWorkspace({
               hiddenAlignIds={hiddenAlignIds}
               onToggleAlignmentVisible={handleToggleAlignmentVisible}
               onAddAlignmentFile={handleAddAlignment}
-              onAddAlignmentText={() => setAlignTextOpen(true)}
-              onManageAlignments={() => setPluginDialogs((prev) => ({ ...prev, alignment: true }))}
+              onAddAlignmentText={() => {
+                if (agentLockedRef.current) return;
+                setAlignTextOpen(true);
+              }}
+              onManageAlignments={() => {
+                if (agentLockedRef.current) return;
+                setPluginDialogs((prev) => ({ ...prev, alignment: true }));
+              }}
               onOpenRnaFold={pluginGate('rnaFold') ? openRnaFoldWindow : undefined}
               onOpenCodonOptimization={
                 pluginGate('codonOptimization')
-                  ? () => setPluginDialogs((prev) => ({ ...prev, codonOptimization: true }))
+                  ? () => {
+                      if (agentLockedRef.current) return;
+                      setPluginDialogs((prev) => ({ ...prev, codonOptimization: true }));
+                    }
                   : undefined
               }
               onOpenDotplot={
@@ -1326,10 +1376,21 @@ function ProjectWorkspace({
               onOpenSessionEditLog={() => setSessionLogOpen(true)}
               blastEnabled={isTauri && (isDna || isProtein) && !disabledPlugins.includes('blast')}
               onEnzymeHoverChange={setEnzymeHoverCuts}
-              onOpenMyPrimers={() => setMyPrimersOpen(true)}
-              onOpenPrimerOverview={() => setPrimerOverviewOpen(true)}
+              onOpenMyPrimers={() => {
+                if (agentLockedRef.current) return;
+                setMyPrimersOpen(true);
+              }}
+              onOpenPrimerOverview={() => {
+                if (agentLockedRef.current) return;
+                setPrimerOverviewOpen(true);
+              }}
               onOpenDetectFeatures={
-                isTauri && (isDna || isProtein) ? () => setDetectFeaturesOpen(true) : undefined
+                isTauri && (isDna || isProtein)
+                  ? () => {
+                      if (agentLockedRef.current) return;
+                      setDetectFeaturesOpen(true);
+                    }
+                  : undefined
               }
               onOpenMyEnzymes={() => setMyEnzymesOpen(true)}
               onOpenEnzymeDatabase={() => setEnzymeDbOpen(true)}
@@ -1397,6 +1458,7 @@ function ProjectWorkspace({
       ) : null}
 
       <WorkspaceDialogs
+        agentLocked={agentLocked}
         projectId={projectId}
         moleculeType={moleculeType}
         isDna={isDna}

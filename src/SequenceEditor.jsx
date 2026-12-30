@@ -305,31 +305,59 @@ const SequenceEditor = React.memo(function SequenceEditor({
   const [primerAlignmentPrimer, setPrimerAlignmentPrimer] = useState(null); // for PrimerAlignmentDialog (edit mode)
   const [createPrimerSeq, setCreatePrimerSeq] = useState(null); // for PrimerAlignmentDialog (create mode, null=closed, '' or string=sequence)
 
+  const openFeatureEditor = useCallback(
+    (feature) => {
+      if (agentLocked) return;
+      setCreateFeatureLoc(null);
+      setFeatureInfoFeature(feature);
+    },
+    [agentLocked],
+  );
+
+  const openCreateFeature = useCallback(
+    (location) => {
+      if (agentLocked) return;
+      setFeatureInfoFeature(null);
+      setCreateFeatureLoc(location);
+    },
+    [agentLocked],
+  );
+
+  const openPrimerEditor = useCallback(
+    (primer) => {
+      if (agentLocked) return;
+      setCreatePrimerSeq(null);
+      setPrimerAlignmentPrimer(primer);
+    },
+    [agentLocked],
+  );
+
+  const openCreatePrimer = useCallback(
+    (seq) => {
+      if (agentLocked) return;
+      setPrimerAlignmentPrimer(null);
+      setCreatePrimerSeq(seq);
+    },
+    [agentLocked],
+  );
+
+  const noop = useCallback(() => {}, []);
+
   // Expose openPrimerEditor to parent via ref (used by PrimerOverviewDialog)
   useEffect(() => {
-    if (openPrimerEditorRef) {
-      openPrimerEditorRef.current = (primer) => {
-        setCreatePrimerSeq(null);
-        setPrimerAlignmentPrimer(primer);
-      };
-    }
+    if (openPrimerEditorRef) openPrimerEditorRef.current = openPrimerEditor;
     return () => {
       if (openPrimerEditorRef) openPrimerEditorRef.current = null;
     };
-  }, [openPrimerEditorRef]);
+  }, [openPrimerEditorRef, openPrimerEditor]);
 
   // Expose openFeatureEditor to parent via ref (used by MapView)
   useEffect(() => {
-    if (openFeatureEditorRef) {
-      openFeatureEditorRef.current = (feature) => {
-        setCreateFeatureLoc(null);
-        setFeatureInfoFeature(feature);
-      };
-    }
+    if (openFeatureEditorRef) openFeatureEditorRef.current = openFeatureEditor;
     return () => {
       if (openFeatureEditorRef) openFeatureEditorRef.current = null;
     };
-  }, [openFeatureEditorRef]);
+  }, [openFeatureEditorRef, openFeatureEditor]);
   const [hoveredPrimer, setHoveredPrimer] = useState(null);
 
   const [hoveredEnzyme, setHoveredEnzyme] = useState(null);
@@ -436,7 +464,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
 
   const handlePrimerDesign = useCallback(
     (mode) => {
-      if (!primerDesignEnabled) return;
+      if (agentLocked || !primerDesignEnabled) return;
       if (DESIGN_MODES[mode]?.circularOnly && topology !== 'circular') return;
       setDesignPick({ mode, segments: [] });
       setDesignPickError(null);
@@ -454,6 +482,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       clearCursorTimer();
     },
     [
+      agentLocked,
       primerDesignEnabled,
       topology,
       clearCursorTimer,
@@ -479,10 +508,22 @@ const SequenceEditor = React.memo(function SequenceEditor({
     designCapturedRef.current = null;
   }, [designCapturedRef, setDesignPick, setDesignPickError]);
 
+  useEffect(() => {
+    if (!agentLocked) return;
+    setFeatureInfoFeature(null);
+    setCreateFeatureLoc(null);
+    setPrimerAlignmentPrimer(null);
+    setCreatePrimerSeq(null);
+    setDesignPick(null);
+    setDesignPickError(null);
+    setDesignDialog(null);
+    designCapturedRef.current = null;
+  }, [agentLocked, designCapturedRef, setDesignDialog, setDesignPick, setDesignPickError]);
+
   // Capture a settled selection (drag end, shift+click, or feature click) as a
   // primer-design segment; opens the dialog once enough segments are picked
   useEffect(() => {
-    if (!designPick || isDragging || selectionMode !== 'text') return;
+    if (agentLocked || !designPick || isDragging || selectionMode !== 'text') return;
     if (selStart === null || selEnd === null) return;
     if (selStart > selEnd) return; // origin-wrapping selections not supported here
     const key = `${selStart}:${selEnd}`;
@@ -516,6 +557,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
       designCapturedRef.current = null;
     }
   }, [
+    agentLocked,
     designPick,
     isDragging,
     selStart,
@@ -1410,10 +1452,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         items.push({
           icon: Pencil,
           label: 'Edit Feature…',
-          onSelect: () => {
-            setCreateFeatureLoc(null);
-            setFeatureInfoFeature(f);
-          },
+          disabled: agentLocked,
+          onSelect: () => openFeatureEditor(f),
         });
       }
       showContextMenu(e.clientX, e.clientY, items, clearSelectionStrandPreview);
@@ -1430,6 +1470,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       isRna,
       strandPreviewProps,
       clearSelectionStrandPreview,
+      agentLocked,
+      openFeatureEditor,
     ],
   );
 
@@ -1490,14 +1532,13 @@ const SequenceEditor = React.memo(function SequenceEditor({
         {
           icon: Pencil,
           label: 'Edit Primer…',
-          onSelect: () => {
-            setCreatePrimerSeq(null);
-            setPrimerAlignmentPrimer(enrichedPrimers.find((ep) => ep.id === p.id) || null);
-          },
+          disabled: agentLocked,
+          onSelect: () => openPrimerEditor(enrichedPrimers.find((ep) => ep.id === p.id) || null),
         },
         {
           icon: EyeOff,
           label: 'Hide Primer',
+          disabled: agentLocked,
           onSelect: () => {
             setSelectionMode('none');
             setSelectedPrimerIds([]);
@@ -1509,6 +1550,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           icon: Trash2,
           label: 'Delete Primer…',
           danger: true,
+          disabled: agentLocked,
           onSelect: () => onPrimerDeleteRequest?.(p.id),
         },
       ]);
@@ -1522,6 +1564,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setSelectionMode,
       setSelectedPrimerIds,
       setSelectedPrimerSiteKeys,
+      agentLocked,
+      openPrimerEditor,
     ],
   );
 
@@ -2070,25 +2114,20 @@ const SequenceEditor = React.memo(function SequenceEditor({
       // --- Cmd/Ctrl+R: Create new primer from selection (or empty) ---
       if (isDna && (e.ctrlKey || e.metaKey) && commandKey === 'r') {
         e.preventDefault();
-        setPrimerAlignmentPrimer(null); // clear edit mode
-        if (hasSelection && selectionMode === 'text') {
-          setCreatePrimerSeq(sliceRange(cleanSeq, selStart, selEnd));
-        } else {
-          setCreatePrimerSeq('');
-        }
+        openCreatePrimer(
+          hasSelection && selectionMode === 'text' ? sliceRange(cleanSeq, selStart, selEnd) : '',
+        );
         return;
       }
 
       // --- Cmd/Ctrl+T: Create new feature from selection (or empty) ---
       if ((e.ctrlKey || e.metaKey) && commandKey === 't') {
         e.preventDefault();
-        setFeatureInfoFeature(null); // clear edit mode
-        if (hasSelection && selectionMode === 'text') {
-          // 1-based inclusive location string (user-visible convention)
-          setCreateFeatureLoc(rangeLocString1based(selStart, selEnd, cleanSeq.length));
-        } else {
-          setCreateFeatureLoc('');
-        }
+        openCreateFeature(
+          hasSelection && selectionMode === 'text'
+            ? rangeLocString1based(selStart, selEnd, cleanSeq.length)
+            : '',
+        );
         return;
       }
     };
@@ -2132,6 +2171,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
     setSelStart,
     setTranslationSel,
     translationDragRef,
+    openCreateFeature,
+    openCreatePrimer,
   ]);
 
   useEffect(() => {
@@ -2158,22 +2199,18 @@ const SequenceEditor = React.memo(function SequenceEditor({
   }, [features, featureInfoFeature]);
 
   const createFeature = useCallback(() => {
-    setFeatureInfoFeature(null);
-    if (hasSelection && selectionMode === 'text') {
-      setCreateFeatureLoc(rangeLocString1based(selStart, selEnd, cleanSeq.length));
-    } else {
-      setCreateFeatureLoc('');
-    }
-  }, [hasSelection, selectionMode, selStart, selEnd, cleanSeq]);
+    openCreateFeature(
+      hasSelection && selectionMode === 'text'
+        ? rangeLocString1based(selStart, selEnd, cleanSeq.length)
+        : '',
+    );
+  }, [hasSelection, selectionMode, selStart, selEnd, cleanSeq, openCreateFeature]);
 
   const createPrimer = useCallback(() => {
-    setPrimerAlignmentPrimer(null);
-    if (hasSelection && selectionMode === 'text') {
-      setCreatePrimerSeq(sliceRange(cleanSeq, selStart, selEnd));
-    } else {
-      setCreatePrimerSeq('');
-    }
-  }, [hasSelection, selectionMode, cleanSeq, selStart, selEnd]);
+    openCreatePrimer(
+      hasSelection && selectionMode === 'text' ? sliceRange(cleanSeq, selStart, selEnd) : '',
+    );
+  }, [hasSelection, selectionMode, cleanSeq, selStart, selEnd, openCreatePrimer]);
 
   // --- Search: sequence (both strands, IUPAC) + feature/enzyme/primer names ---
   const [searchNav, setSearchNav] = useState({ query: '', index: -1, total: 0, strand: null });
@@ -2595,8 +2632,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         setHoveredCodon,
         openFeatureMenu,
         selectFeature,
-        setCreateFeatureLoc,
-        setFeatureInfoFeature,
+        setCreateFeatureLoc: agentLocked ? noop : setCreateFeatureLoc,
+        setFeatureInfoFeature: openFeatureEditor,
         rowOf,
         hoveredCodon,
         startTranslationSelection,
@@ -2628,6 +2665,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
       isDraggingRef,
       setHoveredCodon,
       translationDragRef,
+      agentLocked,
+      noop,
+      openFeatureEditor,
     ],
   );
 
@@ -2687,8 +2727,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         setHoveredFeature,
         openFeatureMenu,
         selectFeature,
-        setCreateFeatureLoc,
-        setFeatureInfoFeature,
+        setCreateFeatureLoc: agentLocked ? noop : setCreateFeatureLoc,
+        setFeatureInfoFeature: openFeatureEditor,
       }),
     [
       darkMode,
@@ -2712,6 +2752,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
       rowCounts,
       colVis,
       isDraggingRef,
+      agentLocked,
+      noop,
+      openFeatureEditor,
     ],
   );
 
@@ -2804,8 +2847,8 @@ const SequenceEditor = React.memo(function SequenceEditor({
         primerDimTimerRef,
         clearCursorTimer,
         setPrimerDimActive,
-        setCreatePrimerSeq,
-        setPrimerAlignmentPrimer,
+        setCreatePrimerSeq: agentLocked ? noop : setCreatePrimerSeq,
+        setPrimerAlignmentPrimer: openPrimerEditor,
         enrichedPrimers,
         isDraggingRef,
         topology,
@@ -2851,6 +2894,9 @@ const SequenceEditor = React.memo(function SequenceEditor({
       setTranslationSel,
       topology,
       translationDragRef,
+      agentLocked,
+      noop,
+      openPrimerEditor,
     ],
   );
 
@@ -3432,6 +3478,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
           </svg>
         </div>
         <EditorDialogs
+          agentLocked={agentLocked}
           featureInfoFeature={featureInfoFeature}
           createFeatureLoc={createFeatureLoc}
           setFeatureInfoFeature={setFeatureInfoFeature}

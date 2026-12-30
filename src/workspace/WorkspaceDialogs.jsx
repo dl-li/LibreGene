@@ -40,6 +40,7 @@ function PluginDialog({ plugin, open, ...props }) {
 }
 
 export default function WorkspaceDialogs({
+  agentLocked = false,
   projectId,
   moleculeType,
   isDna,
@@ -107,7 +108,7 @@ export default function WorkspaceDialogs({
     <>
       {isDna && (
         <PrimerOverviewDialog
-          open={primerOverviewOpen}
+          open={!agentLocked && primerOverviewOpen}
           onOpenChange={setPrimerOverviewOpen}
           primers={primers}
           tmParams={tmParams}
@@ -120,7 +121,7 @@ export default function WorkspaceDialogs({
       )}
 
       <DetectFeaturesDialog
-        open={detectFeaturesOpen}
+        open={!agentLocked && detectFeaturesOpen}
         onOpenChange={setDetectFeaturesOpen}
         projectId={projectId}
         features={features}
@@ -129,7 +130,7 @@ export default function WorkspaceDialogs({
 
       {isDna && (
         <MyPrimersDialog
-          open={myPrimersOpen}
+          open={!agentLocked && myPrimersOpen}
           onOpenChange={setMyPrimersOpen}
           myPrimers={myPrimers}
           currentPrimers={primers}
@@ -183,11 +184,12 @@ export default function WorkspaceDialogs({
         )
         .map((plugin) => {
           if (!plugin.dialog && !plugin.dialogLoader) return null;
+          const editsProject = plugin.id === 'alignment' || plugin.id === 'codonOptimization';
           return (
             <PluginDialog
               key={plugin.id}
               plugin={plugin}
-              open={!!pluginDialogs[plugin.dialogKey]}
+              open={!agentLocked || !editsProject ? !!pluginDialogs[plugin.dialogKey] : false}
               onOpenChange={(open) =>
                 setPluginDialogs((prev) => ({
                   ...prev,
@@ -221,7 +223,7 @@ export default function WorkspaceDialogs({
 
       {isDna && (
         <AddAlignmentTextDialog
-          open={alignTextOpen}
+          open={!agentLocked && alignTextOpen}
           onOpenChange={setAlignTextOpen}
           onSubmit={handleAddAlignmentText}
         />
@@ -229,7 +231,7 @@ export default function WorkspaceDialogs({
 
       {/* --- Sequence Edit Dialog --- */}
       <SequenceEditDialog
-        open={editDialog.open}
+        open={!agentLocked && editDialog.open}
         mode={editDialog.mode}
         cursorIndex={editDialog.cursorIndex}
         selStart={editDialog.selStart}
@@ -244,7 +246,7 @@ export default function WorkspaceDialogs({
 
       {/* --- Primer delete confirmation --- */}
       <Dialog
-        open={!!primerDeleteConfirm}
+        open={!agentLocked && !!primerDeleteConfirm}
         onOpenChange={(open) => {
           if (!open) setPrimerDeleteConfirm(null);
         }}

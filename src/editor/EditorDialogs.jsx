@@ -4,6 +4,7 @@ import PrimerAlignmentDialog from '../dialogs/PrimerAlignmentDialog';
 import PrimerDesignDialog from '../plugins/builtin/primerDesign/PrimerDesignDialog';
 
 export default function EditorDialogs({
+  agentLocked = false,
   featureInfoFeature,
   createFeatureLoc,
   setFeatureInfoFeature,
@@ -48,7 +49,7 @@ export default function EditorDialogs({
     <>
       <FeatureInfoDialog
         feature={featureInfoFeature}
-        open={featureInfoFeature !== null || createFeatureLoc !== null}
+        open={!agentLocked && (featureInfoFeature !== null || createFeatureLoc !== null)}
         onOpenChange={(open) => {
           if (!open) {
             setFeatureInfoFeature(null);
@@ -83,7 +84,7 @@ export default function EditorDialogs({
       <PrimerAlignmentDialog
         primer={primerAlignmentPrimer}
         alignmentData={primerAlignmentCache[primerAlignmentPrimer?.id]}
-        open={primerAlignmentPrimer !== null || createPrimerSeq !== null}
+        open={!agentLocked && (primerAlignmentPrimer !== null || createPrimerSeq !== null)}
         onOpenChange={(open) => {
           if (!open) {
             setPrimerAlignmentPrimer(null);
@@ -103,7 +104,7 @@ export default function EditorDialogs({
       />
       <PrimerDesignDialog
         projectId={projectId}
-        open={designDialog !== null}
+        open={!agentLocked && designDialog !== null}
         onOpenChange={(open) => {
           if (!open) setDesignDialog(null);
         }}
