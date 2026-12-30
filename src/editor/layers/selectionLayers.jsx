@@ -199,6 +199,8 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
   sp,
   rowStarts,
   colVis,
+  colRuns,
+  currentSelColor,
   // Bottom-strand baseline offset (0 = double-strand block off): selected
   // bottom-strand characters get the same white overlay.
   bottomY = 0,
@@ -225,33 +227,52 @@ export const SeqSelLayer = React.memo(function SeqSelLayer({
     const row = parseInt(rowStr, 10);
     const sy = getSeqY(row);
     const rowStart = rowStarts[row];
-    const selText = (y, comp, rowSegs) => (
-      <text
-        y={y}
-        fontFamily={monoFont}
-        fontSize="14px"
-        fontWeight="bold"
-        style={{ userSelect: 'none', pointerEvents: 'none' }}
-      >
-        {rowSegs
-          .map((seg) => {
-            const chars = cleanSeq
-              .substring(rowStart + seg.colStart, rowStart + seg.colEnd + 1)
-              .split('');
-            return chars.map((c, i) => (
-              <tspan
-                key={`${seg.colStart + i}`}
-                x={getX(colVis(seg.colStart + i, row)) + cw / 2}
-                textAnchor="middle"
-                fill={bgColor}
-              >
-                {comp ? complement(c) : c}
-              </tspan>
-            ));
-          })
-          .flat()}
-      </text>
-    );
+    const selText = (y, comp, rowSegs) => {
+      const masks = [];
+      for (const seg of rowSegs) {
+        for (const [visStart, len] of colRuns(seg.colStart, seg.colEnd, row)) {
+          masks.push(
+            <rect
+              key={`selmask-${row}-${seg.colStart}-${visStart}`}
+              x={getX(visStart)}
+              y={y - 13}
+              width={len * cw}
+              height={17}
+              fill={currentSelColor}
+            />,
+          );
+        }
+      }
+      return [
+        ...masks,
+        <text
+          key={`seltxt-${row}-${comp ? 'comp' : 'plain'}`}
+          y={y}
+          fontFamily={monoFont}
+          fontSize="14px"
+          fontWeight="bold"
+          style={{ userSelect: 'none', pointerEvents: 'none' }}
+        >
+          {rowSegs
+            .map((seg) => {
+              const chars = cleanSeq
+                .substring(rowStart + seg.colStart, rowStart + seg.colEnd + 1)
+                .split('');
+              return chars.map((c, i) => (
+                <tspan
+                  key={`${seg.colStart + i}`}
+                  x={getX(colVis(seg.colStart + i, row)) + cw / 2}
+                  textAnchor="middle"
+                  fill={bgColor}
+                >
+                  {comp ? complement(c) : c}
+                </tspan>
+              ));
+            })
+            .flat()}
+        </text>,
+      ];
+    };
     const strand = bottomY > 0 ? selectionStrand : null;
     const topComplement = bottomY === 0 && complementNegativeStrand && selectionStrand === '-';
     const showTop = strand !== '-' && byRow[rowStr];

@@ -436,6 +436,7 @@ describe('ordinary strand selection rendering', () => {
     rowStarts: [0],
     colVis: (col) => col,
     colRuns: (start, end) => [[start, end - start + 1]],
+    currentSelColor: '#3e2723',
   };
 
   it.each([
@@ -470,6 +471,16 @@ describe('ordinary strand selection rendering', () => {
     for (const col of [0, 1, 2]) {
       expect(html).toContain(`x="${getX(col) + cw / 2}"`);
     }
+  });
+
+  it('masks underlying colored bases before drawing the complementary selection text', () => {
+    const html = renderToString(
+      <SeqSelLayer {...layerProps} selectionStrand="-" complementNegativeStrand />,
+    );
+    const mask = `<rect x="${getX(0)}" y="27" width="${3 * cw}" height="17" fill="${layerProps.currentSelColor}"></rect>`;
+    expect(html).toContain(mask);
+    expect(html.indexOf(mask)).toBeLessThan(html.indexOf('<text'));
+    expect(html.replace(/<[^>]+>/g, '')).toBe('TAC');
   });
 
   it.each([null, '+'])(
