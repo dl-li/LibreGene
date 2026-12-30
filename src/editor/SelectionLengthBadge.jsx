@@ -6,7 +6,16 @@ import {
   getSelectedPrimerPair,
   primerTmSite,
 } from './primerSelection';
-import { sliceRange, rangeLen, bgColor, peptideMassKda, selectionColor } from '../editorConstants';
+import {
+  sliceRange,
+  rangeLen,
+  linearizeSegments,
+  rangeSegments,
+  sliceSegments,
+  bgColor,
+  peptideMassKda,
+  selectionColor,
+} from '../editorConstants';
 import { NavStateCapsule } from '../components/NavStateNotice';
 import { primerTmForMode } from '../tmParams';
 
@@ -21,6 +30,7 @@ function getSelectionCapsule({
   isEnzymeSelection,
   selStart,
   selEnd,
+  selectionSegments,
   cleanSeq,
   selectedPrimerIds,
   selectedPrimerSiteKeys = [],
@@ -94,8 +104,11 @@ function getSelectionCapsule({
     seqToCopy = sliceRange(cleanSeq, selStart, selEnd);
     bg = enzymeActiveBlue;
   } else if (selectionMode === 'text' && selStart !== null && selEnd !== null) {
-    len = rangeLen(selStart, selEnd, cleanSeq.length);
-    seqToCopy = sliceRange(cleanSeq, selStart, selEnd);
+    const ranges = selectionSegments?.length
+      ? linearizeSegments(selectionSegments, cleanSeq.length)
+      : rangeSegments(selStart, selEnd, cleanSeq.length);
+    seqToCopy = sliceSegments(cleanSeq, ranges);
+    len = seqToCopy.length;
     bg = selectionColor;
   } else {
     return null;

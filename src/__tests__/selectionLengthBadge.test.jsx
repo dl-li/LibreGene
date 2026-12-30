@@ -38,6 +38,49 @@ describe('SelectionLengthBadge', () => {
     expect(html).toContain('z-30');
   });
 
+  it('counts only the selected segments of a segmented feature', () => {
+    const html = renderToString(
+      <SelectionLengthBadge
+        {...textSelection}
+        selStart={0}
+        selEnd={9}
+        selectionSegments={[
+          { start: 0, end: 1 },
+          { start: 6, end: 7 },
+        ]}
+      />,
+    );
+    expect(html).toContain('4 bp · 50% GC');
+  });
+
+  it('excludes gaps and the origin span for origin-wrapping segments', () => {
+    const html = renderToString(
+      <SelectionLengthBadge
+        {...textSelection}
+        selStart={8}
+        selEnd={3}
+        selectionSegments={[
+          { start: 8, end: 9 },
+          { start: 0, end: 0 },
+          { start: 2, end: 3 },
+        ]}
+      />,
+    );
+    expect(html).toContain('5 bp · 20% GC');
+  });
+
+  it('handles a single segment that wraps the origin', () => {
+    const html = renderToString(
+      <SelectionLengthBadge
+        {...textSelection}
+        selStart={8}
+        selEnd={1}
+        selectionSegments={[{ start: 8, end: 1 }]}
+      />,
+    );
+    expect(html).toContain('4 bp · 25% GC');
+  });
+
   it('shows the selected codon bases for translation selections', () => {
     const html = renderToString(
       <SelectionLengthBadge

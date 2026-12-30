@@ -1,5 +1,10 @@
 import { useCallback, useEffect } from 'react';
-import { featureSelRange } from '../editorConstants';
+import {
+  featureSelRange,
+  linearizeSegments,
+  rangeSegments,
+  sliceSegments,
+} from '../editorConstants';
 import { matchedSeqOf, reverseComplement } from './seqUtils';
 import { buildAmplimer, findSelectedPrimer, getSelectedPrimerPair } from './primerSelection';
 import { enzymeFragmentRanges } from './selectionStrand';
@@ -10,19 +15,6 @@ import {
   writeAnnotatedClipboard,
   writePlainClipboard,
 } from '../clipboardAnnotations';
-
-function rangeSegments(start, end, totalLen) {
-  return start <= end
-    ? [{ start, end }]
-    : [
-        { start, end: totalLen - 1 },
-        { start: 0, end },
-      ];
-}
-
-function sliceSegments(seq, segments) {
-  return segments.map((segment) => seq.substring(segment.start, segment.end + 1)).join('');
-}
 
 function positionSegments(positions) {
   const segments = [];
@@ -151,7 +143,9 @@ export default function useEditorClipboard({
       }
 
       if (start === undefined || start === null || end === undefined || end === null) return;
-      const ranges = segments?.length ? segments : rangeSegments(start, end, cleanSeq.length);
+      const ranges = segments?.length
+        ? linearizeSegments(segments, cleanSeq.length)
+        : rangeSegments(start, end, cleanSeq.length);
       const sense = sliceSegments(cleanSeq, ranges);
       if (!sense) return;
       let text = copyMode === 'antisense' ? reverseComplement(sense) : sense;

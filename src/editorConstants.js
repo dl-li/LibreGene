@@ -110,6 +110,29 @@ export function rangeLen(start, end, totalLen) {
   return start <= end ? end - start + 1 : totalLen - start + end + 1;
 }
 
+/** Split wrap-around segments (start > end) into linear pieces at the origin,
+ *  preserving join/display order. */
+export function linearizeSegments(segments, totalLen) {
+  return segments.flatMap(({ start, end }) =>
+    start <= end
+      ? [{ start, end }]
+      : [
+          { start, end: totalLen - 1 },
+          { start: 0, end },
+        ],
+  );
+}
+
+/** Inclusive range as linear segments in displayed order (wrap-aware). */
+export function rangeSegments(start, end, totalLen) {
+  return linearizeSegments([{ start, end }], totalLen);
+}
+
+/** Concatenated sequence of linear segments in their given order. */
+export function sliceSegments(seq, segments) {
+  return segments.map(({ start, end }) => seq.substring(start, end + 1)).join('');
+}
+
 /** Selection range of a feature in join order: first segment's start .. last
  *  segment's end. start > end means the feature crosses the origin. */
 export function featureSelRange(f) {

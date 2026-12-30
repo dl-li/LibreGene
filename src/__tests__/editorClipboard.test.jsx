@@ -173,6 +173,26 @@ describe('useEditorClipboard', () => {
     expect(writeText).toHaveBeenLastCalledWith('CCTT');
   });
 
+  it('copies a single wrapping segment across the origin in join order', () => {
+    const clipboard = renderClipboard({
+      translationSel: null,
+      hasTranslationSelection: false,
+      selectionMode: 'text',
+      hasSelection: true,
+      selStart: 10,
+      selEnd: 2,
+      selectionSegments: [{ start: 10, end: 2 }],
+      selWraps: true,
+      topology: 'circular',
+    });
+
+    clipboard.copySelection();
+    expect(writeText).toHaveBeenLastCalledWith('TTAAA');
+
+    clipboard.copySelection('antisense');
+    expect(writeText).toHaveBeenLastCalledWith('TTTAA');
+  });
+
   it('copies the selected amino acids underlying plus-strand bases across exons', () => {
     renderClipboard({
       cdsFeatureDataRef: {

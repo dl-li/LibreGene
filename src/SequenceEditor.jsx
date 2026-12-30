@@ -3026,6 +3026,7 @@ const SequenceEditor = React.memo(function SequenceEditor({
         isEnzymeSelection={isEnzymeSelection}
         selStart={selStart}
         selEnd={selEnd}
+        selectionSegments={selectionSegments}
         cleanSeq={cleanSeq}
         selectedPrimerIds={selectedPrimerIds}
         selectedPrimerSiteKeys={selectedPrimerSiteKeys}
