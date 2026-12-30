@@ -185,10 +185,17 @@ pub fn parse_gbk(path: &Path) -> io::Result<ProjectData> {
         let kind = f.kind.as_ref();
 
         if kind == "primer_bind" {
-            if let Some(p) = parse_snapgene_primer(f, &sequence) {
-                primers.push(p);
+            // LibreGene writes every normal feature with libregene_feature_id.
+            // A primer_bind carrying that qualifier is a *feature* (e.g. one
+            // imported from SnapGene .dna) and must stay a feature on reload;
+            // only SnapGene-style primer records / foreign primer_bind entries
+            // become Primer entries.
+            if f.qualifier_values("libregene_feature_id").next().is_none() {
+                if let Some(p) = parse_snapgene_primer(f, &sequence) {
+                    primers.push(p);
+                }
+                continue;
             }
-            continue;
         }
 
         // Alignments are persisted as misc_features carrying libregene_align_seq;
@@ -794,9 +801,22 @@ fn serialize_primers_snapgene(project: &ProjectData, record: &mut Seq) {
             loc
         };
 
+        // Keep the authoritative primer identity/sequence in libregene
+        // qualifiers: the SnapGene note only stores a case-normalized
+        // sequence, and without these the primer id/type would be re-derived
+        // on reload.
         let mut qualifiers = vec![
             (Cow::Borrowed("label"), Some(p.name.clone())),
             (Cow::Borrowed("note"), Some(note)),
+            (Cow::Borrowed("libregene_primer_id"), Some(p.id.clone())),
+            (
+                Cow::Borrowed("libregene_primer_type"),
+                Some(p.r#type.clone()),
+            ),
+            (
+                Cow::Borrowed("libregene_primer_seq"),
+                Some(p.primer_seq.clone()),
+            ),
         ];
         if p.hidden {
             qualifiers.push((
@@ -1266,10 +1286,15 @@ fn split_snapgene_primer_seq(seq: &str) -> (String, String) {
 /// Binding sites are recomputed later by the alignment engine.
 fn parse_snapgene_primer(f: &GbFeature, seq: &str) -> Option<Primer> {
     let label = f.qualifier_values("label").next().unwrap_or("unknown");
-    let ptype = match &f.location {
-        Location::Complement(_) => "rev",
-        _ => "fwd",
-    };
+    let ptype = f
+        .qualifier_values("libregene_primer_type")
+        .next()
+        .filter(|t| matches!(*t, "fwd" | "rev"))
+        .map(str::to_string)
+        .unwrap_or_else(|| match &f.location {
+            Location::Complement(_) => "rev".to_string(),
+            _ => "fwd".to_string(),
+        });
 
     let primer_seq = f
         .qualifier_values("libregene_primer_seq")
@@ -1310,7 +1335,7 @@ fn parse_snapgene_primer(f: &GbFeature, seq: &str) -> Option<Primer> {
     Some(Primer {
         id: primer_id.to_string(),
         name: label.to_string(),
-        r#type: ptype.to_string(),
+        r#type: ptype,
         primer_seq,
         hidden: f
             .qualifier_values("libregene_primer_hidden")
@@ -2084,5 +2109,89 @@ ORIGIN
         assert!(text.contains("/libregene_textcolor_top"), "{}", text);
         assert!(!text.contains("/libregene_textcolor_bottom"), "{}", text);
         assert_eq!(parsed.text_colors_top.len(), 1);
+    }
+
+    #[test]
+    fn primer_bind_feature_stays_a_feature_on_roundtrip() {
+        let mut project = tiny_project("linear");
+        project.features = vec![Feature {
+            id: "f_primer_bind".to_string(),
+            name: "legacy_primer_bind".to_string(),
+            start: 1,
+            end: 6,
+            color: "#60A5FA".to_string(),
+            ftype: "primer_bind".to_string(),
+            segments: Vec::new(),
+            strand: "+".to_string(),
+            notes: String::new(),
+            translation: String::new(),
+            qualifiers: Vec::new(),
+        }];
+        project.primers = vec![Primer {
+            id: "real_primer".to_string(),
+            name: "real_primer".to_string(),
+            r#type: "rev".to_string(),
+            primer_seq: "ACGTACGT".to_string(),
+            hidden: false,
+            binding_sites: Vec::new(),
+        }];
+        let path = std::env::temp_dir().join(format!(
+            "libregene_primer_bind_feature_roundtrip_{}.gbk",
+            std::process::id()
+        ));
+        write_gbk(&project, &path).unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(parsed.features.len(), 1, "primer_bind feature must survive");
+        assert_eq!(parsed.features[0].ftype, "primer_bind");
+        assert_eq!(parsed.features[0].id, "f_primer_bind");
+        assert_eq!(parsed.primers.len(), 1);
+        assert_eq!(parsed.primers[0].id, "real_primer");
+        assert_eq!(parsed.primers[0].r#type, "rev");
+        assert_eq!(parsed.primers[0].primer_seq, "ACGTACGT");
+    }
+
+    #[test]
+    fn snapgene_primer_roundtrip_preserves_case_and_identity() {
+        let seq = "TTTTACGTACGTACGTACGTACGT".to_string();
+        let mut project = ProjectData {
+            sequence: seq.clone(),
+            length: seq.len() as i64,
+            topology: "linear".to_string(),
+            molecule_type: "dna".to_string(),
+            primers: vec![Primer {
+                id: "p_keep_id".to_string(),
+                name: "tail_primer".to_string(),
+                r#type: "fwd".to_string(),
+                primer_seq: "AAAAACGTACGTACGTACGTACGT".to_string(),
+                hidden: false,
+                binding_sites: Vec::new(),
+            }],
+            ..Default::default()
+        };
+        crate::primer::recompute(&mut project);
+        assert!(!project.primers[0].binding_sites.is_empty());
+
+        let path = std::env::temp_dir().join(format!(
+            "libregene_primer_case_roundtrip_{}.gbk",
+            std::process::id()
+        ));
+        write_gbk(&project, &path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let parsed = parse_gbk(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+
+        assert!(
+            text.contains("sequence:") && text.contains("aaaaACGTACGTACGTACGTACGT"),
+            "SnapGene note keeps the case-normalized form: {text}"
+        );
+        assert_eq!(parsed.primers.len(), 1);
+        assert_eq!(parsed.primers[0].id, "p_keep_id");
+        assert_eq!(parsed.primers[0].r#type, "fwd");
+        assert_eq!(
+            parsed.primers[0].primer_seq, "AAAAACGTACGTACGTACGTACGT",
+            "libregene qualifier must preserve the exact primer sequence"
+        );
     }
 }
