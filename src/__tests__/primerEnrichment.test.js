@@ -67,6 +67,74 @@ describe('enrichPrimers', () => {
     expect(result.every((p) => p.color === 'var(--primer-multi-site)')).toBe(true);
   });
 
+  it('maps alignment spans and hanging tails to template columns', () => {
+    const [withTail, leadingMismatch, mixedTail] = enrichPrimers(
+      [
+        primer([
+          {
+            templateStart: 80,
+            templateEnd: 96,
+            strand: 1,
+            displayTail: 'AGCCAAA',
+            alignment: {
+              displaySequence: 'ATGGACGCTTCTAAAC',
+              mismatchIndices: [],
+              startOffset: 0,
+            },
+          },
+          {
+            templateStart: 20,
+            templateEnd: 36,
+            strand: 1,
+            displayTail: '',
+            alignment: {
+              displaySequence: 'TTATGGACGCTTCTAAAC',
+              mismatchIndices: [0, 1],
+              startOffset: -2,
+            },
+          },
+          {
+            templateStart: 78,
+            templateEnd: 100,
+            strand: 1,
+            displayTail: 'TT',
+            alignment: {
+              displaySequence: 'GTTTCGTTTGCATAACATTCTGCT',
+              mismatchIndices: [1],
+              startOffset: -2,
+            },
+          },
+        ]),
+      ],
+      'A'.repeat(120),
+    );
+
+    // Hanging 5' tail characters sit immediately left of the aligned span.
+    expect(withTail.matchSegs).toEqual([{ start: 80, end: 95 }]);
+    expect(withTail.mismatchStr).toBe('AGCCAAA');
+    expect(withTail.renderCols.map((col) => col.templateCol)).toEqual(
+      Array.from({ length: 16 }, (_, i) => 80 + i),
+    );
+
+    // Aligned leading mismatches start at templateStart + startOffset.
+    expect(leadingMismatch.matchSegs).toEqual([{ start: 18, end: 35 }]);
+    expect(leadingMismatch.renderCols.map((col) => col.templateCol)).toEqual(
+      Array.from({ length: 18 }, (_, i) => 18 + i),
+    );
+    expect(leadingMismatch.renderCols.slice(0, 2).map((col) => col.kind)).toEqual([
+      'mismatch',
+      'mismatch',
+    ]);
+
+    // A trimmed fringe shifts the aligned span left; the hanging tail sits
+    // immediately before that shifted span.
+    expect(mixedTail.matchSegs).toEqual([{ start: 76, end: 99 }]);
+    expect(mixedTail.mismatchStr).toBe('TT');
+    expect(mixedTail.renderCols.map((col) => col.templateCol)).toEqual(
+      Array.from({ length: 24 }, (_, i) => 76 + i),
+    );
+  });
+
   it('omits hidden primers without removing their data', () => {
     const visible = primer([site(0, 4)]);
     const result = enrichPrimers(

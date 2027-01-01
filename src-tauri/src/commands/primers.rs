@@ -300,7 +300,6 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
         return Err(format!("Primer too short ({}bp < 6bp seed)", plen));
     }
     let seed_len = seed_length.unwrap_or(10).clamp(6, plen.min(20));
-    let expansion: usize = 60;
 
     if plen < seed_len {
         return Err(format!(
@@ -372,51 +371,33 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
 
     for c in &candidates {
         let tp = c.tp_3prime;
-        let raw_start = (tp as i64) - (expansion as i64) - (plen as i64) + seed_len as i64;
-        let win_start = if is_circular {
-            (raw_start.rem_euclid(tlen as i64)) as usize
-        } else {
-            raw_start.max(0) as usize
-        };
-        // Reverse primers extend to the right of tp_3prime (up to plen bases),
-        // so the window must cover that side too, or the alignment display
-        // runs out of template.
-        let win_end = if is_circular {
-            tp + expansion + plen
-        } else {
-            (tp + expansion + plen).min(tlen)
-        };
-
-        let template_region = if is_circular {
-            (raw_start..win_end as i64)
-                .map(|pos| tpl_bytes[pos.rem_euclid(tlen as i64) as usize])
-                .collect()
-        } else {
-            tpl_bytes[win_start..win_end].to_vec()
-        };
         let anchor_len = c.footprint_len;
-        let seed_start = if c.is_rev {
-            tp as i64
-        } else {
-            tp as i64 + 1 - anchor_len as i64
+        let footprint_start = if c.is_rev { tp } else { tp + 1 - anchor_len };
+        let Some(window) = libregene_core::primer::alignment::primer_display_window(
+            tpl_bytes,
+            footprint_start,
+            anchor_len,
+            plen,
+            is_circular,
+        ) else {
+            results.push(fallback_site_json(c, tp, full_primer_tm));
+            continue;
         };
-        let seed_start = if is_circular {
-            seed_start - raw_start
-        } else {
-            seed_start - win_start as i64
-        } as usize;
+        let template_region = &window.template_region;
+        let seed_start = window.seed_start;
+        let win_start = window.window_offset;
 
         let sw_ok = if c.is_rev {
             libregene_core::primer::alignment::align_3prime_seed_constrained_rev(
                 &rev_bytes,
-                &template_region,
+                template_region,
                 anchor_len,
                 seed_start,
             )
             .map(|result| {
                 let text = libregene_core::primer::display::format_alignment_text(
                     &orig_rev_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     "Template",
                     primer_name,
@@ -427,14 +408,14 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
                 );
                 let sw_tm = libregene_core::primer::display::compute_tm_from_alignment_with_params(
                     primer_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     true,
                     tm_params,
                 );
                 let core_tm = libregene_core::primer::display::compute_matched_core_tm_from_alignment_with_params(
                     primer_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     true,
                     tm_params,
@@ -469,14 +450,14 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
         } else {
             libregene_core::primer::alignment::align_3prime_seed_constrained(
                 primer_bytes,
-                &template_region,
+                template_region,
                 anchor_len,
                 seed_start,
             )
             .map(|result| {
                 let text = libregene_core::primer::display::format_alignment_text(
                     orig_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     "Template",
                     primer_name,
@@ -487,14 +468,14 @@ pub(crate) fn compute_primer_alignment_with_sites_sync(
                 );
                 let sw_tm = libregene_core::primer::display::compute_tm_from_alignment_with_params(
                     primer_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     false,
                     tm_params,
                 );
                 let core_tm = libregene_core::primer::display::compute_matched_core_tm_from_alignment_with_params(
                     primer_bytes,
-                    &template_region,
+                    template_region,
                     &result,
                     false,
                     tm_params,

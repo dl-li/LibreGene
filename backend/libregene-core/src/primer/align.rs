@@ -23,7 +23,6 @@ use rayon::prelude::*;
 
 use crate::models::{AlignmentRenderData, Primer, PrimerBindingSite};
 
-use super::alignment::trim_display_edge;
 use super::formatter;
 use super::matcher::{self, DEFAULT_LIMIT};
 use super::thermodynamics;
@@ -209,86 +208,62 @@ fn search_one_strand(
             .collect();
         let three_tail = String::new();
 
-        // Display render data: align the FULL primer with the same engine the
-        // alignment dialog uses, so the editor's per-column display reflects
-        // the real alignment (mismatches, `-` gaps, `··` insertions) instead
-        // of the bare anneal + hanging-tail split. Display-only — the anchor
-        // coordinates, tails and Tm above are untouched. On failure fall back
-        // to the footprint-only display with the whole tail hanging.
-        const DISPLAY_SLACK: usize = 10;
-        let display = if use_complement {
-            // Rev: display walks the primer 3'→5' (reversed) left→right from
-            // the anchor's left edge; the tail context extends rightward.
-            let rev_primer: Vec<u8> = primer_bytes.iter().rev().copied().collect();
-            let w = (plen + DISPLAY_SLACK).min(if is_circular { tlen } else { tlen - t_start });
-            let region = if is_circular {
-                super::alignment::wrap_template_region(tpl_bytes, t_start, (t_start + w) % tlen)
+        // Display render data: run the same seed-anchored alignment the primer
+        // alignment dialog uses (shared template window + fixed 3' footprint),
+        // so the editor's per-column characters and offsets match the matched
+        // display (including a trimmed 5' tail, mismatches, `-` gaps and `··`
+        // insertions). Display-only — the anchor coordinates, tails and Tm
+        // above are untouched. On failure fall back to the footprint-only
+        // display with the whole tail hanging.
+        let display = super::alignment::primer_display_window(
+            tpl_bytes,
+            t_start,
+            site.footprint_len,
+            plen,
+            is_circular,
+        )
+        .and_then(|window| {
+            let (query, ops) = if use_complement {
+                let rev_primer: Vec<u8> = primer_bytes.iter().rev().copied().collect();
+                let result = super::alignment::align_3prime_seed_constrained_rev(
+                    &rev_primer,
+                    &window.template_region,
+                    site.footprint_len,
+                    window.seed_start,
+                )?;
+                (rev_primer, result)
             } else {
-                tpl_bytes[t_start..t_start + w].to_vec()
+                let result = super::alignment::align_3prime_seed_constrained(
+                    primer_bytes,
+                    &window.template_region,
+                    site.footprint_len,
+                    window.seed_start,
+                )?;
+                (primer_bytes.to_vec(), result)
             };
-            super::alignment::align_first_base_constrained_rev(&rev_primer, &region).and_then(
-                |res| {
-                    // Trim the 5' edge (= trailing end in display orientation).
-                    let rops: Vec<_> = res.ops.iter().rev().cloned().collect();
-                    let (start, hang_plus, _) = trim_display_edge(&rops);
-                    let ops: Vec<_> = rops[start..].iter().rev().cloned().collect();
-                    let hang_len = plen - res.primer_end + hang_plus;
-                    if ops.is_empty() {
-                        return None;
-                    }
-                    let (cols, mism) = formatter::display_columns(&ops, &rev_primer);
-                    let hang: String = primer_bytes[..hang_len]
-                        .iter()
-                        .map(|&b| b as char)
-                        .collect();
-                    Some((
-                        AlignmentRenderData {
-                            display_sequence: cols,
-                            mismatch_indices: mism,
-                            start_offset: res.template_start as i64,
-                            ..Default::default()
-                        },
-                        hang,
-                    ))
+            if ops.ops.is_empty() {
+                return None;
+            }
+            let (cols, mism) = formatter::display_columns(&ops.ops, &query);
+            let hang_len = if use_complement {
+                plen.saturating_sub(ops.primer_end)
+            } else {
+                ops.primer_start
+            };
+            let hang: String = primer_bytes[..hang_len]
+                .iter()
+                .map(|&b| b as char)
+                .collect();
+            Some((
+                AlignmentRenderData {
+                    display_sequence: cols,
+                    mismatch_indices: mism,
+                    start_offset: ops.template_start as i64 - window.seed_start as i64,
+                    ..Default::default()
                 },
-            )
-        } else {
-            // Fwd: the window ends at the anchor's 3' end (raw_end, unwrapped).
-            let w = (plen + DISPLAY_SLACK).min(if is_circular { tlen } else { raw_end });
-            let win_start_raw = raw_end as i64 - w as i64;
-            let region = if is_circular {
-                super::alignment::wrap_template_region(
-                    tpl_bytes,
-                    win_start_raw.rem_euclid(tlen as i64) as usize,
-                    raw_end % tlen,
-                )
-            } else {
-                tpl_bytes[win_start_raw as usize..raw_end].to_vec()
-            };
-            super::alignment::align_3prime_constrained(primer_bytes, &region).and_then(|res| {
-                let (start, hang_plus, tpl_skip) = trim_display_edge(&res.ops);
-                let ops = &res.ops[start..];
-                let hang_len = res.primer_start + hang_plus;
-                let ts = res.template_start + tpl_skip;
-                if ops.is_empty() {
-                    return None;
-                }
-                let (cols, mism) = formatter::display_columns(ops, primer_bytes);
-                let hang: String = primer_bytes[..hang_len]
-                    .iter()
-                    .map(|&b| b as char)
-                    .collect();
-                Some((
-                    AlignmentRenderData {
-                        display_sequence: cols,
-                        mismatch_indices: mism,
-                        start_offset: win_start_raw + ts as i64 - t_start as i64,
-                        ..Default::default()
-                    },
-                    hang,
-                ))
-            })
-        };
+                hang,
+            ))
+        });
         let (final_rd, display_tail) = match display {
             Some(d) => d,
             None => {
@@ -831,6 +806,24 @@ mod tests {
         let expected: String = footprint.chars().rev().collect();
         assert_eq!(rev.alignment.display_sequence, expected);
         assert_eq!(rev.display_tail, "ta");
+    }
+
+    #[test]
+    fn test_display_uses_same_seed_anchored_tail_as_alignment_dialog() {
+        // A 5' tail that only pairs upstream through mismatches stays a
+        // hanging tail in both the editor display and the alignment dialog.
+        let primer = "AGCCAAAATGGACGCTTCTAAAC";
+        let template = "AGCTACAGTTATGTCTAGTGTACGTAGTAAAACATCAGTGCACACATTACCTAAGAGCGTGATGGCTATAGGCAGTCTCGATGGACGCTTCTAAACGATCGCGAGGTCGTATGTGGCGGACATACTGGAGTCGACAGACTAGTCAGTCGGGGATGGCATAGAATACACCTAGGGCG";
+        let sites = compute_binding_sites(template, primer, "fwd", "P1", "linear", 0.0);
+        let site = sites
+            .iter()
+            .find(|s| s.strand == 1 && s.template_start == 80)
+            .expect("site");
+        assert_eq!(site.match_score, 16);
+        assert_eq!(site.five_prime_tail, "AGCCAAA");
+        assert_eq!(site.display_tail, "AGCCAAA");
+        assert_eq!(site.alignment.start_offset, 0);
+        assert_eq!(site.alignment.display_sequence, "ATGGACGCTTCTAAAC");
     }
 
     #[test]

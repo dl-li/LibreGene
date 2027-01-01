@@ -190,6 +190,64 @@ pub fn wrap_template_region(template: &[u8], start: usize, end: usize) -> Vec<u8
     }
 }
 
+/// Template context (bp) kept on each side of a primer display alignment.
+pub const PRIMER_DISPLAY_CONTEXT: usize = 60;
+
+/// Template window for the seed-anchored primer display alignment shared by
+/// the editor and the primer alignment dialog. The window covers the fixed 3'
+/// footprint, the full 5' tail and symmetric context on both sides so a
+/// hanging tail never extends past the displayed template.
+pub struct PrimerDisplayWindow {
+    pub template_region: Vec<u8>,
+    /// Offset of the 3' footprint start within `template_region`.
+    pub seed_start: usize,
+    /// First displayed template position for marker formatting (wrapped for
+    /// circular templates).
+    pub window_offset: usize,
+}
+
+pub fn primer_display_window(
+    template: &[u8],
+    template_start: usize,
+    footprint_len: usize,
+    primer_len: usize,
+    is_circular: bool,
+) -> Option<PrimerDisplayWindow> {
+    let tlen = template.len();
+    if tlen == 0 || footprint_len == 0 || primer_len == 0 || template_start >= tlen {
+        return None;
+    }
+    let tail_len = primer_len.saturating_sub(footprint_len);
+    let context = PRIMER_DISPLAY_CONTEXT + tail_len;
+    let raw_start = template_start as i64 - context as i64;
+    let raw_end = template_start as i64 + footprint_len as i64 + context as i64;
+    if is_circular {
+        let len = (raw_end - raw_start) as usize;
+        let mut template_region = Vec::with_capacity(len);
+        for k in 0..len {
+            let pos = (raw_start + k as i64).rem_euclid(tlen as i64) as usize;
+            template_region.push(template[pos]);
+        }
+        Some(PrimerDisplayWindow {
+            template_region,
+            seed_start: context,
+            window_offset: raw_start.rem_euclid(tlen as i64) as usize,
+        })
+    } else {
+        let start = raw_start.max(0) as usize;
+        let end = raw_end.min(tlen as i64) as usize;
+        let seed_start = template_start.checked_sub(start)?;
+        if end <= start || seed_start + footprint_len > end - start {
+            return None;
+        }
+        Some(PrimerDisplayWindow {
+            template_region: template[start..end].to_vec(),
+            seed_start,
+            window_offset: start,
+        })
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Alignment core
 // ---------------------------------------------------------------------------
@@ -317,11 +375,6 @@ fn trim_5prime_fringe(ops: &[AlignedPair], anchor: Option<usize>) -> (usize, usi
         }
     }
     (start, hang, skip)
-}
-
-/// Trim the primer's 5' fringe for display (no guaranteed anchor run).
-pub(crate) fn trim_display_edge(ops: &[AlignedPair]) -> (usize, usize, usize) {
-    trim_5prime_fringe(ops, None)
 }
 
 /// Gotoh semi-global overlap alignment of `query` against `template_region`.

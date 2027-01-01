@@ -1,9 +1,10 @@
 //! Compact flanked-layout alignment display for primers.
 //!
-//! Formats into a 5-line block with 10 bp of template flank on each side of
-//! the aligned region and position markers at its boundaries. The dialog
-//! reorders the block for forward primers (primer on top) so the markers sit
-//! next to the template line and point at it:
+//! Formats into a 5-line block with template flanks extending past the whole
+//! primer (aligned block plus any hanging tails) by 10 bp on each side, and
+//! position markers at the aligned region boundaries. The dialog reorders the
+//! block for forward primers (primer on top) so the markers sit next to the
+//! template line and point at it:
 //!
 //! ```text
 //!           ↑120             ↑136
@@ -22,10 +23,11 @@ use super::thermodynamics::TmParams;
 /// Format an [`AlignmentResult`] into a compact 5-line block.
 ///
 /// Line 1 carries ↑/↓ position markers at the boundaries of the aligned
-/// region (↓ for reverse primers). Line 2 shows the template with up to 10 bp
-/// of flanking sequence on each side. Line 3 has match chars, line 4 the
-/// primer with arrow indicators, line 5 the primer name centred over the
-/// aligned region. The frontend applies colours per line index.
+/// region (↓ for reverse primers). Line 2 shows the template extending to the
+/// primer's unaligned boundaries plus up to 10 bp of flanking sequence on
+/// each side. Line 3 has match chars, line 4 the primer with arrow
+/// indicators, line 5 the primer name centred over the aligned region. The
+/// frontend applies colours per line index.
 ///
 /// `template_len` is the full template length: position numbers wrap modulo
 /// it when `circular`, and it bounds the ellipsis detection at fragment ends.
@@ -56,11 +58,13 @@ pub fn format_alignment_text(
 
     let tpl_b = |p: usize| template_region[p].to_ascii_uppercase() as char;
 
-    // Up to 10 bp of template flank on each side of the aligned block (less
-    // near the edges of a linear template).
+    // Templates flanks extend to cover any unaligned 5'/3' primer tails plus
+    // 10 bp beyond the primer boundaries, so a hanging tail never overhangs
+    // the displayed template.
     const FLANK: usize = 10;
-    let lf = FLANK.min(result.template_start);
-    let rf = FLANK.min(template_region.len().saturating_sub(result.template_end));
+    let lf = (FLANK + left_tail.len()).min(result.template_start);
+    let rf =
+        (FLANK + right_tail.len()).min(template_region.len().saturating_sub(result.template_end));
 
     // Aligned block columns.
     let mut tpl_block = String::new();
@@ -623,7 +627,7 @@ mod tests {
     fn test_format_rev_tail_overhang() {
         // Reverse primer with a non-matching 5' tail: the tail must still be
         // visible as an overhang at the right (5') end of the primer line,
-        // with template flank bases opposite it (up to the 10 bp flank).
+        // with template flank bases opposite it and 10 bp beyond the primer.
         let query = b"CCTCGTTAGTGTCCACTCGTTTTTTGAGCTCGCC";
         let template = b"NNNNGGAGCAATCACAGGTGAGCAAAAAAGCCACCATGGNNNN";
         let result =
@@ -734,6 +738,184 @@ mod tests {
             false,
         );
         assert_eq!(text.lines().nth(2).unwrap().trim(), "||||");
+    }
+
+    fn find_chars(haystack: &[char], needle: &str) -> Option<usize> {
+        let needle: Vec<char> = needle.chars().collect();
+        haystack.windows(needle.len()).position(|w| w == needle)
+    }
+
+    #[test]
+    fn test_format_hanging_fwd_tail_extends_template_flanks() {
+        let core = b"CTCGAGCTCCAGC";
+        let tail = b"gcactagtgatgacgag";
+        let mut primer = tail.to_vec();
+        primer.extend_from_slice(core);
+        let upstream = b"ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG";
+        let downstream = b"TTTTGTTCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG";
+        let mut template = upstream.to_vec();
+        template.extend_from_slice(b"GAGCAAAAAA");
+        template.extend_from_slice(core);
+        template.extend_from_slice(downstream);
+        let core_start = upstream.len() + 10;
+        let sites = crate::primer::align::compute_binding_sites(
+            std::str::from_utf8(&template).unwrap(),
+            std::str::from_utf8(&primer).unwrap(),
+            "fwd",
+            "P1",
+            "linear",
+            0.0,
+        );
+        let site = sites
+            .iter()
+            .find(|s| s.strand == 1 && s.template_start as usize == core_start)
+            .expect("fwd site");
+        assert_eq!(site.match_score as usize, core.len());
+        assert_eq!(site.five_prime_tail.len(), tail.len());
+        let window = crate::primer::alignment::primer_display_window(
+            &template,
+            site.template_start as usize,
+            site.match_score as usize,
+            primer.len(),
+            false,
+        )
+        .expect("window");
+        let result = crate::primer::alignment::align_3prime_seed_constrained(
+            &primer,
+            &window.template_region,
+            site.match_score as usize,
+            window.seed_start,
+        )
+        .expect("alignment");
+        let text = format_alignment_text(
+            &primer,
+            &window.template_region,
+            &result,
+            "Tpl",
+            "P",
+            window.window_offset,
+            false,
+            template.len(),
+            false,
+        );
+        let lines: Vec<&str> = text.lines().collect();
+        let template_line: Vec<char> = lines[1].chars().collect();
+        let primer_line: Vec<char> = lines[3].chars().collect();
+        let core_str = std::str::from_utf8(core).unwrap();
+        let core_col = find_chars(&primer_line, core_str).expect("core in primer line");
+        assert_eq!(
+            find_chars(&template_line, core_str),
+            Some(core_col),
+            "{text}"
+        );
+        let primer_start = find_chars(&primer_line, "gcactagtgatgacgag").expect("tail");
+        let tail_start_col = core_start - tail.len();
+        let under_tail: String = template_line[primer_start..primer_start + tail.len()]
+            .iter()
+            .collect();
+        assert_eq!(
+            under_tail,
+            std::str::from_utf8(&template[tail_start_col..core_start]).unwrap()
+        );
+        let ten_before: String = template_line[primer_start - 10..primer_start]
+            .iter()
+            .collect();
+        assert_eq!(
+            ten_before,
+            std::str::from_utf8(&template[tail_start_col - 10..tail_start_col]).unwrap()
+        );
+        let ten_after: String = template_line[core_col + core.len()..core_col + core.len() + 10]
+            .iter()
+            .collect();
+        assert_eq!(ten_after, std::str::from_utf8(&downstream[..10]).unwrap());
+    }
+
+    #[test]
+    fn test_format_hanging_rev_tail_extends_template_flanks() {
+        let core = b"CTCGAGCTCCAGC";
+        let tail = b"TCAGTG";
+        let mut primer = tail.to_vec();
+        primer.extend_from_slice(core);
+        let rc_core =
+            crate::utils::reverse_complement(std::str::from_utf8(core).unwrap()).into_bytes();
+        let upstream = b"ATCGATCGATCGATCGATCGATCGATCGATCGATCGATCG";
+        let downstream = b"TTTTGTTCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG";
+        let mut template = upstream.to_vec();
+        template.extend_from_slice(b"GAGCAAAAAA");
+        let core_start = template.len();
+        template.extend_from_slice(&rc_core);
+        template.extend_from_slice(b"GAGCAAAAAA");
+        template.extend_from_slice(downstream);
+        let reverse_primer: Vec<u8> = primer.iter().rev().copied().collect();
+        let sites = crate::primer::align::compute_binding_sites(
+            std::str::from_utf8(&template).unwrap(),
+            std::str::from_utf8(&primer).unwrap(),
+            "rev",
+            "P1",
+            "linear",
+            0.0,
+        );
+        let site = sites
+            .iter()
+            .find(|s| s.strand == -1 && s.template_start as usize == core_start)
+            .expect("rev site");
+        assert_eq!(site.match_score as usize, core.len());
+        assert_eq!(site.five_prime_tail, "TCAGTG");
+        let window = crate::primer::alignment::primer_display_window(
+            &template,
+            site.template_start as usize,
+            site.match_score as usize,
+            primer.len(),
+            false,
+        )
+        .expect("window");
+        let result = crate::primer::alignment::align_3prime_seed_constrained_rev(
+            &reverse_primer,
+            &window.template_region,
+            site.match_score as usize,
+            window.seed_start,
+        )
+        .expect("alignment");
+        let text = format_alignment_text(
+            &reverse_primer,
+            &window.template_region,
+            &result,
+            "Tpl",
+            "P",
+            window.window_offset,
+            true,
+            template.len(),
+            false,
+        );
+        let lines: Vec<&str> = text.lines().collect();
+        let template_line: Vec<char> = lines[1].chars().collect();
+        let primer_line: Vec<char> = lines[3].chars().collect();
+        let rev_core: String = std::str::from_utf8(core).unwrap().chars().rev().collect();
+        let core_col = find_chars(&primer_line, &rev_core).expect("core in primer line");
+        let rev_tail: String = "TCAGTG".chars().rev().collect();
+        let tail_col = find_chars(&primer_line, &rev_tail).expect("tail in primer line");
+        assert_eq!(tail_col, core_col + core.len());
+        let aligned_end = core_start + core.len();
+        let under_tail: String = template_line[tail_col..tail_col + tail.len()]
+            .iter()
+            .collect();
+        assert_eq!(
+            under_tail,
+            std::str::from_utf8(&template[aligned_end..aligned_end + tail.len()]).unwrap()
+        );
+        let ten_after: String = template_line[tail_col + tail.len()..tail_col + tail.len() + 10]
+            .iter()
+            .collect();
+        assert_eq!(
+            ten_after,
+            std::str::from_utf8(&template[aligned_end + tail.len()..aligned_end + tail.len() + 10])
+                .unwrap()
+        );
+        let ten_before: String = template_line[core_col - 10..core_col].iter().collect();
+        assert_eq!(
+            ten_before,
+            std::str::from_utf8(&template[core_start - 10..core_start]).unwrap()
+        );
     }
 
     #[test]
