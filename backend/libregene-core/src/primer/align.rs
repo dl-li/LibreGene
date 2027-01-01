@@ -23,6 +23,7 @@ use rayon::prelude::*;
 
 use crate::models::{AlignmentRenderData, Primer, PrimerBindingSite};
 
+use super::alignment::trim_display_edge;
 use super::formatter;
 use super::matcher::{self, DEFAULT_LIMIT};
 use super::thermodynamics;
@@ -318,73 +319,6 @@ fn search_one_strand(
     }
 
     results
-}
-
-// ---------------------------------------------------------------------------
-// Display edge trimming
-// ---------------------------------------------------------------------------
-
-/// Minimum run of consecutive matches that anchors the primer's 5' edge on
-/// the display. A shorter edge run that only aligns via indels is
-/// incidental; it dissolves into the hanging tail instead of forcing `-` /
-/// `··` placeholders.
-const MIN_EDGE_RUN: usize = 8;
-
-/// Trim the primer's 5' edge (index-0 side of `ops`) for display:
-/// hang edge insertion runs, drop deletion columns left dangling under the
-/// overhang, and dissolve an incidental fringe (a short match run that only
-/// aligns via indels) into the hanging tail. A fringe of matches and
-/// mismatches without indels stays aligned.
-///
-/// Returns (ops_start, extra_hang_bases, template_columns_skipped).
-fn trim_display_edge(ops: &[super::alignment::AlignedPair]) -> (usize, usize, usize) {
-    use super::alignment::Op;
-    let mut start = 0;
-    let mut hang = 0;
-    let mut skip = 0;
-    loop {
-        let ins = ops[start..].iter().take_while(|p| p.op == Op::Ins).count();
-        if ins > 0 {
-            hang += ins;
-            start += ins;
-            continue;
-        }
-        if hang > 0 {
-            let del = ops[start..].iter().take_while(|p| p.op == Op::Del).count();
-            if del > 0 {
-                skip += del;
-                start += del;
-                continue;
-            }
-        }
-        break;
-    }
-    let rest = &ops[start..];
-    let mut i = 0;
-    let run_start = loop {
-        while i < rest.len() && rest[i].op != Op::Match {
-            i += 1;
-        }
-        let s = i;
-        while i < rest.len() && rest[i].op == Op::Match {
-            i += 1;
-        }
-        if i - s >= MIN_EDGE_RUN {
-            break Some(s);
-        }
-        if i >= rest.len() {
-            break None;
-        }
-    };
-    if let Some(rs) = run_start {
-        let fringe = &rest[..rs];
-        if fringe.iter().any(|p| matches!(p.op, Op::Ins | Op::Del)) {
-            hang += fringe.iter().filter(|p| p.op != Op::Del).count();
-            skip += fringe.iter().filter(|p| p.op != Op::Ins).count();
-            start += rs;
-        }
-    }
-    (start, hang, skip)
 }
 
 // ---------------------------------------------------------------------------

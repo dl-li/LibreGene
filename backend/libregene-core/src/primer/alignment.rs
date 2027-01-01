@@ -9,6 +9,10 @@
 //! base), so chance matches (+2) cannot fund frameshifted mismatch drift.
 //! The traceback walks the DP as a state machine, so gap runs rebuild
 //! contiguously instead of shattering around coincidental ties.
+//! The 5' fringe is trimmed after traceback: a 5' tail that only aligns via
+//! indels before any solid match run dissolves into the hanging tail, while
+//! genuine internal indels remain supported by the flanking matches. The
+//! fixed 3' seed of the seed-constrained alignments is never trimmed.
 //!
 //! IUPAC ambiguous bases are handled via the [`super::iupac`] module:
 //! exact matches score fully, ambiguous matches (e.g. R-Y) score partially,
@@ -245,6 +249,79 @@ fn step_score(a: u8, b: u8, mode: OverlapMode) -> (i32, bool) {
     } else {
         (MISMATCH, false)
     }
+}
+
+/// Minimum run of consecutive matches that anchors a primer's 5' edge. A
+/// shorter fringe that only aligns via indels is incidental; it dissolves
+/// into the hanging tail instead of forcing `-` / `··` placeholders.
+const MIN_EDGE_RUN: usize = 8;
+
+/// Trim the 5' edge (index-0 side of `ops`): hang edge insertion runs, drop
+/// deletion columns left dangling under the overhang, and dissolve an
+/// incidental fringe (a short match run that only aligns via indels) into
+/// the hanging tail. A fringe of matches and mismatches without indels stays
+/// aligned.
+///
+/// `anchor` is an index whose following columns are a guaranteed match run
+/// (the fixed 3' seed). Without it the scan stops at the end of `ops`.
+///
+/// Returns (ops_start, extra_hang_bases, template_columns_skipped).
+fn trim_5prime_fringe(ops: &[AlignedPair], anchor: Option<usize>) -> (usize, usize, usize) {
+    let mut start = 0;
+    let mut hang = 0;
+    let mut skip = 0;
+    loop {
+        let ins = ops[start..].iter().take_while(|p| p.op == Op::Ins).count();
+        if ins > 0 {
+            hang += ins;
+            start += ins;
+            continue;
+        }
+        if hang > 0 {
+            let del = ops[start..].iter().take_while(|p| p.op == Op::Del).count();
+            if del > 0 {
+                skip += del;
+                start += del;
+                continue;
+            }
+        }
+        break;
+    }
+    let rest = &ops[start..];
+    let rest_anchor = anchor.map(|a| a.saturating_sub(start).min(rest.len()));
+    let limit = rest_anchor.unwrap_or(rest.len());
+    let mut i = 0;
+    let mut run_start = None;
+    while i < limit {
+        while i < limit && rest[i].op != Op::Match {
+            i += 1;
+        }
+        let s = i;
+        while i < rest.len() && rest[i].op == Op::Match {
+            i += 1;
+        }
+        if i - s >= MIN_EDGE_RUN && s < limit {
+            run_start = Some(s);
+            break;
+        }
+        if i >= limit {
+            break;
+        }
+    }
+    if let Some(rs) = run_start.or(rest_anchor) {
+        let fringe = &rest[..rs];
+        if fringe.iter().any(|p| matches!(p.op, Op::Ins | Op::Del)) {
+            hang += fringe.iter().filter(|p| p.op != Op::Del).count();
+            skip += fringe.iter().filter(|p| p.op != Op::Ins).count();
+            start += rs;
+        }
+    }
+    (start, hang, skip)
+}
+
+/// Trim the primer's 5' fringe for display (no guaranteed anchor run).
+pub(crate) fn trim_display_edge(ops: &[AlignedPair]) -> (usize, usize, usize) {
+    trim_5prime_fringe(ops, None)
 }
 
 /// Gotoh semi-global overlap alignment of `query` against `template_region`.
@@ -585,6 +662,7 @@ pub fn align_3prime_seed_constrained(
     .filter(supported_tail);
     let mut ops = tail.as_ref().map(|r| r.ops.clone()).unwrap_or_default();
     let mut score = tail.as_ref().map(|r| r.score).unwrap_or(0);
+    let seed_ops_start = ops.len();
     for k in 0..seed_len {
         let primer_pos = tail_len + k;
         let template_pos = seed_start + k;
@@ -600,14 +678,22 @@ pub fn align_3prime_seed_constrained(
             template_pos: Some(template_pos),
         });
     }
+    let mut primer_start = tail.as_ref().map(|r| r.primer_start).unwrap_or(tail_len);
+    let mut template_start = tail
+        .as_ref()
+        .map(|r| r.template_start)
+        .unwrap_or(seed_start);
+    let (start, hang_plus, tpl_skip) = trim_5prime_fringe(&ops, Some(seed_ops_start));
+    if start > 0 {
+        ops.drain(..start);
+        primer_start += hang_plus;
+        template_start += tpl_skip;
+    }
     Some(AlignmentResult {
         ops,
-        primer_start: tail.as_ref().map(|r| r.primer_start).unwrap_or(tail_len),
+        primer_start,
         primer_end: primer.len(),
-        template_start: tail
-            .as_ref()
-            .map(|r| r.template_start)
-            .unwrap_or(seed_start),
+        template_start,
         template_end: seed_start + seed_len,
         score,
         last_3prime_aligned_pos: None,
@@ -661,6 +747,7 @@ pub fn align_3prime_seed_constrained_rev(
             last_3prime_aligned_pos: None,
         }
     });
+    let tail_ops_len = tail.as_ref().map(|r| r.ops.len()).unwrap_or(0);
     let mut ops = Vec::new();
     let mut score = 0;
     for (k, &primer_base) in reversed_primer.iter().take(seed_len).enumerate() {
@@ -685,18 +772,30 @@ pub fn align_3prime_seed_constrained_rev(
             template_pos: pair.template_pos.map(|p| p + tail_template_start),
         }));
     }
+    let mut primer_end = tail
+        .as_ref()
+        .map(|r| seed_len + r.primer_end)
+        .unwrap_or(seed_len);
+    let mut template_end = tail
+        .as_ref()
+        .map(|r| tail_template_start + r.template_end)
+        .unwrap_or(tail_template_start);
+    // In reversed-primer display order the original 5' end is the trailing
+    // side, so trim with the ops reversed and map the dropped fringe back to
+    // the right boundary.
+    let reversed_ops: Vec<AlignedPair> = ops.iter().rev().cloned().collect();
+    let (start, hang_plus, tpl_skip) = trim_5prime_fringe(&reversed_ops, Some(tail_ops_len));
+    if start > 0 {
+        ops.truncate(ops.len() - start);
+        primer_end -= hang_plus;
+        template_end -= tpl_skip;
+    }
     Some(AlignmentResult {
         ops,
         primer_start: 0,
-        primer_end: tail
-            .as_ref()
-            .map(|r| seed_len + r.primer_end)
-            .unwrap_or(seed_len),
+        primer_end,
         template_start: seed_start,
-        template_end: tail
-            .as_ref()
-            .map(|r| tail_template_start + r.template_end)
-            .unwrap_or(tail_template_start),
+        template_end,
         score,
         last_3prime_aligned_pos: None,
     })
@@ -937,5 +1036,160 @@ mod tests {
         assert_eq!(result.template_end, 4);
         assert_eq!(result.ops.len(), 4);
         assert!(result.ops.iter().all(|pair| pair.op == Op::Match));
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_dissolves_gapped_forward_tail() {
+        // A 5' tail whose bases only match upstream through gapped columns
+        // hangs as a tail instead of forcing `-` / `+` ops before the seed.
+        let seed = b"CGTACGCTAGCGATCGATCG";
+        let tail = b"ACGTACGG";
+        let template_tail = b"GGGACGTACTTT";
+        let mut primer = tail.to_vec();
+        primer.extend_from_slice(seed);
+        let mut template = template_tail.to_vec();
+        template.extend_from_slice(seed);
+        template.extend_from_slice(b"TTTTTTTTTT");
+        let result =
+            align_3prime_seed_constrained(&primer, &template, seed.len(), template_tail.len())
+                .expect("seed alignment");
+        assert_eq!(result.primer_start, tail.len());
+        assert_eq!(result.template_start, template_tail.len());
+        assert_eq!(result.ops.len(), seed.len());
+        assert!(result.ops.iter().all(|pair| pair.op == Op::Match));
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_dissolves_gapped_reverse_tail() {
+        let seed = b"CGTACGCTAGCGATCGATCG";
+        let primer_tail = b"ACGTACGG";
+        let template_tail = b"GGGACGTACTTT";
+        let rc = |s: &[u8]| -> Vec<u8> {
+            s.iter()
+                .rev()
+                .map(|&b| crate::utils::complement_char(b as char) as u8)
+                .collect()
+        };
+        let mut reversed_primer: Vec<u8> = seed.iter().rev().copied().collect();
+        reversed_primer.extend(primer_tail.iter().rev().copied());
+        let mut template = b"GGGGGGGGGG".to_vec();
+        template.extend(rc(seed));
+        template.extend(rc(template_tail));
+        template.extend_from_slice(b"TTTTTTTTTT");
+        let result = align_3prime_seed_constrained_rev(&reversed_primer, &template, seed.len(), 10)
+            .expect("reverse seed alignment");
+        assert_eq!(result.primer_start, 0);
+        assert_eq!(result.primer_end, seed.len());
+        assert_eq!(result.template_start, 10);
+        assert_eq!(result.template_end, 10 + seed.len());
+        assert_eq!(result.ops.len(), seed.len());
+        assert!(result.ops.iter().all(|pair| pair.op == Op::Match));
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_keeps_internal_forward_indels() {
+        let seed = b"CGTACGCTAGCGATCGATCG";
+        let flank = b"TTAACCGG";
+
+        let insertion = b"ACACA";
+        let mut primer = flank.to_vec();
+        primer.extend_from_slice(insertion);
+        primer.extend_from_slice(seed);
+        let mut template = flank.to_vec();
+        template.extend_from_slice(seed);
+        let inserted = align_3prime_seed_constrained(&primer, &template, seed.len(), flank.len())
+            .expect("insertion alignment");
+        assert_eq!(inserted.primer_start, 0);
+        assert_eq!(inserted.primer_end, primer.len());
+        assert_eq!(inserted.template_start, 0);
+        assert_eq!(inserted.template_end, template.len());
+        assert_eq!(
+            inserted
+                .ops
+                .iter()
+                .filter(|pair| pair.op == Op::Ins)
+                .count(),
+            insertion.len()
+        );
+
+        let extra = b"AA";
+        let mut primer = flank.to_vec();
+        primer.extend_from_slice(seed);
+        let mut template = flank.to_vec();
+        template.extend_from_slice(extra);
+        template.extend_from_slice(seed);
+        let deleted = align_3prime_seed_constrained(
+            &primer,
+            &template,
+            seed.len(),
+            flank.len() + extra.len(),
+        )
+        .expect("deletion alignment");
+        assert_eq!(deleted.primer_start, 0);
+        assert_eq!(deleted.primer_end, primer.len());
+        assert_eq!(deleted.template_start, 0);
+        assert_eq!(deleted.template_end, template.len());
+        assert_eq!(
+            deleted.ops.iter().filter(|pair| pair.op == Op::Del).count(),
+            extra.len()
+        );
+    }
+
+    #[test]
+    fn test_seed_constrained_alignment_keeps_internal_reverse_indels() {
+        let seed = b"CGTACGCTAGCGATCGATCG";
+        let flank = b"TTAACCGG";
+        let rc = |s: &[u8]| -> Vec<u8> {
+            s.iter()
+                .rev()
+                .map(|&b| crate::utils::complement_char(b as char) as u8)
+                .collect()
+        };
+
+        let insertion = b"ACACA";
+        let mut primer = flank.to_vec();
+        primer.extend_from_slice(insertion);
+        primer.extend_from_slice(seed);
+        let reversed_primer: Vec<u8> = primer.iter().rev().copied().collect();
+        let mut template = b"GGGGGGGGGG".to_vec();
+        template.extend(rc(seed));
+        template.extend(rc(flank));
+        template.extend_from_slice(b"TTTTTTTTTT");
+        let inserted =
+            align_3prime_seed_constrained_rev(&reversed_primer, &template, seed.len(), 10)
+                .expect("reverse insertion alignment");
+        assert_eq!(inserted.primer_start, 0);
+        assert_eq!(inserted.primer_end, reversed_primer.len());
+        assert_eq!(inserted.template_end, 10 + seed.len() + flank.len());
+        assert_eq!(
+            inserted
+                .ops
+                .iter()
+                .filter(|pair| pair.op == Op::Ins)
+                .count(),
+            insertion.len()
+        );
+
+        let extra = b"AA";
+        let mut primer = flank.to_vec();
+        primer.extend_from_slice(seed);
+        let reversed_primer: Vec<u8> = primer.iter().rev().copied().collect();
+        let mut template = b"GGGGGGGGGG".to_vec();
+        template.extend(rc(seed));
+        template.extend(rc(&[flank.as_slice(), extra.as_slice()].concat()));
+        template.extend_from_slice(b"TTTTTTTTTT");
+        let deleted =
+            align_3prime_seed_constrained_rev(&reversed_primer, &template, seed.len(), 10)
+                .expect("reverse deletion alignment");
+        assert_eq!(deleted.primer_start, 0);
+        assert_eq!(deleted.primer_end, reversed_primer.len());
+        assert_eq!(
+            deleted.template_end,
+            10 + seed.len() + flank.len() + extra.len()
+        );
+        assert_eq!(
+            deleted.ops.iter().filter(|pair| pair.op == Op::Del).count(),
+            extra.len()
+        );
     }
 }

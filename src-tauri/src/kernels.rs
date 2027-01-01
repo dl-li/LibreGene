@@ -2300,6 +2300,38 @@ mod tests {
 
     #[test]
     fn primer_alignment_gap_disables_alignment_tm_mode() {
+        // A genuine two-base deletion in the primer body (template supplies
+        // two extra bases between the 5' flank and the fixed 3' seed) still
+        // renders gap columns and disables the alignment-based Tm mode.
+        let seed = "CGTACGCTAGCGATCGATCG";
+        let flank = "TTAACCGGTT";
+        let primer = format!("{flank}{seed}");
+        let template = format!("GGGGGGGGGG{flank}AA{seed}TTTTTTTTTT");
+        let params = libregene_core::primer::thermodynamics::TmParams::default();
+        let res = compute_primer_alignment_sync(
+            &template,
+            false,
+            "deletion-primer",
+            &primer,
+            None,
+            &params,
+        )
+        .unwrap();
+        let cur = &res["current"];
+
+        assert_eq!(cur["alignmentTmAvailable"], serde_json::json!(false));
+        assert_eq!(cur["alignmentHasGaps"], serde_json::json!(true));
+        assert_eq!(cur["perfectMatch"], serde_json::json!(false));
+        assert_eq!(
+            cur["tmOptions"]["alignment"],
+            cur["tmOptions"]["annealCore"]
+        );
+    }
+
+    #[test]
+    fn primer_alignment_does_not_force_gaps_into_five_prime_tail() {
+        // mEGFP F carries a 5' tail "GTCACT" whose bases only match upstream
+        // through gapped columns; the tail must hang instead of adding gaps.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
@@ -2322,12 +2354,23 @@ mod tests {
         .unwrap();
         let cur = &res["current"];
 
-        assert_eq!(cur["alignmentTmAvailable"], serde_json::json!(false));
-        assert_eq!(cur["alignmentHasGaps"], serde_json::json!(true));
+        assert_eq!(cur["alignmentHasGaps"], serde_json::json!(false));
         assert_eq!(cur["perfectMatch"], serde_json::json!(false));
-        assert_eq!(
-            cur["tmOptions"]["alignment"],
-            cur["tmOptions"]["annealCore"]
+        let alignment = cur["alignment"].as_str().expect("alignment text missing");
+        assert!(
+            alignment.contains("gtcact"),
+            "5' tail must remain visible:\n{}",
+            alignment
+        );
+        assert!(
+            !alignment.contains('-'),
+            "5' tail must not be forced into deletion columns:\n{}",
+            alignment
+        );
+        assert!(
+            alignment.contains("||||||||||||||||||||||||||"),
+            "the full 26 bp footprint must stay matched:\n{}",
+            alignment
         );
     }
 
