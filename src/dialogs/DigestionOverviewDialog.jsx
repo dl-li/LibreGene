@@ -15,6 +15,7 @@ import {
   ENZYME_FILTER_OPTIONS,
   buildDigestionRows,
   formatDigestionCutPosition,
+  methylationImpactText,
   sortDigestionRows,
 } from '../enzymeDigestion';
 import { findProviderEntry, hasProvider } from '../enzymeProviders';
@@ -184,62 +185,66 @@ export default function DigestionOverviewDialog({
               </div>
               <div role="rowgroup" className="min-h-0 flex-1 overflow-auto">
                 <div className="w-max min-w-full">
-                  {rows.map((enzyme) => (
-                    <div
-                      role="row"
-                      key={enzyme.name}
-                      className="group flex w-full border-t border-border/40"
-                    >
+                  {rows.map((enzyme) => {
+                    const methylationImpact = methylationImpactText(enzyme, t);
+                    return (
                       <div
-                        role="cell"
-                        className="sticky left-0 z-10 w-44 shrink-0 border-r border-border/60 bg-card px-4 py-2.5 whitespace-nowrap group-hover:bg-muted"
+                        role="row"
+                        key={enzyme.name}
+                        className="group flex w-full border-t border-border/40"
                       >
-                        <EnzymeName enzyme={enzyme} ligatures={enzymeLabelLigatures} />
+                        <div
+                          role="cell"
+                          title={methylationImpact || undefined}
+                          className="sticky left-0 z-10 w-44 shrink-0 border-r border-border/60 bg-card px-4 py-2.5 whitespace-nowrap group-hover:bg-muted"
+                        >
+                          <EnzymeName enzyme={enzyme} ligatures={enzymeLabelLigatures} />
+                        </div>
+                        <div
+                          role="cell"
+                          className="flex items-center whitespace-nowrap px-4 py-2 group-hover:bg-muted/50"
+                        >
+                          {enzyme.cuts.length ? (
+                            <div className="flex w-max flex-nowrap items-center gap-1.5">
+                              <span className="w-6 text-center font-mono text-xs text-muted-foreground tabular-nums">
+                                {enzyme.cuts.length}
+                              </span>
+                              {enzyme.cuts.map((cut) => {
+                                const position = formatDigestionCutPosition(cut, sequenceLength);
+                                return (
+                                  <button
+                                    key={cut}
+                                    type="button"
+                                    title={t('Jump to cut {position}', { position })}
+                                    aria-label={t('Go to {name} cut at {position}', {
+                                      name: enzyme.name,
+                                      position,
+                                    })}
+                                    onClick={(event) => {
+                                      if (event.detail <= 1) onCutSelect?.(cut);
+                                    }}
+                                    onDoubleClick={() => onCutSelect?.(cut, { close: true })}
+                                    className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs text-blue-800 ring-1 ring-blue-600/20 transition-colors outline-none ring-inset hover:bg-blue-100 focus-visible:ring-2 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25 dark:hover:bg-blue-950"
+                                  >
+                                    {position}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 py-0.5">
+                              <span className="w-6 text-center font-mono text-xs text-muted-foreground tabular-nums">
+                                0
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                <T>{'No cut sites'}</T>
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div
-                        role="cell"
-                        className="flex items-center whitespace-nowrap px-4 py-2 group-hover:bg-muted/50"
-                      >
-                        {enzyme.cuts.length ? (
-                          <div className="flex w-max flex-nowrap items-center gap-1.5">
-                            <span className="w-6 text-center font-mono text-xs text-muted-foreground tabular-nums">
-                              {enzyme.cuts.length}
-                            </span>
-                            {enzyme.cuts.map((cut) => {
-                              const position = formatDigestionCutPosition(cut, sequenceLength);
-                              return (
-                                <button
-                                  key={cut}
-                                  type="button"
-                                  title={t('Jump to cut {position}', { position })}
-                                  aria-label={t('Go to {name} cut at {position}', {
-                                    name: enzyme.name,
-                                    position,
-                                  })}
-                                  onClick={(event) => {
-                                    if (event.detail <= 1) onCutSelect?.(cut);
-                                  }}
-                                  onDoubleClick={() => onCutSelect?.(cut, { close: true })}
-                                  className="shrink-0 rounded bg-blue-50 px-1.5 py-0.5 font-mono text-xs text-blue-800 ring-1 ring-blue-600/20 transition-colors outline-none ring-inset hover:bg-blue-100 focus-visible:ring-2 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/25 dark:hover:bg-blue-950"
-                                >
-                                  {position}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 py-0.5">
-                            <span className="w-6 text-center font-mono text-xs text-muted-foreground tabular-nums">
-                              0
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              <T>{'No cut sites'}</T>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                   {rows.length === 0 && (
                     <div className="sticky left-0 min-w-full border-t border-border/40 py-8 text-center text-sm text-muted-foreground">
                       <T>{'No enzymes in this set'}</T>

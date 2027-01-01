@@ -1,7 +1,7 @@
 {
   "id": "gel",
   "name": "Digest and Run Gel",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "dl-li",
   "description": "In-silico restriction digest and gel electrophoresis simulation",
   "entry": "index.js",
@@ -30,7 +30,7 @@
   "hostContract": {
     "styling": "Tailwind CSS with shadcn-style theme tokens (bg-card, bg-foreground, text-muted-foreground, border-border, bg-accent, bg-muted, ring-ring, accent-primary)",
     "sequence": "Plain DNA string",
-    "enzymes": "Per-site restriction enzyme list from project data: [{ name, recSeq, cutIndex, botCutIndex, cutType?, methylationBlocked? }]; cutIndex is the 0-based position the cut falls before",
+    "enzymes": "Per-site restriction enzyme list from project data: [{ name, recSeq, cutIndex, botCutIndex, cutType?, methylationBlocked?, methylationSources?, methylationRequired?, methylRequiredSources? }]; cutIndex is the 0-based position the cut falls before. Enzymes with a blocked site (methylationBlocked) or an unmet methylation requirement (methylationRequired with methylRequiredSources) are inactive and render gray with a hover explanation, but stay selectable",
     "topology": "'circular' | 'linear'",
     "enzymeFilter": "Editor's current enzyme-set filter; seeds the default enzyme group. Without it the plugin falls back to localStorage `enzymeFilter`, then 'unique+twice'",
     "enzymeLabelLigatures": "Whether enzyme names use handwritten contextual ligatures; defaults to false"

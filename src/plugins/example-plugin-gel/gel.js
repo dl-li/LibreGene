@@ -77,7 +77,7 @@ function isIIS(e) {
 }
 
 // Group the per-site enzyme list (project data `enzymes`) into per-enzyme
-// entries: { name, recSeq, cutType, cuts[], blocked, gray, iis }.
+// entries: { name, recSeq, cutType, cuts[], iis, ...methylation state }.
 export function groupEnzymeSites(enzymes) {
   const byName = new Map();
   for (const e of enzymes || []) {
@@ -99,6 +99,13 @@ export function groupEnzymeSites(enzymes) {
         blocked: false,
         gray: false,
         iis: false,
+        siteCount: 0,
+        blockedSites: 0,
+        requiredSites: 0,
+        methylationBlocked: false,
+        methylationRequired: false,
+        methylationSources: [],
+        methylRequiredSources: [],
       };
       byName.set(e.name, g);
     }
@@ -109,15 +116,59 @@ export function groupEnzymeSites(enzymes) {
     for (const pair of pairs) {
       if (!g.cuts.includes(pair.topCutIndex)) g.cuts.push(pair.topCutIndex);
     }
-    if (e.methylationBlocked) g.blocked = true;
-    if (e.methylationBlocked || (e.methylationRequired && e.methylRequiredSources?.length))
-      g.gray = true;
+    g.siteCount += 1;
+    if (e.methylationBlocked) {
+      g.blocked = true;
+      g.methylationBlocked = true;
+      g.blockedSites += 1;
+      for (const source of e.methylationSources || []) {
+        if (source && !g.methylationSources.includes(source)) g.methylationSources.push(source);
+      }
+    }
+    if (e.methylationRequired && e.methylRequiredSources?.length) {
+      g.methylationRequired = true;
+      g.requiredSites += 1;
+      for (const source of e.methylRequiredSources) {
+        if (source && !g.methylRequiredSources.includes(source))
+          g.methylRequiredSources.push(source);
+      }
+    }
     if (isIIS(e)) g.iis = true;
   }
   const groups = [...byName.values()];
-  for (const g of groups) g.cuts.sort((a, b) => a - b);
+  for (const g of groups) {
+    g.cuts.sort((a, b) => a - b);
+    g.gray = g.methylationBlocked || g.methylationRequired;
+  }
   groups.sort((a, b) => a.name.localeCompare(b.name));
   return groups;
+}
+
+export function methylationImpactText(g, t = (text) => text) {
+  const total = g?.siteCount || 0;
+  const impact = [];
+  const append = (affected, sources, blocked) => {
+    if (!affected) return;
+    const named = (sources || []).filter((source) => source && source !== 'Methylation').join('/');
+    let detail;
+    if (blocked) {
+      detail = named
+        ? t('blocked by {sources} methylation', { sources: named })
+        : t('methylation blocked');
+    } else {
+      detail = named
+        ? t('requires {sources} methylation', { sources: named })
+        : t('requires methylation');
+    }
+    if (total > 1) {
+      detail = t('{detail} ({affected}/{total} sites)', { detail, affected, total });
+    }
+    impact.push(detail);
+  };
+  append(g?.methylationBlocked ? g.blockedSites || 1 : 0, g?.methylationSources, true);
+  append(g?.methylationRequired ? g.requiredSites || 1 : 0, g?.methylRequiredSources, false);
+  if (!impact.length) return '';
+  return t('Methylation impact: {detail}', { detail: impact.join('; ') });
 }
 
 // Editor enzyme-filter semantics, mirrored locally so the plugin stays
@@ -189,6 +240,11 @@ export function categorizeEnzymes(groups) {
     else other.push(g);
   }
   return { single, double, other };
+}
+
+export function toggleEnzymeSelection(selected, name, max) {
+  if (selected.includes(name)) return selected.filter((n) => n !== name);
+  return selected.length < max ? [...selected, name] : selected;
 }
 
 // Fragments produced by cutting at exactly the given positions.

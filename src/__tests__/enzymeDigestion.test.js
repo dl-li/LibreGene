@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDigestionRows,
   formatDigestionCutPosition,
+  methylationImpactText,
   sortDigestionRows,
 } from '../enzymeDigestion';
+import { translate } from '../i18n';
 
 const records = [
   { name: 'BamHI', site: 'GGATCC', fst5: 1, fst3: -1, cutType: '5overhang' },
@@ -83,5 +85,80 @@ describe('digestion overview rows', () => {
   it('formats cut positions using one-based flanking bases', () => {
     expect(formatDigestionCutPosition(5, 100)).toBe('5^6');
     expect(formatDigestionCutPosition(0, 100)).toBe('100^1');
+  });
+
+  it('carries per-enzyme methylation impact and affected site counts into rows', () => {
+    const methylated = [
+      {
+        name: 'DpnI',
+        recSeq: 'GATC',
+        cutIndex: 10,
+        botCutIndex: 10,
+        cutType: 'blunt',
+        methylationRequired: true,
+        methylRequiredSources: ['Dam'],
+      },
+      {
+        name: 'DpnI',
+        recSeq: 'GATC',
+        cutIndex: 40,
+        botCutIndex: 40,
+        cutType: 'blunt',
+        methylationRequired: true,
+        methylRequiredSources: ['Dam'],
+      },
+      {
+        name: 'XhoI',
+        recSeq: 'CTCGAG',
+        cutIndex: 20,
+        botCutIndex: 24,
+        cutType: '5overhang',
+        methylationBlocked: true,
+        methylationSources: ['Dam', 'Dcm'],
+      },
+      {
+        name: 'EcoRI',
+        recSeq: 'GAATTC',
+        cutIndex: 5,
+        botCutIndex: 9,
+        cutType: '5overhang',
+      },
+    ];
+    const rows = buildDigestionRows([], methylated, 'all');
+    const byName = new Map(rows.map((row) => [row.name, row]));
+
+    expect(byName.get('DpnI')).toMatchObject({
+      gray: true,
+      methylationBlocked: false,
+      methylationRequired: true,
+      blockedSites: 0,
+      requiredSites: 2,
+      siteCount: 2,
+      methylRequiredSources: ['Dam'],
+      cuts: [10, 40],
+    });
+    expect(byName.get('XhoI')).toMatchObject({
+      gray: true,
+      methylationBlocked: true,
+      methylationRequired: false,
+      blockedSites: 1,
+      requiredSites: 0,
+      siteCount: 1,
+      methylationSources: ['Dam', 'Dcm'],
+      cuts: [20],
+    });
+    expect(byName.get('EcoRI')).toMatchObject({
+      gray: false,
+      methylationBlocked: false,
+      methylationRequired: false,
+      siteCount: 1,
+    });
+
+    const zh = (text, values) => translate('zh', text, values);
+    expect(methylationImpactText(byName.get('XhoI'), zh)).toBe('甲基化影响：受 Dam/Dcm 甲基化阻断');
+    expect(methylationImpactText(byName.get('DpnI'), zh)).toBe(
+      '甲基化影响：需要 Dam 甲基化（2/2 个位点）',
+    );
+    expect(methylationImpactText(byName.get('EcoRI'), zh)).toBe('');
   });
 });

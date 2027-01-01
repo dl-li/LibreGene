@@ -2,7 +2,7 @@ const gelPlugin = {
   id: 'gel',
   name: 'Digest and Run Gel',
   description: 'In-silico restriction digest and gel electrophoresis simulation',
-  version: '1.1.0',
+  version: '1.2.0',
   author: 'dl-li',
   dialogKey: 'gel',
   // Self-contained, distributable plugin (see manifest.json/README.md in this

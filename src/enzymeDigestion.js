@@ -18,6 +18,60 @@ export const ENZYME_FILTER_OPTIONS = [
 
 const nameKey = (name) => (name || '').toLowerCase();
 
+function emptyMethylationState() {
+  return {
+    gray: false,
+    siteCount: 0,
+    blockedSites: 0,
+    requiredSites: 0,
+    methylationBlocked: false,
+    methylationRequired: false,
+    methylationSources: [],
+    methylRequiredSources: [],
+  };
+}
+
+function addUniqueSources(target, sources) {
+  for (const source of sources || []) {
+    if (source && !target.includes(source)) target.push(source);
+  }
+}
+
+export function methylationImpactText(enzyme, t = (text) => text) {
+  const total = enzyme?.siteCount || 0;
+  const impact = [];
+  const append = (affected, sources, blocked) => {
+    if (!affected) return;
+    const named = (sources || []).filter((source) => source && source !== 'Methylation').join('/');
+    let detail;
+    if (blocked) {
+      detail = named
+        ? t('blocked by {sources} methylation', { sources: named })
+        : t('methylation blocked');
+    } else {
+      detail = named
+        ? t('requires {sources} methylation', { sources: named })
+        : t('requires methylation');
+    }
+    if (total > 1) {
+      detail = t('{detail} ({affected}/{total} sites)', { detail, affected, total });
+    }
+    impact.push(detail);
+  };
+  append(
+    enzyme?.methylationBlocked ? enzyme.blockedSites || 1 : 0,
+    enzyme?.methylationSources,
+    true,
+  );
+  append(
+    enzyme?.methylationRequired ? enzyme.requiredSites || 1 : 0,
+    enzyme?.methylRequiredSources,
+    false,
+  );
+  if (!impact.length) return '';
+  return t('Methylation impact: {detail}', { detail: impact.join('; ') });
+}
+
 function cutTypeOf(enzyme) {
   return (
     enzyme.cutType ||
@@ -51,15 +105,20 @@ function groupProjectEnzymes(enzymes) {
         cuts: [],
         pairCount: 0,
         iis: false,
-        gray: false,
+        ...emptyMethylationState(),
       };
       groups.set(key, group);
     }
-    if (
-      enzyme.methylationBlocked ||
-      (enzyme.methylationRequired && enzyme.methylRequiredSources?.length)
-    ) {
-      group.gray = true;
+    group.siteCount += 1;
+    if (enzyme.methylationBlocked) {
+      group.methylationBlocked = true;
+      group.blockedSites += 1;
+      addUniqueSources(group.methylationSources, enzyme.methylationSources);
+    }
+    if (enzyme.methylationRequired && enzyme.methylRequiredSources?.length) {
+      group.methylationRequired = true;
+      group.requiredSites += 1;
+      addUniqueSources(group.methylRequiredSources, enzyme.methylRequiredSources);
     }
     const pairs = enzyme.cutPairs?.length
       ? enzyme.cutPairs
@@ -72,7 +131,10 @@ function groupProjectEnzymes(enzymes) {
     }
     if (isIISEnzyme(enzyme)) group.iis = true;
   }
-  for (const group of groups.values()) group.cuts.sort((a, b) => a - b);
+  for (const group of groups.values()) {
+    group.cuts.sort((a, b) => a - b);
+    group.gray = group.methylationBlocked || group.methylationRequired;
+  }
   return groups;
 }
 
@@ -123,7 +185,18 @@ export function buildDigestionRows(records, enzymes, filter, myEnzymes = []) {
       cuts: project?.cuts || [],
       pairCount: project?.pairCount || 0,
       iis: recordIsIIS(record) || !!project?.iis,
-      gray: !!project?.gray,
+      ...(project
+        ? {
+            gray: project.gray,
+            siteCount: project.siteCount,
+            blockedSites: project.blockedSites,
+            requiredSites: project.requiredSites,
+            methylationBlocked: project.methylationBlocked,
+            methylationRequired: project.methylationRequired,
+            methylationSources: project.methylationSources,
+            methylRequiredSources: project.methylRequiredSources,
+          }
+        : emptyMethylationState()),
     });
     if (project) projectGroups.delete(key);
   }

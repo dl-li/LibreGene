@@ -23,6 +23,8 @@ import {
   bandSpread,
   simulateLane,
   splitEnzName,
+  methylationImpactText,
+  toggleEnzymeSelection,
   ENZYME_MONO_FONT,
   enzymeFontFeatureSettings,
 } from './gel';
@@ -102,12 +104,15 @@ function EnzymeName({ g, plain, ligatures }) {
 
 function EnzymeBadge({ g, active, disabled, onClick, ligatures }) {
   const { t } = useTranslation();
+  const impact = methylationImpactText(g, t);
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      title={`${g.recSeq} — ${t('{count} cut(s)', { count: g.pairCount })}${g.blocked ? t(' (methylation blocked)') : ''}`}
+      title={[`${g.recSeq} — ${t('{count} cut(s)', { count: g.pairCount })}`, impact]
+        .filter(Boolean)
+        .join(' · ')}
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
         active
           ? 'border-blue-800 bg-blue-800 text-white dark:border-blue-300 dark:bg-blue-300 dark:text-blue-950'
@@ -321,13 +326,7 @@ export default function GelDialog({
   }, [ladder, t, range, gelH, gelTop]);
 
   const toggleEnzyme = (name) =>
-    setSelected((prev) =>
-      prev.includes(name)
-        ? prev.filter((n) => n !== name)
-        : prev.length < MAX_ENZYMES
-          ? [...prev, name]
-          : prev,
-    );
+    setSelected((prev) => toggleEnzymeSelection(prev, name, MAX_ENZYMES));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -376,7 +375,12 @@ export default function GelDialog({
                           onClick={() => toggleEnzyme(name)}
                           title={
                             g
-                              ? tr('{site} — click to remove', { site: g.recSeq })
+                              ? [
+                                  tr('{site} — click to remove', { site: g.recSeq }),
+                                  methylationImpactText(g, tr),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
                               : tr('Click to remove')
                           }
                           className="inline-flex items-center gap-1 rounded-full bg-blue-800 px-2 py-0.5 text-xs text-white transition-colors hover:bg-blue-800/80 dark:bg-blue-300 dark:text-blue-950 dark:hover:bg-blue-300/80"

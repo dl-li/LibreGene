@@ -164,6 +164,12 @@ export const zh = {
   '“Show Text Color” is currently off': '“显示文字颜色”当前已关闭',
   sites: '个位点',
   'Methylation blocking': '甲基化阻断',
+  'Methylation impact: {detail}': '甲基化影响：{detail}',
+  'blocked by {sources} methylation': '受 {sources} 甲基化阻断',
+  'methylation blocked': '甲基化阻断',
+  'requires {sources} methylation': '需要 {sources} 甲基化',
+  'requires methylation': '需要甲基化',
+  '{detail} ({affected}/{total} sites)': '{detail}（{affected}/{total} 个位点）',
   'Sites overlapping these methylation systems are marked as blocked':
     '与这些甲基化系统重叠的位点将标记为受阻',
   'Auto-detect reverse primer names': '自动检测反向引物名称',

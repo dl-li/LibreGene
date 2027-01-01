@@ -20,6 +20,10 @@ only runtime dependency is React.
   `{ open, onOpenChange, sequence, fileName, enzymes, topology, myEnzymes, dialogState, enzymeFilter, enzymeLabelLigatures }`.
 - `enzymes` is the per-site restriction list from project data
   (`[{ name, recSeq, cutIndex, botCutIndex, ... }]`, 0-based coordinates).
+  Each site may carry the host's methylation impact state: `methylationBlocked`
+  with `methylationSources` (blocked by active Dam/Dcm/EcoKI methylation), or
+  `methylationRequired` with `methylRequiredSources` (the required methylation
+  is missing). Sites in either state are inactive.
 - `topology` is `'circular'` or `'linear'`.
 - `myEnzymes` is the user's saved enzyme name list; adds a "My Enzymes" group.
 - `dialogState` may be `{ enzymes: string[] }` to preselect enzymes on open
@@ -46,6 +50,16 @@ only runtime dependency is React.
 - **Run time**: a conservative default is derived from the ladder (brightest
   band at ~72% of the gel, smallest band still on the gel); the slider scales
   it 0.3×–3×.
+
+## Methylation impact
+
+- Inactive enzymes (any site blocked by methylation, or any site whose
+  required methylation is missing) are shown gray in the enzyme picker.
+- Hovering an inactive enzyme badge or a selected chip explains the effect:
+  which methylation systems block it or are required, and how many sites are
+  affected.
+- The gray state is display-only: inactive enzymes remain clickable/selectable
+  and the digest simulation keeps using every selected enzyme and its cuts.
 
 ## Installing into a LibreGene host
 

@@ -113,6 +113,11 @@ myEnzymes, enzymeFilter, topology, alignments, dialogState, onAddAlignment,
 onRemoveAlignment, onOpenSnapshot, onProjectChanged, watermark,
 onToggleWatermark }`. Take what you need and ignore the rest. Close the
   dialog via `onOpenChange(false)`; do not unmount it yourself.
+  `enzymes` is the per-site restriction list from project data; each site
+  carries its methylation impact state (`methylationBlocked` +
+  `methylationSources`, `methylationRequired` + `methylRequiredSources`) so
+  enzyme-facing plugins can gray inactive enzymes and explain why on hover
+  without disabling selection.
   `dialogState` carries whatever the opener stored in
   `pluginDialogs[dialogKey]` (e.g. `{ enzymes: [...] }` to preselect gel
   enzymes).

@@ -55,6 +55,7 @@ A lightweight cross-platform desktop plasmid editor. Feature annotation, primer 
 ### Digest and Run Gel
 
 - **In-silico digest simulation** — pick enzymes, set cutting efficiency, and enumerate every resulting fragment, including partial-digest products
+- **Methylation-aware enzyme picker** — enzymes blocked by or dependent on methylation are shown gray with a hover explanation of the affected sites and systems, while remaining selectable
 - **Virtual gel electrophoresis** — agarose/PAGE matrix, concentration and run-time controls with built-in or custom ladders; topology-aware migration (uncut circles run as supercoiled bands) and band diffusion are modeled
 
 <p align="center">
