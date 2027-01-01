@@ -671,6 +671,17 @@ pub fn align_first_base_constrained_rev(
 }
 
 fn supported_tail(result: &AlignmentResult) -> bool {
+    // An internal indel framed by a solid 5' match run is real even when a
+    // long gap run makes the raw tail score non-positive; the 5' fringe trim
+    // keeps such a gap, so accept it here instead of discarding the whole
+    // tail and losing the mutation.
+    let (start, _, _) = trim_5prime_fringe(&result.ops, None);
+    if result.ops[start..]
+        .iter()
+        .any(|pair| matches!(pair.op, Op::Ins | Op::Del))
+    {
+        return true;
+    }
     let matches = result
         .ops
         .iter()

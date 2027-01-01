@@ -2375,6 +2375,56 @@ mod tests {
     }
 
     #[test]
+    fn primer_alignment_recognizes_mutagenesis_insertions_and_deletions() {
+        // Site-directed mutagenesis primers are perfect matches except for an
+        // internal insertion or deletion; the dialog must show those columns
+        // as gaps instead of hiding the mutation in a hanging tail.
+        let left = "TTAACCGGTTACGTAC";
+        let right = "CGTACGCTAGCGATCGAT";
+        let upstream = "GATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATC";
+        let downstream = "TTTTGTTCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG";
+        for (kind, extra_primer, extra_template, gap_count) in [
+            ("insertion", "ACACAA", "", 6usize),
+            ("insertion-long", "AAAAAAAAAAAAAAAAAAAA", "", 20),
+            ("deletion", "", "GGGGGGGGGGGG", 12),
+            ("deletion-long", "", "GGGGGGGGGGGGGGGGGGGG", 20),
+        ] {
+            let primer = format!("{left}{extra_primer}{right}");
+            let template = format!("{upstream}{left}{extra_template}{right}{downstream}");
+            let res = compute_primer_alignment_sync(
+                &template,
+                false,
+                "mutagenesis",
+                &primer,
+                None,
+                &Default::default(),
+            )
+            .unwrap_or_else(|error| panic!("{kind}: {error}"));
+            let cur = &res["current"];
+            assert_eq!(cur["strand"], serde_json::json!(1), "{kind}");
+            assert_eq!(cur["alignmentHasGaps"], serde_json::json!(true), "{kind}");
+            assert_eq!(cur["perfectMatch"], serde_json::json!(false), "{kind}");
+            assert_eq!(
+                cur["alignmentTmAvailable"],
+                serde_json::json!(false),
+                "{kind}"
+            );
+            let alignment = cur["alignment"].as_str().expect("alignment text missing");
+            assert_eq!(
+                alignment.matches('-').count(),
+                gap_count,
+                "{kind}: expected {gap_count} gap columns:\n{alignment}"
+            );
+            if !extra_primer.is_empty() {
+                assert!(
+                    alignment.contains(extra_primer),
+                    "{kind}: inserted bases must stay visible:\n{alignment}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn primer_alignment_includes_all_alternative_sites() {
         let tm = libregene_core::primer::thermodynamics::TmParams {
             algorithm: Default::default(),

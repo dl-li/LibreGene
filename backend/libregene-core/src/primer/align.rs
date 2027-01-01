@@ -730,6 +730,88 @@ mod tests {
     }
 
     #[test]
+    fn test_mutagenesis_insertion_and_deletion_are_recognized_forward() {
+        // Site-directed mutagenesis primers match perfectly on both sides of
+        // an internal insertion or deletion. Both must render as gaps, even
+        // when a long indel makes the raw tail score non-positive.
+        let left = "TTAACCGGTTACGTAC";
+        let right = "CGTACGCTAGCGATCGAT";
+        let upstream = "GATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATC";
+        let downstream = "TTTTGTTCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG";
+        for (kind, extra_primer, extra_template) in [
+            ("insertion", "ACACAA", ""),
+            ("insertion-long", "AAAAAAAAAAAAAAAAAAAA", ""),
+            ("deletion", "", "GGGGGGGGGGGG"),
+            ("deletion-long", "", "GGGGGGGGGGGGGGGGGGGG"),
+        ] {
+            let primer = format!("{left}{extra_primer}{right}");
+            let template = format!("{upstream}{left}{extra_template}{right}{downstream}");
+            let sites = compute_binding_sites(&template, &primer, "fwd", "P1", "linear", 0.0);
+            let site = sites
+                .iter()
+                .find(|s| s.strand == 1)
+                .unwrap_or_else(|| panic!("{kind}: no fwd site"));
+            let ds = &site.alignment.display_sequence;
+            assert_eq!(site.display_tail, "", "{kind}: tail must stay aligned");
+            if extra_primer.is_empty() {
+                assert_eq!(
+                    ds.chars().filter(|&c| c == '-').count(),
+                    extra_template.len(),
+                    "{kind}: expected deletion columns, got {ds}"
+                );
+                assert!(!ds.contains('·'), "{kind}: unexpected insertion dots");
+            } else {
+                assert!(
+                    ds.contains('·'),
+                    "{kind}: expected insertion dots, got {ds}"
+                );
+                assert!(!ds.contains('-'), "{kind}: unexpected deletion columns");
+            }
+        }
+    }
+
+    #[test]
+    fn test_mutagenesis_insertion_and_deletion_are_recognized_reverse() {
+        let left = "TTAACCGGTTACGTAC";
+        let right = "CGTACGCTAGCGATCGAT";
+        let upstream = "GATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATCGATC";
+        let downstream = "TTTTGTTCCCGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG";
+        for (kind, extra_primer, extra_template, expected_deletions) in [
+            ("insertion", "ACACAA", "", 0usize),
+            ("insertion-long", "AAAAAAAAAAAAAAAAAAAA", "", 0),
+            ("deletion", "", "GGGGGGGGGGGG", 12),
+            ("deletion-long", "", "GGGGGGGGGGGGGGGGGGGG", 20),
+        ] {
+            let primer = format!("{left}{extra_primer}{right}");
+            let top_inner = format!("{left}{extra_template}{right}");
+            let template = format!(
+                "{upstream}{}{downstream}",
+                crate::utils::reverse_complement(&top_inner)
+            );
+            let sites = compute_binding_sites(&template, &primer, "rev", "P1", "linear", 0.0);
+            let site = sites
+                .iter()
+                .find(|s| s.strand == -1 && s.template_start == upstream.len() as i64)
+                .unwrap_or_else(|| panic!("{kind}: no rev site"));
+            let ds = &site.alignment.display_sequence;
+            assert_eq!(site.display_tail, "", "{kind}: tail must stay aligned");
+            assert_eq!(
+                ds.chars().filter(|&c| c == '-').count(),
+                expected_deletions,
+                "{kind}: deletion columns in {ds}"
+            );
+            if extra_primer.is_empty() {
+                assert!(!ds.contains('·'), "{kind}: unexpected insertion dots");
+            } else {
+                assert!(
+                    ds.contains('·'),
+                    "{kind}: expected insertion dots, got {ds}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_display_render_unalignable_tail_hangs() {
         // A 5' adapter with no pairing to the template stays a hanging tail.
         let template = "GGGGGGCGTACGCTAGCGAGGG";
