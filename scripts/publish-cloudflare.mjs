@@ -48,6 +48,10 @@ export function obsoleteReleasePrefixes(keys, currentVersion) {
   return [...prefixes].sort();
 }
 
+export function stableAssetName(name, version) {
+  return name.replaceAll(`_${version}`, '');
+}
+
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     stdio: options.capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
@@ -72,6 +76,20 @@ async function verifyPublishedManifest(expected) {
     }
     const download = await fetch(platform.url, { method: 'HEAD' });
     if (!download.ok) throw new Error(`${target} download returned HTTP ${download.status}`);
+  }
+}
+
+async function verifyPublishedLatestAliases(version, assets) {
+  for (const asset of assets) {
+    if (asset.name.endsWith('.sig')) continue;
+    const latestUrl = `${BASE_URL}/latest/${encodeURIComponent(stableAssetName(asset.name, version))}`;
+    for (const url of [
+      latestUrl,
+      `${BASE_URL}/releases/v${version}/${encodeURIComponent(asset.name)}`,
+    ]) {
+      const download = await fetch(url, { method: 'HEAD' });
+      if (!download.ok) throw new Error(`${asset.name} download returned HTTP ${download.status}`);
+    }
   }
 }
 
@@ -153,8 +171,22 @@ async function publish(version, assetsDirectory, notesPath) {
     '--endpoint-url',
     endpoint,
   ]);
-
+  for (const asset of assets) {
+    if (asset.name.endsWith('.sig')) continue;
+    run('aws', [
+      's3',
+      'cp',
+      join(directory, asset.name),
+      `s3://${BUCKET}/latest/${stableAssetName(asset.name, version)}`,
+      '--cache-control',
+      'public,max-age=300',
+      '--only-show-errors',
+      '--endpoint-url',
+      endpoint,
+    ]);
+  }
   await verifyPublishedManifest(manifest);
+  await verifyPublishedLatestAliases(version, assets);
 
   const obsolete = obsoleteReleasePrefixes(listReleaseKeys(endpoint), version);
   for (const prefix of obsolete) {

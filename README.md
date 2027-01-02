@@ -128,7 +128,14 @@ brew install --cask dl-li/libregene/libregene
 
 The app is not notarized yet, so on first launch use right-click → **Open** (or approve it in System Settings → Privacy & Security).
 
-Alternatively, download installers for macOS (dmg), Windows (msi / nsis) and Linux (Flatpak) directly from [GitHub Releases](https://github.com/dl-li/LibreGene/releases).
+Alternatively, download the latest installers directly from Cloudflare:
+[macOS (dmg)](https://libregene.donglin.li/latest/LibreGene_aarch64.dmg) ·
+[Windows x64 (exe)](https://libregene.donglin.li/latest/LibreGene_x64-setup.exe) ·
+[Windows x64 (msi)](https://libregene.donglin.li/latest/LibreGene_x64_en-US.msi) ·
+[Windows ARM64 (exe)](https://libregene.donglin.li/latest/LibreGene_arm64-setup.exe) ·
+[Windows ARM64 (msi)](https://libregene.donglin.li/latest/LibreGene_arm64_en-US.msi) ·
+[Linux amd64 (Flatpak)](https://libregene.donglin.li/latest/LibreGene_amd64.flatpak) ·
+[Linux ARM64 (Flatpak)](https://libregene.donglin.li/latest/LibreGene_aarch64.flatpak). Older versions remain on [GitHub Releases](https://github.com/dl-li/LibreGene/releases).
 
 ## Quick Start
 

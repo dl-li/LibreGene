@@ -127,7 +127,14 @@ brew install --cask dl-li/libregene/libregene
 
 应用暂未做 Apple 公证，首次打开请右键 → **打开**（或在「系统设置 → 隐私与安全性」中允许）。
 
-也可以直接从 [GitHub Releases](https://github.com/dl-li/LibreGene/releases) 下载各平台安装包：macOS（dmg）、Windows（msi / nsis）、Linux（Flatpak）。
+也可以通过 Cloudflare 直接下载最新安装包：
+[macOS（dmg）](https://libregene.donglin.li/latest/LibreGene_aarch64.dmg) ·
+[Windows x64（exe）](https://libregene.donglin.li/latest/LibreGene_x64-setup.exe) ·
+[Windows x64（msi）](https://libregene.donglin.li/latest/LibreGene_x64_en-US.msi) ·
+[Windows ARM64（exe）](https://libregene.donglin.li/latest/LibreGene_arm64-setup.exe) ·
+[Windows ARM64（msi）](https://libregene.donglin.li/latest/LibreGene_arm64_en-US.msi) ·
+[Linux amd64（Flatpak）](https://libregene.donglin.li/latest/LibreGene_amd64.flatpak) ·
+[Linux ARM64（Flatpak）](https://libregene.donglin.li/latest/LibreGene_aarch64.flatpak)。历史版本保留在 [GitHub Releases](https://github.com/dl-li/LibreGene/releases)。
 
 ## 快速开始
 

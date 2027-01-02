@@ -3,6 +3,7 @@ import { compareVersions, shouldAutoCheck } from '../hooks/useUpdater';
 import {
   createUpdateManifest,
   obsoleteReleasePrefixes,
+  stableAssetName,
 } from '../../scripts/publish-cloudflare.mjs';
 
 const assets = [
@@ -80,5 +81,16 @@ describe('Cloudflare update manifest', () => {
       'releases/v1.2.1/',
       'releases/v1.2.2/',
     ]);
+  });
+
+  it('maps versioned installer names to stable latest aliases', () => {
+    expect(stableAssetName('LibreGene_1.2.3_x64-setup.exe', '1.2.3')).toBe(
+      'LibreGene_x64-setup.exe',
+    );
+    expect(stableAssetName('LibreGene_1.2.3_aarch64.dmg', '1.2.3')).toBe('LibreGene_aarch64.dmg');
+    expect(stableAssetName('LibreGene_1.2.3_amd64.flatpak', '1.2.3')).toBe(
+      'LibreGene_amd64.flatpak',
+    );
+    expect(stableAssetName('LibreGene.app.tar.gz', '1.2.3')).toBe('LibreGene.app.tar.gz');
   });
 });
